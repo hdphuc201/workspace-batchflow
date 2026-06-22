@@ -97,3 +97,39 @@
   - No backend, side panel shell, runtime messaging, storage, OAuth, Google API, or product feature was implemented.
 - Next:
   - Start `P01-T03 - Side panel shell`.
+
+## 2026-06-22 - P01-T03 side panel shell
+
+- Started from:
+  - Branch `phase/01-foundation`.
+  - Clean working tree.
+  - `P01-T03` was `READY`.
+- Baseline before changes:
+  - `pnpm check`.
+  - `pnpm run build`.
+- Tasks completed:
+  - `P01-T03 - Side panel shell`.
+- Added:
+  - WXT `sidepanel` entrypoint.
+  - Responsive React application shell.
+  - Header, navigation, main content region, and status footer.
+  - Navigation items: Collect, Process, Jobs, Results, Settings.
+  - Reusable loading skeleton and empty state.
+  - App-level error boundary with retry/reload fallback and no raw stack trace.
+  - Minimal popup launcher guarded for missing Chrome Side Panel API.
+- Verification:
+  - `pnpm format:check`.
+  - `pnpm lint`.
+  - `pnpm typecheck`.
+  - `pnpm test`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - Generated manifest review confirmed `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and only `sidePanel` permission was added.
+  - Full diff review before commit.
+- Notes:
+  - Direct action-click side panel behavior is deferred to `P01-T04` because it belongs in the background service worker.
+  - No browser tab scanning, runtime messaging foundation, storage, OAuth, Google API, backend, or product workflow was implemented.
+- Next:
+  - Start `P01-T04 - Background service worker`.

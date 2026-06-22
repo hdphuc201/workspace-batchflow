@@ -26,3 +26,5 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Build | `pnpm run build` | PASSED | WXT Chrome MV3 production build passes |
 | pnpm build scripts | `pnpm ignored-builds` | REVIEWED | `esbuild` and `spawn-sync` remain ignored; no approval needed |
 | Diff hygiene | `git diff --check` | PASSED | No whitespace errors |
+| Side panel shell | `pnpm test` | PASSED | Shell, app name, navigation, default Collect tab, nav switching, empty state, error boundary, and popup fallback covered |
+| Side panel manifest | `pnpm run build`; inspect `.output/chrome-mv3/manifest.json` | PASSED | `side_panel.default_path` is `sidepanel.html`; `sidePanel` permission present |

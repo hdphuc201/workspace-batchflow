@@ -34,3 +34,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Phase 1 requires current TypeScript/React linting, formatting, unit tests, and React Testing Library without browser or Google account dependencies.
 - Decision: Use ESLint flat config with TypeScript ESLint, React Hooks, React Refresh, Prettier, Vitest, jsdom, and React Testing Library.
 - Consequences: `pnpm check` gates format, lint, typecheck, and unit tests. Playwright E2E remains a placeholder until explicitly configured.
+
+## ADR-0005 - Use WXT sidepanel entrypoint for the primary shell
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: Workspace BatchFlow's primary UI is the Chrome side panel, but background service worker behavior is not in scope until `P01-T04`.
+- Decision: Use WXT's `entrypoints/sidepanel/` HTML entrypoint for the primary shell and keep the popup as a guarded launcher. Defer direct toolbar-click side panel behavior to the background service worker task.
+- Consequences: The build generates `sidepanel.html` and `side_panel.default_path`. `P01-T04` must wire action-click behavior safely in the service worker.
