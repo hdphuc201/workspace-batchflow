@@ -1,0 +1,28 @@
+# Decisions
+
+Append-only decision log. Use ADR files for decisions that need full context.
+
+## ADR-0001 - Use WXT
+
+- Date: 2026-06-22
+- Status: Accepted by master plan
+- Context: Workspace BatchFlow is a Chrome extension using Manifest V3 and needs clear extension entrypoints, side panel UI, service worker support, and future browser portability.
+- Decision: Use WXT as the extension framework.
+- Consequences: Phase 1 scaffolds WXT with React, strict TypeScript, and pnpm. Architecture must treat Manifest V3 service worker restarts as normal.
+- ADR: `docs/adr/ADR-0001-use-wxt.md`
+
+## ADR-0002 - Use client-side extension first
+
+- Date: 2026-06-22
+- Status: Accepted by master plan
+- Context: The MVP should avoid unnecessary backend complexity.
+- Decision: Do not add a backend in Phase 1. Keep backend and team features deferred to Phase 16.
+- Consequences: OAuth, Google API clients, job persistence, and provider configuration start in the extension. Provider secret strategy must be reviewed before real providers.
+
+## ADR-0003 - Use persistent job state
+
+- Date: 2026-06-22
+- Status: Accepted by master plan
+- Context: Manifest V3 service workers are not long-lived, and jobs must resume after reload or restart.
+- Decision: Use IndexedDB for persistent jobs and Chrome storage for non-sensitive settings or temporary session data.
+- Consequences: Job state machine, migrations, recovery, and restart tests are required before long-running workflows are trusted.
