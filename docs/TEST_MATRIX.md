@@ -36,3 +36,4 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Settings storage foundation | `pnpm test` | PASSED | Default settings, round trip, partial merge, invalid data fallback, and storage adapter error mapping covered without Chrome |
 | IndexedDB foundation | `pnpm test` | PASSED | Initialization, schema migration, persistence across reopen, managed-store reset, and storage open error mapping covered with `fake-indexeddb` |
 | Storage build | `pnpm run compile`, `pnpm run build`, `pnpm check` | PASSED | Storage repositories and adapters pass strict typecheck and production build without adding Phase 6 job logic |
+| CI workflow | Workflow YAML review; local command parity check; `.output/chrome-mv3` artifact path review | PASSED | `.github/workflows/quality.yml` runs frozen-lockfile install, format, lint, typecheck, unit tests, compile, build, and uploads the built extension directory with concurrency enabled |

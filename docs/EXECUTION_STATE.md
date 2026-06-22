@@ -4,13 +4,13 @@
 
 Phase 1 - Extension Foundation.
 
-Status: `P01-T06 - Storage foundation` complete; `P01-T07 - CI` is now in progress.
+Status: `P01-T07 - CI` complete; Phase 1 task implementation is complete and Phase 1 review is next.
 
 ## Current task
 
-`P01-T07 - CI`.
+None.
 
-Only one main task is `IN_PROGRESS`.
+No main task is currently `IN_PROGRESS`.
 
 ## Completed this session
 
@@ -41,6 +41,8 @@ Only one main task is `IN_PROGRESS`.
 - Added a versioned settings repository for non-sensitive extension settings with runtime validation and invalid-data recovery.
 - Added an IndexedDB foundation with managed stores, explicit migrations, per-operation open/close safety, and a development reset that clears only extension-managed data.
 - Added storage tests for defaults, round trip, partial merge, invalid stored data fallback, initialization, migration, reopen, reset, and storage error mapping.
+- Added a GitHub Actions quality workflow for pull requests and `phase/**`, `develop`, and `main` pushes.
+- CI now installs with `--frozen-lockfile`, runs format/lint/typecheck/unit tests/compile/build, uploads the built extension artifact, and cancels superseded runs.
 
 ## Environment
 
@@ -75,6 +77,7 @@ Only one main task is `IN_PROGRESS`.
 - `pnpm run build`: passed after `P01-T05`; generated side panel and background bundles include the new messaging modules.
 - `pnpm run compile`: passed after `P01-T06`.
 - `pnpm run build`: passed after `P01-T06`; storage adapters do not require Chrome or long-lived worker state assumptions.
+- CI workflow review: passed; commands match `package.json`, Node 22 and pnpm 10.18.3 are pinned, `.output/chrome-mv3` is the upload target, and no publish or secret step was added.
 - `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
 - Generated manifest review: `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
 - `git diff --check`: passed.
@@ -93,11 +96,12 @@ Only one main task is `IN_PROGRESS`.
 - Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
 - `P01-T05` keeps message scope limited to `core/ping`; no OAuth, Google API, tab collection, or job messaging was introduced.
 - `P01-T06` keeps settings scope non-sensitive and does not introduce any real job manager, Phase 6 business logic, or OAuth/token persistence.
+- `P01-T07` adds only quality automation; it does not publish, call external product APIs, or approve pnpm build scripts.
 - Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
 
 ## Exact next action
 
-Finish `P01-T07 - CI`: add the GitHub Actions quality workflow, verify commands and artifact path, then run the full Phase 1 review and quality gate.
+Run the full Phase 1 review and quality gate, fix any findings if needed, then mark Phase 1 complete and set `P02-T01 - URL parser` to `READY`.
 
 ## Resume instructions
 
@@ -107,5 +111,5 @@ Finish `P01-T07 - CI`: add the GitHub Actions quality workflow, verify commands 
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Continue with `P01-T07` only and keep Phase 2 untouched.
-8. After `P01-T07` passes, run the full Phase 1 review and quality gate before marking the phase complete.
+7. Review all Phase 1 changes from the Phase 0 checkpoint to HEAD.
+8. Run the full Phase 1 quality gate and update durable state before closing the phase.

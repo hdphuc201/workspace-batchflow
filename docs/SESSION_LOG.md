@@ -246,3 +246,23 @@
   - No job runner, job state machine, or Phase 6 business logic was introduced.
 - Next:
   - Continue directly with `P01-T07 - CI`.
+
+## 2026-06-22 - P01-T07 CI
+
+- Started from:
+  - Branch `phase/01-foundation`.
+  - `P01-T06` checkpoint commit `ff02e7e feat(storage): add persistent storage foundation`.
+  - `P01-T07` moved to `IN_PROGRESS`.
+- Tasks completed:
+  - `P01-T07 - CI`.
+- Added:
+  - `.github/workflows/quality.yml` for pull requests and pushes to `main`, `develop`, and `phase/**`.
+  - Node 22 and pnpm 10.18.3 setup, frozen-lockfile install, quality steps, production build, artifact upload, and concurrency cancellation.
+- Verification:
+  - Workflow YAML reviewed for trigger, commands, timeout, artifact path, and no-secret/no-publish constraints.
+  - Local command parity confirmed against `package.json`.
+  - Existing `.output/chrome-mv3` build artifact path confirmed after local build.
+- Notes:
+  - CI does not approve pnpm build scripts, call Google APIs, publish the extension, or add release automation.
+- Next:
+  - Run the full Phase 1 review and quality gate.
