@@ -33,3 +33,6 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Secret-safe logging | `pnpm test`; diff review | PASSED | Logger redacts `token`, `accessToken`, `apiKey`, and `authorization`; no raw secret values logged in new code |
 | Runtime messaging foundation | `pnpm test` | PASSED | Typed request/response envelope, request ID matching, timeout, invalid payload, unsupported message, serialized errors, async background routing, listener cleanup, and side panel health ping covered |
 | Runtime messaging build | `pnpm run compile`, `pnpm run build`, `pnpm check` | PASSED | Messaging modules, background router, and side panel ping integration pass strict typecheck and production build |
+| Settings storage foundation | `pnpm test` | PASSED | Default settings, round trip, partial merge, invalid data fallback, and storage adapter error mapping covered without Chrome |
+| IndexedDB foundation | `pnpm test` | PASSED | Initialization, schema migration, persistence across reopen, managed-store reset, and storage open error mapping covered with `fake-indexeddb` |
+| Storage build | `pnpm run compile`, `pnpm run build`, `pnpm check` | PASSED | Storage repositories and adapters pass strict typecheck and production build without adding Phase 6 job logic |

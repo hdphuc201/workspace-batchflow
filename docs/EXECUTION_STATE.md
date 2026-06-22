@@ -4,11 +4,11 @@
 
 Phase 1 - Extension Foundation.
 
-Status: `P01-T05 - Runtime messaging foundation` complete; `P01-T06 - Storage foundation` is now in progress.
+Status: `P01-T06 - Storage foundation` complete; `P01-T07 - CI` is now in progress.
 
 ## Current task
 
-`P01-T06 - Storage foundation`.
+`P01-T07 - CI`.
 
 Only one main task is `IN_PROGRESS`.
 
@@ -38,6 +38,9 @@ Only one main task is `IN_PROGRESS`.
 - Added typed runtime message contracts with `requestId`, runtime validation, timeout handling, safe error serialization, and explicit unsupported/invalid message responses.
 - Replaced the ad hoc background ping handling with an async message router and listener cleanup support.
 - Added a side panel health ping through the new messaging client and unit tests for request ID matching, timeout, handler throw/reject, payload validation, and secret-safe error behavior.
+- Added a versioned settings repository for non-sensitive extension settings with runtime validation and invalid-data recovery.
+- Added an IndexedDB foundation with managed stores, explicit migrations, per-operation open/close safety, and a development reset that clears only extension-managed data.
+- Added storage tests for defaults, round trip, partial merge, invalid stored data fallback, initialization, migration, reopen, reset, and storage error mapping.
 
 ## Environment
 
@@ -70,15 +73,18 @@ Only one main task is `IN_PROGRESS`.
 - `pnpm check`: passed.
 - `pnpm run compile`: passed after `P01-T05`.
 - `pnpm run build`: passed after `P01-T05`; generated side panel and background bundles include the new messaging modules.
+- `pnpm run compile`: passed after `P01-T06`.
+- `pnpm run build`: passed after `P01-T06`; storage adapters do not require Chrome or long-lived worker state assumptions.
 - `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
 - Generated manifest review: `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
 - `git diff --check`: passed.
-- Diff reviewed: passed for the `P01-T05` scope; runtime messaging contracts, background router, side panel health check, tests, and state docs only.
+- Diff reviewed: passed for the `P01-T06` scope; settings repository, IndexedDB adapter, tests, and state docs only.
 - Post-commit `git status --short --branch`: expected to be clean on `phase/01-foundation`.
 
 ## Decisions pending
 
 - `ADR-0007`: validated runtime message envelopes.
+- `ADR-0008`: versioned storage adapters with managed extension stores.
 
 ## Known failures
 
@@ -86,11 +92,12 @@ Only one main task is `IN_PROGRESS`.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
 - Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
 - `P01-T05` keeps message scope limited to `core/ping`; no OAuth, Google API, tab collection, or job messaging was introduced.
+- `P01-T06` keeps settings scope non-sensitive and does not introduce any real job manager, Phase 6 business logic, or OAuth/token persistence.
 - Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
 
 ## Exact next action
 
-Finish `P01-T06 - Storage foundation`: add the settings repository, IndexedDB adapter skeleton with migration and reset support, then run Phase 1 checks and checkpoint the task with its own local commit.
+Finish `P01-T07 - CI`: add the GitHub Actions quality workflow, verify commands and artifact path, then run the full Phase 1 review and quality gate.
 
 ## Resume instructions
 
@@ -100,5 +107,5 @@ Finish `P01-T06 - Storage foundation`: add the settings repository, IndexedDB ad
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Continue with `P01-T06` only and keep `P01-T07` untouched until storage passes.
-8. After `P01-T06` passes, update state docs, create its own local commit, then move to `P01-T07`.
+7. Continue with `P01-T07` only and keep Phase 2 untouched.
+8. After `P01-T07` passes, run the full Phase 1 review and quality gate before marking the phase complete.

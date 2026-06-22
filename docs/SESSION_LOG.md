@@ -212,3 +212,37 @@
   - No OAuth, Google API, tab collection, job execution, backend, or Phase 2 behavior was introduced.
 - Next:
   - Continue directly with `P01-T06 - Storage foundation`.
+
+## 2026-06-22 - P01-T06 storage foundation
+
+- Started from:
+  - Branch `phase/01-foundation`.
+  - `P01-T05` checkpoint commit `d6bf610 feat(core): add typed runtime messaging`.
+  - `P01-T06` moved to `IN_PROGRESS`.
+- Baseline before changes:
+  - Reused the green verification state from the immediately preceding `P01-T05` checks.
+- Tasks completed:
+  - `P01-T06 - Storage foundation`.
+- Added:
+  - Versioned settings schema and repository for non-sensitive settings only.
+  - Testable in-memory storage adapter for settings.
+  - Invalid/corrupted settings fallback with self-healing persistence.
+  - IndexedDB foundation with managed `jobs` and `jobEvents` stores.
+  - Explicit migration path to schema version `2`.
+  - Safe development reset that clears only extension-managed stores.
+  - Unit tests for settings defaults, round trip, partial update, invalid data fallback, IndexedDB initialization, migration, reopen, reset, and storage error handling.
+- Verification:
+  - `pnpm format:check`.
+  - `pnpm lint`.
+  - `pnpm typecheck`.
+  - `pnpm test`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - Diff review for storage scope before checkpoint.
+- Notes:
+  - No OAuth token, provider API key, authorization header, or document content was added to storage schemas.
+  - No job runner, job state machine, or Phase 6 business logic was introduced.
+- Next:
+  - Continue directly with `P01-T07 - CI`.

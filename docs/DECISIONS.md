@@ -58,3 +58,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Phase 1 needs a minimal but durable runtime messaging foundation between the side panel UI and the MV3 background worker without exposing raw errors or relying on Chrome-specific integration tests.
 - Decision: Use a typed request/response envelope with `requestId`, discriminated message types, `zod` runtime validation, safe error serialization, and an async background router. Keep message scope limited to `core/ping` in Phase 1.
 - Consequences: UI requests fail fast on invalid/mismatched responses and timeouts, unsupported or malformed messages receive explicit error envelopes, and future domain messages must extend the same validated contract instead of ad hoc payloads.
+
+## ADR-0008 - Use versioned storage adapters with managed extension stores
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: Phase 1 needs durable settings and a persistent storage foundation that survives MV3 worker restarts without introducing Phase 6 job orchestration early.
+- Decision: Store non-sensitive settings in a versioned `chrome.storage.local` repository validated by `zod`, and expose a separate IndexedDB adapter that opens connections on demand, manages only extension-owned stores, applies explicit migrations, and offers a safe development reset.
+- Consequences: Settings self-heal invalid data, OAuth tokens and document content stay out of storage schemas, IndexedDB can evolve through migrations, and future job persistence must build on the managed adapter instead of ad hoc in-memory state.
