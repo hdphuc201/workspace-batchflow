@@ -66,3 +66,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Phase 1 needs durable settings and a persistent storage foundation that survives MV3 worker restarts without introducing Phase 6 job orchestration early.
 - Decision: Store non-sensitive settings in a versioned `chrome.storage.local` repository validated by `zod`, and expose a separate IndexedDB adapter that opens connections on demand, manages only extension-owned stores, applies explicit migrations, and offers a safe development reset.
 - Consequences: Settings self-heal invalid data, OAuth tokens and document content stay out of storage schemas, IndexedDB can evolve through migrations, and future job persistence must build on the managed adapter instead of ad hoc in-memory state.
+
+## ADR-0009 - Use the `tabs` permission for Phase 2 tab collection
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: `P02-T02` must scan titles, URLs, pinned state, active state, and group IDs across the current window or all normal browser windows. `activeTab` is insufficient because it only exposes the active page temporarily and does not authorize full-window or multi-window scans.
+- Decision: Add the Chrome `tabs` permission in Phase 2 and keep host permissions empty. Do not add `tabGroups` yet because the current collector scope only needs `groupId` metadata already available on tab records.
+- Consequences: The extension can read tab metadata needed for local collection workflows without requesting `<all_urls>`. If future tasks require tab group titles, colors, or mutation APIs, they must justify `tabGroups` separately.

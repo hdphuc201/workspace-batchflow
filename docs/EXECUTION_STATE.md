@@ -4,7 +4,7 @@
 
 Phase 2 - URL collection and normalization.
 
-Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser` is complete and `P02-T02 - Scan tabs adapter` is ready to start.
+Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser` and `P02-T02 - Scan tabs adapter` are complete. `P02-T03 - Normalize and deduplicate` is ready to start.
 
 ## Current task
 
@@ -21,6 +21,10 @@ No main task is currently `IN_PROGRESS`.
 - Completed `P02-T01 - URL parser`.
 - Added a pure `src/collector/url-parser.ts` module that classifies Google Docs, Sheets, Slides, Forms, Drive, browser-internal, invalid, and non-Workspace URLs without network calls or UI dependencies.
 - Added table-driven parser coverage for Docs, Sheets, Slides, Forms, Drive, invalid URLs, duplicate query parameters, Unicode, internal item IDs, unsupported protocols, and Chrome internal URLs.
+- Completed `P02-T02 - Scan tabs adapter`.
+- Added a typed `src/collector/tab-scan.ts` adapter that scans the current window, all normal windows, the current tab group, or explicit tab IDs with deterministic browser ordering and safe error mapping.
+- Extended the validated runtime messaging foundation with `collector/scan-tabs` request and response schemas plus a client helper and background routing.
+- Added the Chrome `tabs` permission after documenting why `activeTab` is insufficient and why `tabGroups` plus host permissions remain unnecessary in this phase.
 
 ## Environment
 
@@ -51,6 +55,13 @@ No main task is currently `IN_PROGRESS`.
 - `pnpm run build`: passed after `P02-T01`.
 - `git diff --check`: passed after `P02-T01`.
 - Diff review: passed for the parser scope; URL parsing stays pure and outside React components.
+- `pnpm test -- src/collector/tab-scan.test.ts src/background/message-router.test.ts src/messaging/client.test.ts src/background/runtime.test.ts`: passed with 32 tests.
+- `pnpm run compile`: passed after adding the tab scanning adapter and message contract.
+- `pnpm check`: passed after `P02-T02`; 10 test files and 72 tests passed.
+- `pnpm run build`: passed after `P02-T02`.
+- Generated manifest review after `P02-T02`: `permissions` contains only `sidePanel` and `tabs`; no host permissions were added.
+- `git diff --check`: passed after `P02-T02`.
+- Diff review: passed for the adapter scope; Chrome APIs remain outside React components and tab scanning stays behind the background messaging contract.
 
 ## Decisions pending
 
@@ -71,7 +82,7 @@ No main task is currently `IN_PROGRESS`.
 
 ## Exact next action
 
-Start `P02-T02 - Scan tabs adapter` by defining a typed adapter boundary and runtime-safe tab scan contract outside React components.
+Start `P02-T03 - Normalize and deduplicate` by defining the post-scan normalization pipeline, statistics, filters, and stable dedupe modes over scanned tab records.
 
 ## Resume instructions
 
@@ -80,5 +91,5 @@ Start `P02-T02 - Scan tabs adapter` by defining a typed adapter boundary and run
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P02-T02 - Scan tabs adapter` from branch `phase/02-tab-collector`.
+6. Start `P02-T03 - Normalize and deduplicate` from branch `phase/02-tab-collector`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each Phase 2 task with verification plus a local commit before moving on.

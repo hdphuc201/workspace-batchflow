@@ -19,8 +19,8 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P01-T06 | 1 | Storage foundation | DONE | P01-T05 | Versioned settings repository, IndexedDB managed stores with migration/reset support, and unit tests; `pnpm check`, compile, build |
 | P01-T07 | 1 | CI | DONE | P01-T06 | GitHub Actions quality workflow with frozen-lockfile install, checks, build, artifact upload, and concurrency; local workflow validation completed |
 | P02-T01 | 2 | URL parser | DONE | P01-T07 | Pure Workspace URL parser with table-driven tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P02-T02 | 2 | Scan tabs adapter | READY | P02-T01 | P02-T01 complete; exact next action is to add a tab scanning adapter that stays outside React components |
-| P02-T03 | 2 | Normalize and deduplicate | TODO | P02-T02 | |
+| P02-T02 | 2 | Scan tabs adapter | DONE | P02-T01 | Background tab scanner, validated runtime message contract, `tabs` permission review; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T03 | 2 | Normalize and deduplicate | READY | P02-T02 | P02-T02 complete; exact next action is to normalize parsed tab records and apply deterministic dedupe/filter logic |
 | P02-T04 | 2 | Collector UI | TODO | P02-T03 | |
 | P02-T05 | 2 | Output formatter | TODO | P02-T04 | |
 | P02-T06 | 2 | Clipboard and download | TODO | P02-T05 | |

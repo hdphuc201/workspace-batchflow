@@ -1,11 +1,19 @@
 import { createLogger } from './logger';
 import { handleInstalled, handleStartup } from './handlers';
 import { createBackgroundMessageRouter } from './message-router';
-import type { Logger, RuntimeApi, SidePanelApi } from './types';
+import type {
+  Logger,
+  RuntimeApi,
+  SidePanelApi,
+  TabsApi,
+  WindowsApi,
+} from './types';
 
 type BackgroundBindings = {
   runtime: RuntimeApi;
   sidePanel?: SidePanelApi;
+  tabs?: TabsApi;
+  windows?: WindowsApi;
   logger?: Logger;
 };
 
@@ -42,6 +50,8 @@ export function createBackgroundListeners(
     logger,
     runtime: bindings.runtime,
     sidePanel: bindings.sidePanel,
+    tabs: bindings.tabs,
+    windows: bindings.windows,
   };
   const routeMessage = createBackgroundMessageRouter(dependencies);
 

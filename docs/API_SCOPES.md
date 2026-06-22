@@ -13,6 +13,16 @@ Planned:
 - `sidePanel`: primary extension UI.
 - `downloads`: export/download workflows when implemented.
 
+Implemented now:
+
+- `sidePanel`: required for the primary extension UI.
+- `tabs`: required in Phase 2 to read tab titles, URLs, pinned state, active state, and `groupId` across the current window or all normal windows.
+
+Not added yet:
+
+- `tabGroups`: deferred because current Phase 2 collection only needs `groupId` from tab metadata and does not read or mutate tab group objects.
+- Host permissions such as `<all_urls>`: not required for tab collection and must remain absent.
+
 ## Google API Areas
 
 Planned:

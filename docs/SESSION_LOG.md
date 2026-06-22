@@ -320,3 +320,31 @@
   - Published Google Forms URLs keep `publishedFormId` separate from editable `fileId`.
 - Next:
   - Continue with `P02-T02 - Scan tabs adapter`.
+
+## 2026-06-22 - P02-T02 Scan tabs adapter
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T02` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T01` checkpoint commit `f9439ec feat(collector): parse Google Workspace URLs`.
+- Tasks completed:
+  - `P02-T02 - Scan tabs adapter`.
+- Added:
+  - `src/collector/tab-scan.ts` as a typed adapter for scanning current-window, all-windows, current-group, and explicit tab ID scopes.
+  - Deterministic normalization of browser order by sorted window order and `tab.index`, plus explicit handling for missing URLs, pinned tabs, extension pages, and Chrome internal pages.
+  - Safe API error mapping that prefers `runtime.lastError` when present and rejects malformed tab data instead of returning invalid payloads.
+  - A validated `collector/scan-tabs` runtime message contract, background handler wiring, and client helper so the future UI can request scans without touching Chrome APIs directly.
+  - Manifest permission update to add `tabs` only, with the decision and permission documentation recorded in `docs/DECISIONS.md` and `docs/API_SCOPES.md`.
+- Verification:
+  - `pnpm test -- src/collector/tab-scan.test.ts src/background/message-router.test.ts src/messaging/client.test.ts src/background/runtime.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - Inspect `.output/chrome-mv3/manifest.json`.
+  - `git diff --check`.
+  - Diff review for adapter layering, message validation, and permission scope before checkpoint.
+- Notes:
+  - The generated manifest now contains only `sidePanel` and `tabs`; no `<all_urls>` or `tabGroups` permission was added.
+  - React components still have no direct `chrome.tabs` or `browser.tabs` calls.
+- Next:
+  - Continue with `P02-T03 - Normalize and deduplicate`.
