@@ -374,3 +374,30 @@
   - Missing URL tabs stay explicit and unsupported instead of being coerced into fake URL values.
 - Next:
   - Continue with `P02-T04 - Collector UI`.
+
+## 2026-06-22 - P02-T04 Collector UI
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T04` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T03` checkpoint commit `6e58b19 feat(collector): normalize filter and deduplicate tabs`.
+- Tasks completed:
+  - `P02-T04 - Collector UI`.
+- Added:
+  - A working Collect view in `entrypoints/sidepanel/App.tsx` driven by the `collector/scan-tabs` runtime message and the pure normalization/dedupe pipeline.
+  - Scan controls for current window, all windows, and current tab group; filter controls for search, file type, pinned state, window, tab group, unsupported items, and grouping mode.
+  - Selection controls for select visible, select all visible, invert visible, clear selection, plus selection counts and last scan metadata.
+  - Safe display of favicon fallback, title, URL/domain, file type, browser order, window context, group context, and unsupported badges.
+  - Integrated side panel tests for loading, scan error, filter behavior, dedupe behavior, selection actions, accessibility labels, and navigation regressions.
+- Verification:
+  - `pnpm test -- entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for UI layering, empty/error states, and stable ordering before checkpoint.
+- Notes:
+  - The side panel still does not poll or auto-scan continuously.
+  - React components continue to call the background only through the typed messaging client.
+- Next:
+  - Continue with `P02-T05 - Output formatter`.

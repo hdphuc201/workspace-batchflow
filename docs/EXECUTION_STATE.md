@@ -4,7 +4,7 @@
 
 Phase 2 - URL collection and normalization.
 
-Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, and `P02-T03 - Normalize and deduplicate` are complete. `P02-T04 - Collector UI` is ready to start.
+Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, and `P02-T04 - Collector UI` are complete. `P02-T05 - Output formatter` is ready to start.
 
 ## Current task
 
@@ -28,6 +28,10 @@ No main task is currently `IN_PROGRESS`.
 - Completed `P02-T03 - Normalize and deduplicate`.
 - Added a pure `src/collector/normalize.ts` pipeline that turns scanned tabs into parsed collector records, then applies deterministic filter, dedupe, and statistics helpers without mutating input data.
 - Added normalization coverage for missing URLs, Workspace internal item IDs, stable first-occurrence dedupe across all supported modes, mixed-window filtering, and unsupported item counting.
+- Completed `P02-T04 - Collector UI`.
+- Replaced the Collect placeholder with a scan-driven side panel interface that consumes the background adapter and pure normalization pipeline without direct Chrome API calls.
+- Added scan controls, filters, grouping, selection actions, metadata display, unsupported badges, loading/error states, and accessible labels in the side panel.
+- Added integrated side panel tests for empty state, scan success, loading, scan error, filter controls, dedupe behavior, selection controls, keyboard-accessible controls, and browser-order rendering.
 
 ## Environment
 
@@ -71,6 +75,12 @@ No main task is currently `IN_PROGRESS`.
 - `pnpm run build`: passed after `P02-T03`.
 - `git diff --check`: passed after `P02-T03`.
 - Diff review: passed for the normalization scope; helpers stay pure, keep first occurrence ordering, and do not mutate scanned input arrays.
+- `pnpm test -- entrypoints/sidepanel/App.test.tsx`: passed with 10 tests.
+- `pnpm run compile`: passed after wiring the collector UI to scan, filter, dedupe, and selection behavior.
+- `pnpm check`: passed after `P02-T04`; 11 test files and 82 tests passed.
+- `pnpm run build`: passed after `P02-T04`.
+- `git diff --check`: passed after `P02-T04`.
+- Diff review: passed for the UI scope; the Collect view uses runtime messaging plus pure helpers and does not call `chrome.tabs` directly.
 
 ## Decisions pending
 
@@ -91,7 +101,7 @@ No main task is currently `IN_PROGRESS`.
 
 ## Exact next action
 
-Start `P02-T04 - Collector UI` by replacing the Collect placeholder with a scan-driven interface that consumes the background adapter plus normalization pipeline.
+Start `P02-T05 - Output formatter` by adding pure formatters, escaping rules, template validation, and a preview surface for the current selection.
 
 ## Resume instructions
 
@@ -100,5 +110,5 @@ Start `P02-T04 - Collector UI` by replacing the Collect placeholder with a scan-
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P02-T04 - Collector UI` from branch `phase/02-tab-collector`.
+6. Start `P02-T05 - Output formatter` from branch `phase/02-tab-collector`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each Phase 2 task with verification plus a local commit before moving on.

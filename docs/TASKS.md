@@ -21,8 +21,8 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P02-T01 | 2 | URL parser | DONE | P01-T07 | Pure Workspace URL parser with table-driven tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P02-T02 | 2 | Scan tabs adapter | DONE | P02-T01 | Background tab scanner, validated runtime message contract, `tabs` permission review; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P02-T03 | 2 | Normalize and deduplicate | DONE | P02-T02 | Pure normalization, filter, dedupe, and stats pipeline with tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P02-T04 | 2 | Collector UI | READY | P02-T03 | P02-T03 complete; exact next action is to replace the Collect placeholder with a working collector interface |
-| P02-T05 | 2 | Output formatter | TODO | P02-T04 | |
+| P02-T04 | 2 | Collector UI | DONE | P02-T03 | Collect view wired to scan/filter/select pipeline with UI tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T05 | 2 | Output formatter | READY | P02-T04 | P02-T04 complete; exact next action is to add formatter outputs and preview for the selected tab list |
 | P02-T06 | 2 | Clipboard and download | TODO | P02-T05 | |
 | P02-T07 | 2 | Saved sessions | TODO | P02-T06 | |
 | P03-T01 | 3 | Google Cloud setup guide | TODO | P02-T07 | |

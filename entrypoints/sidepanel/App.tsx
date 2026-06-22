@@ -1,6 +1,27 @@
-import { Component, type ReactNode, useEffect, useState } from 'react';
+import {
+  Component,
+  type ReactNode,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
-import { sendCorePing } from '../../src/messaging/client';
+import {
+  COLLECTOR_FILTER_FILE_TYPES,
+  deduplicateCollectorTabs,
+  filterCollectorTabs,
+  normalizeScannedTabs,
+  summarizeCollectorTabs,
+  type CollectorDedupeMode,
+  type CollectorFilterFileType,
+  type CollectorTabRecord,
+} from '../../src/collector/normalize';
+import {
+  sendCollectorScanTabs,
+  sendCorePing,
+} from '../../src/messaging/client';
+import type { TabScanResult, TabScanScope } from '../../src/collector/tab-scan';
 
 export type PanelViewId =
   | 'collect'
@@ -36,14 +57,22 @@ type ErrorBoundaryState = {
   resetKey: number;
 };
 
+type RuntimeMessageClient = {
+  sendMessage?: (message: unknown) => Promise<unknown> | unknown;
+};
+
+type ScanScopeOption = Exclude<TabScanScope['scope'], 'tab-ids'>;
+type GroupMode = 'browser-order' | 'tab-group' | 'window';
+type PinnedFilter = 'all' | 'pinned' | 'unpinned';
+type FileTypeOption = 'all' | CollectorFilterFileType;
+
 const PANEL_VIEWS: PanelView[] = [
   {
     id: 'collect',
     label: 'Collect',
     title: 'Collect browser tabs',
-    description: 'This will be where Workspace BatchFlow scans browser tabs.',
-    emptyTitle: 'No tabs collected yet',
-    emptyBody: 'Tab scanning will be added in a later task.',
+    description:
+      'Scan tabs from the current window, all normal windows, or the current tab group, then filter and select what to export next.',
   },
   {
     id: 'process',
@@ -81,9 +110,32 @@ const PANEL_VIEWS: PanelView[] = [
 ];
 
 const DEFAULT_VIEW_ID: PanelViewId = 'collect';
+const DEFAULT_SCAN_SCOPE: ScanScopeOption = 'current-window';
+const DEFAULT_DEDUPE_MODE: CollectorDedupeMode = 'none';
+const DEFAULT_GROUP_MODE: GroupMode = 'browser-order';
+const DEFAULT_FILE_TYPE: FileTypeOption = 'all';
+const DEFAULT_PINNED_FILTER: PinnedFilter = 'all';
 
-type RuntimeMessageClient = {
-  sendMessage?: (message: unknown) => Promise<unknown> | unknown;
+const FILE_TYPE_LABELS: Record<CollectorFilterFileType, string> = {
+  'google-docs': 'Google Docs',
+  'google-drive': 'Google Drive',
+  'google-forms': 'Google Forms',
+  'google-sheets': 'Google Sheets',
+  'google-slides': 'Google Slides',
+  'other-url': 'Other URL',
+};
+
+const DEDUPE_MODE_LABELS: Record<CollectorDedupeMode, string> = {
+  'exact-url': 'Exact URL',
+  none: 'No dedupe',
+  'workspace-file': 'Workspace file',
+  'workspace-file-and-internal-item': 'Workspace file + item',
+};
+
+const SCAN_SCOPE_LABELS: Record<ScanScopeOption, string> = {
+  'all-windows': 'All windows',
+  'current-group': 'Current tab group',
+  'current-window': 'Current window',
 };
 
 function getRuntimeMessageClient(): RuntimeMessageClient | undefined {
@@ -92,6 +144,605 @@ function getRuntimeMessageClient(): RuntimeMessageClient | undefined {
   };
 
   return globalBrowser.browser?.runtime;
+}
+
+function formatTimeLabel(timestamp: string) {
+  return new Date(timestamp).toLocaleString();
+}
+
+function formatGroupLabel(groupId: number | null) {
+  return groupId === null ? 'Ungrouped tabs' : `Group ${groupId}`;
+}
+
+function formatUnsupportedReason(record: CollectorTabRecord) {
+  switch (record.unsupportedReason) {
+    case 'browser-internal':
+      return 'Browser-internal page';
+    case 'missing-file-id':
+      return 'Missing file ID';
+    case 'missing-url':
+      return 'No URL available';
+    case 'unsupported-protocol':
+      return 'Unsupported URL scheme';
+    case 'unsupported-workspace-url':
+      return 'Unsupported Workspace URL';
+    default:
+      return 'Unsupported';
+  }
+}
+
+function createGroupedItems(
+  tabs: CollectorTabRecord[],
+  mode: GroupMode,
+): Array<{ key: string; title: string; tabs: CollectorTabRecord[] }> {
+  if (mode === 'browser-order') {
+    return [{ key: 'browser-order', title: 'Browser order', tabs }];
+  }
+
+  const groups = new Map<
+    string,
+    { key: string; title: string; tabs: CollectorTabRecord[] }
+  >();
+
+  for (const tab of tabs) {
+    const key =
+      mode === 'window'
+        ? `window:${tab.windowId}`
+        : `group:${tab.groupId ?? 'none'}`;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        title:
+          mode === 'window'
+            ? `Window ${tab.windowId}`
+            : formatGroupLabel(tab.groupId),
+        tabs: [],
+      });
+    }
+
+    groups.get(key)?.tabs.push(tab);
+  }
+
+  return [...groups.values()];
+}
+
+function SelectionToolbar({
+  visibleTabs,
+  selectedVisibleCount,
+  selectedTotalCount,
+  onSelectVisibleToggle,
+  onSelectAllVisible,
+  onClearSelection,
+  onInvertVisible,
+}: {
+  visibleTabs: CollectorTabRecord[];
+  selectedVisibleCount: number;
+  selectedTotalCount: number;
+  onSelectVisibleToggle: (checked: boolean) => void;
+  onSelectAllVisible: () => void;
+  onClearSelection: () => void;
+  onInvertVisible: () => void;
+}) {
+  const selectVisibleRef = useRef<HTMLInputElement | null>(null);
+  const allVisibleSelected =
+    visibleTabs.length > 0 && selectedVisibleCount === visibleTabs.length;
+  const someVisibleSelected =
+    selectedVisibleCount > 0 && selectedVisibleCount < visibleTabs.length;
+
+  useEffect(() => {
+    if (selectVisibleRef.current) {
+      selectVisibleRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  return (
+    <section className="collector-section" aria-label="Selection controls">
+      <div className="collector-section__header">
+        <h3>Selection</h3>
+        <p>{selectedTotalCount} selected</p>
+      </div>
+
+      <div className="collector-selection">
+        <label className="collector-checkbox">
+          <input
+            ref={selectVisibleRef}
+            type="checkbox"
+            checked={allVisibleSelected}
+            onChange={(event) => onSelectVisibleToggle(event.target.checked)}
+            aria-label="Toggle all visible tabs"
+          />
+          <span>
+            Select visible ({selectedVisibleCount}/{visibleTabs.length})
+          </span>
+        </label>
+
+        <div className="collector-button-row">
+          <button type="button" onClick={onSelectAllVisible}>
+            Select all visible
+          </button>
+          <button type="button" onClick={onInvertVisible}>
+            Invert visible
+          </button>
+          <button type="button" onClick={onClearSelection}>
+            Clear selection
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function CollectorItem({
+  item,
+  selected,
+  onToggle,
+}: {
+  item: CollectorTabRecord;
+  selected: boolean;
+  onToggle: (recordId: string, checked: boolean) => void;
+}) {
+  return (
+    <li className="collector-item">
+      <label className="collector-item__row">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={(event) => onToggle(item.recordId, event.target.checked)}
+          aria-label={`Select ${item.title || item.normalizedUrl || `tab ${item.tabId}`}`}
+        />
+
+        <span className="collector-item__favicon" aria-hidden="true">
+          {item.favIconUrl ? (
+            <img src={item.favIconUrl} alt="" />
+          ) : (
+            <span>{item.fileType === 'other-url' ? 'URL' : 'TAB'}</span>
+          )}
+        </span>
+
+        <span className="collector-item__body">
+          <span className="collector-item__title">
+            {item.title || '(Untitled tab)'}
+          </span>
+          <span className="collector-item__meta">
+            <span>{item.domain || 'No domain'}</span>
+            <span>
+              {FILE_TYPE_LABELS[item.fileType as CollectorFilterFileType] ??
+                'Unsupported'}
+            </span>
+            <span>#{item.browserOrder}</span>
+            <span>Window {item.windowId}</span>
+            <span>{formatGroupLabel(item.groupId)}</span>
+            {item.pinned ? <span>Pinned</span> : null}
+          </span>
+          <span className="collector-item__url">
+            {item.sourceUrl ?? 'No URL available'}
+          </span>
+        </span>
+      </label>
+
+      <div className="collector-item__badges">
+        {!item.isSupported ? (
+          <span className="collector-badge collector-badge--warning">
+            {formatUnsupportedReason(item)}
+          </span>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function CollectorWorkspaceTabsView() {
+  const [scanScope, setScanScope] =
+    useState<ScanScopeOption>(DEFAULT_SCAN_SCOPE);
+  const [dedupeMode, setDedupeMode] =
+    useState<CollectorDedupeMode>(DEFAULT_DEDUPE_MODE);
+  const [groupMode, setGroupMode] = useState<GroupMode>(DEFAULT_GROUP_MODE);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [fileType, setFileType] = useState<FileTypeOption>(DEFAULT_FILE_TYPE);
+  const [windowFilter, setWindowFilter] = useState<'all' | number>('all');
+  const [groupFilter, setGroupFilter] = useState<'all' | number>('all');
+  const [pinnedFilter, setPinnedFilter] = useState<PinnedFilter>(
+    DEFAULT_PINNED_FILTER,
+  );
+  const [includeUnsupported, setIncludeUnsupported] = useState(true);
+  const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [lastScan, setLastScan] = useState<TabScanResult | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
+  const normalizedTabs = lastScan ? normalizeScannedTabs(lastScan.tabs) : [];
+  const dedupeResult = deduplicateCollectorTabs(normalizedTabs, dedupeMode);
+  const filteredTabs = filterCollectorTabs(dedupeResult.tabs, {
+    searchTerm: deferredSearchTerm,
+    fileTypes: fileType === 'all' ? undefined : [fileType],
+    windowIds: windowFilter === 'all' ? undefined : [windowFilter],
+    groupIds: groupFilter === 'all' ? undefined : [groupFilter],
+    includePinned: pinnedFilter !== 'unpinned',
+    includeUnpinned: pinnedFilter !== 'pinned',
+    includeUnsupported,
+  });
+  const stats = summarizeCollectorTabs(dedupeResult.tabs, {
+    duplicatesRemoved: dedupeResult.duplicatesRemoved,
+    selectedRecordIds,
+  });
+  const groupedTabs = createGroupedItems(filteredTabs, groupMode);
+  const selectedVisibleCount = filteredTabs.filter((tab) =>
+    selectedRecordIds.has(tab.recordId),
+  ).length;
+  const windowOptions = [
+    ...new Set(dedupeResult.tabs.map((tab) => tab.windowId)),
+  ];
+  const groupOptions = [
+    ...new Set(
+      dedupeResult.tabs
+        .map((tab) => tab.groupId)
+        .filter((groupId): groupId is number => groupId !== null),
+    ),
+  ];
+
+  async function handleScan() {
+    const runtime = getRuntimeMessageClient();
+    if (!runtime?.sendMessage) {
+      setErrorMessage('Background unavailable.');
+      return;
+    }
+
+    const runtimeClient = {
+      sendMessage: runtime.sendMessage,
+    };
+
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await sendCollectorScanTabs(runtimeClient, {
+        scope: scanScope,
+      });
+
+      setLastScan(response.payload);
+      setSelectedRecordIds(new Set());
+      setWindowFilter('all');
+      setGroupFilter('all');
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Tab scan failed.',
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function updateSelection(recordId: string, checked: boolean) {
+    setSelectedRecordIds((current) => {
+      const next = new Set(current);
+
+      if (checked) {
+        next.add(recordId);
+      } else {
+        next.delete(recordId);
+      }
+
+      return next;
+    });
+  }
+
+  function selectAllVisible() {
+    setSelectedRecordIds((current) => {
+      const next = new Set(current);
+
+      for (const tab of filteredTabs) {
+        next.add(tab.recordId);
+      }
+
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedRecordIds(new Set());
+  }
+
+  function invertVisibleSelection() {
+    setSelectedRecordIds((current) => {
+      const next = new Set(current);
+
+      for (const tab of filteredTabs) {
+        if (next.has(tab.recordId)) {
+          next.delete(tab.recordId);
+        } else {
+          next.add(tab.recordId);
+        }
+      }
+
+      return next;
+    });
+  }
+
+  function toggleVisibleSelection(checked: boolean) {
+    if (checked) {
+      selectAllVisible();
+      return;
+    }
+
+    setSelectedRecordIds((current) => {
+      const next = new Set(current);
+
+      for (const tab of filteredTabs) {
+        next.delete(tab.recordId);
+      }
+
+      return next;
+    });
+  }
+
+  return (
+    <section className="view-panel" aria-labelledby="collect-heading">
+      <div className="view-panel__header">
+        <p className="eyebrow">Workspace BatchFlow</p>
+        <h2 id="collect-heading">Collect browser tabs</h2>
+        <p>
+          Scan tabs locally, preserve browser order, and curate the list before
+          exporting or saving sessions later in Phase 2.
+        </p>
+      </div>
+
+      <section className="collector-section" aria-label="Scan controls">
+        <div className="collector-section__header">
+          <h3>Scan controls</h3>
+          <p>
+            {lastScan
+              ? `Last scan: ${formatTimeLabel(lastScan.scannedAt)}`
+              : 'No scan has been run yet.'}
+          </p>
+        </div>
+
+        <div className="collector-grid">
+          <label className="collector-field">
+            <span>Scope</span>
+            <select
+              aria-label="Scan scope"
+              value={scanScope}
+              onChange={(event) =>
+                setScanScope(event.target.value as ScanScopeOption)
+              }
+            >
+              {Object.entries(SCAN_SCOPE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            className="collector-primary-button"
+            onClick={() => void handleScan()}
+            disabled={isLoading}
+          >
+            {isLoading
+              ? 'Scanning tabs...'
+              : lastScan
+                ? 'Refresh scan'
+                : 'Scan tabs'}
+          </button>
+        </div>
+
+        <div className="collector-stats" aria-label="Last scan metadata">
+          <span>{SCAN_SCOPE_LABELS[scanScope]}</span>
+          <span>{dedupeResult.tabs.length} scanned tabs</span>
+          <span>{stats.duplicatesRemoved} duplicates removed</span>
+          <span>{stats.unsupported} unsupported</span>
+        </div>
+      </section>
+
+      <section className="collector-section" aria-label="Filter controls">
+        <div className="collector-section__header">
+          <h3>Filters</h3>
+          <p>Search, filter, and group the current scan result.</p>
+        </div>
+
+        <div className="collector-grid collector-grid--filters">
+          <label className="collector-field">
+            <span>Search title or URL</span>
+            <input
+              aria-label="Search title or URL"
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Filter by title or URL"
+            />
+          </label>
+
+          <label className="collector-field">
+            <span>File type</span>
+            <select
+              aria-label="File type filter"
+              value={fileType}
+              onChange={(event) =>
+                setFileType(event.target.value as FileTypeOption)
+              }
+            >
+              <option value="all">All file types</option>
+              {COLLECTOR_FILTER_FILE_TYPES.map((value) => (
+                <option key={value} value={value}>
+                  {FILE_TYPE_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="collector-field">
+            <span>Dedupe mode</span>
+            <select
+              aria-label="Dedupe mode"
+              value={dedupeMode}
+              onChange={(event) =>
+                setDedupeMode(event.target.value as CollectorDedupeMode)
+              }
+            >
+              {Object.entries(DEDUPE_MODE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="collector-field">
+            <span>Pinned tabs</span>
+            <select
+              aria-label="Pinned filter"
+              value={pinnedFilter}
+              onChange={(event) =>
+                setPinnedFilter(event.target.value as PinnedFilter)
+              }
+            >
+              <option value="all">Include all</option>
+              <option value="pinned">Pinned only</option>
+              <option value="unpinned">Unpinned only</option>
+            </select>
+          </label>
+
+          <label className="collector-field">
+            <span>Group list by</span>
+            <select
+              aria-label="Grouping mode"
+              value={groupMode}
+              onChange={(event) =>
+                setGroupMode(event.target.value as GroupMode)
+              }
+            >
+              <option value="browser-order">Browser order</option>
+              <option value="window">Window</option>
+              <option value="tab-group">Tab group</option>
+            </select>
+          </label>
+
+          {lastScan?.scope.scope === 'all-windows' ? (
+            <label className="collector-field">
+              <span>Window filter</span>
+              <select
+                aria-label="Window filter"
+                value={windowFilter}
+                onChange={(event) =>
+                  setWindowFilter(
+                    event.target.value === 'all'
+                      ? 'all'
+                      : Number(event.target.value),
+                  )
+                }
+              >
+                <option value="all">All windows</option>
+                {windowOptions.map((value) => (
+                  <option key={value} value={value}>
+                    Window {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          <label className="collector-field">
+            <span>Tab group filter</span>
+            <select
+              aria-label="Tab group filter"
+              value={groupFilter}
+              onChange={(event) =>
+                setGroupFilter(
+                  event.target.value === 'all'
+                    ? 'all'
+                    : Number(event.target.value),
+                )
+              }
+            >
+              <option value="all">All groups</option>
+              {groupOptions.map((value) => (
+                <option key={value} value={value}>
+                  {formatGroupLabel(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="collector-checkbox collector-checkbox--inline">
+            <input
+              type="checkbox"
+              checked={includeUnsupported}
+              onChange={(event) => setIncludeUnsupported(event.target.checked)}
+              aria-label="Include unsupported items"
+            />
+            <span>Include unsupported items</span>
+          </label>
+        </div>
+      </section>
+
+      <SelectionToolbar
+        visibleTabs={filteredTabs}
+        selectedVisibleCount={selectedVisibleCount}
+        selectedTotalCount={stats.selected}
+        onSelectVisibleToggle={toggleVisibleSelection}
+        onSelectAllVisible={selectAllVisible}
+        onClearSelection={clearSelection}
+        onInvertVisible={invertVisibleSelection}
+      />
+
+      {errorMessage ? (
+        <section className="collector-alert" role="alert">
+          {errorMessage}
+        </section>
+      ) : null}
+
+      {isLoading ? (
+        <LoadingSkeleton label="Loading collected browser tabs" />
+      ) : null}
+
+      {!isLoading && !lastScan ? (
+        <EmptyState
+          title="No tabs collected yet"
+          body="Choose a scan scope, then run the first browser tab scan."
+        />
+      ) : null}
+
+      {!isLoading && lastScan && filteredTabs.length === 0 ? (
+        <EmptyState
+          title="No tabs match the current filters"
+          body="Adjust the search, file type, window, group, pinned, or unsupported filters to see more tabs."
+        />
+      ) : null}
+
+      {!isLoading && filteredTabs.length > 0 ? (
+        <section
+          className="collector-results"
+          aria-label="Collected browser tabs"
+        >
+          {groupedTabs.map((group) => (
+            <section key={group.key} className="collector-group">
+              <div className="collector-group__header">
+                <h3>{group.title}</h3>
+                <p>{group.tabs.length} tabs</p>
+              </div>
+
+              <ol className="collector-list">
+                {group.tabs.map((item) => (
+                  <CollectorItem
+                    key={item.recordId}
+                    item={item}
+                    selected={selectedRecordIds.has(item.recordId)}
+                    onToggle={updateSelection}
+                  />
+                ))}
+              </ol>
+            </section>
+          ))}
+        </section>
+      ) : null}
+    </section>
+  );
 }
 
 export function EmptyState({ title, body }: EmptyStateProps) {
@@ -189,7 +840,7 @@ function Navigation({
   );
 }
 
-function ViewContent({ view }: { view: PanelView }) {
+function PlaceholderView({ view }: { view: PanelView }) {
   return (
     <section className="view-panel" aria-labelledby={`${view.id}-heading`}>
       <div className="view-panel__header">
@@ -205,6 +856,14 @@ function ViewContent({ view }: { view: PanelView }) {
       ) : null}
     </section>
   );
+}
+
+function ViewContent({ view }: { view: PanelView }) {
+  if (view.id === 'collect') {
+    return <CollectorWorkspaceTabsView />;
+  }
+
+  return <PlaceholderView view={view} />;
 }
 
 function SidePanelShell() {
@@ -271,8 +930,7 @@ function SidePanelShell() {
       </main>
 
       <footer className="app-status" aria-label="Application status">
-        Foundation shell only. Product workflows are not connected yet.{' '}
-        {backgroundStatus}
+        Phase 2 collector workflow in progress. {backgroundStatus}
       </footer>
     </div>
   );
