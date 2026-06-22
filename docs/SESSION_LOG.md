@@ -133,3 +133,42 @@
   - No browser tab scanning, runtime messaging foundation, storage, OAuth, Google API, backend, or product workflow was implemented.
 - Next:
   - Start `P01-T04 - Background service worker`.
+
+## 2026-06-22 - P01-T04 background service worker
+
+- Started from:
+  - Branch `phase/01-foundation`.
+  - Working tree contained only in-scope background service worker changes plus local agent metadata directories.
+  - `P01-T04` was `READY`.
+  - Latest checkpoint commit was `e4f0b51 feat(shell): add side panel application shell`.
+- Baseline before changes:
+  - `pnpm check`.
+  - `pnpm run build`.
+- Tasks completed:
+  - `P01-T04 - Background service worker`.
+- Added:
+  - WXT `entrypoints/background.ts` MV3 service worker entrypoint.
+  - Top-level background listener registration for install, startup, and runtime message events.
+  - Safe lifecycle handlers for install, update, and startup.
+  - Minimal `core/ping` health response with extension version.
+  - Safe background logger with redaction for `token`, `accessToken`, `apiKey`, and `authorization`.
+  - Unit tests for listener registration, lifecycle handling, ping handling, unsupported message ignore, and sync/async side panel setup failures.
+- Updated:
+  - `.gitignore` and `.prettierignore` to ignore local `.codex/` and `.serena/` metadata directories so Git status and formatting checks stay scoped to repository content.
+- Verification:
+  - `pnpm format:check`.
+  - `pnpm lint`.
+  - `pnpm typecheck`.
+  - `pnpm test`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - Generated manifest review confirmed `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
+  - Full diff review before commit.
+- Notes:
+  - No storage, job state, typed runtime messaging framework, OAuth, Google API, backend, timers, or product workflow was implemented.
+  - Background listener registration remains synchronous and top-level for MV3 lifecycle safety.
+  - Async failures from `sidePanel.setOptions()` are safe-logged to avoid unhandled rejection noise.
+- Next:
+  - Start `P01-T05 - Runtime messaging foundation`.

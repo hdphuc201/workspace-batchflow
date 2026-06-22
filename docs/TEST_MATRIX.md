@@ -28,3 +28,6 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Diff hygiene | `git diff --check` | PASSED | No whitespace errors |
 | Side panel shell | `pnpm test` | PASSED | Shell, app name, navigation, default Collect tab, nav switching, empty state, error boundary, and popup fallback covered |
 | Side panel manifest | `pnpm run build`; inspect `.output/chrome-mv3/manifest.json` | PASSED | `side_panel.default_path` is `sidepanel.html`; `sidePanel` permission present |
+| Background service worker | `pnpm test` | PASSED | Top-level listener registration, install/update handling, startup handling, ping response, unsupported message ignore, and sync/async side panel failure logging covered |
+| Background manifest | `pnpm run build`; inspect `.output/chrome-mv3/manifest.json` | PASSED | `background.service_worker` is `background.js`; side panel and popup remain configured |
+| Secret-safe logging | `pnpm test`; diff review | PASSED | Logger redacts `token`, `accessToken`, `apiKey`, and `authorization`; no raw secret values logged in new code |

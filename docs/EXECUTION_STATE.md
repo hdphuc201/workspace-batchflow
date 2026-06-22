@@ -4,7 +4,7 @@
 
 Phase 1 - Extension Foundation.
 
-Status: `P01-T03 - Side panel shell` complete; stop before `P01-T04`.
+Status: `P01-T04 - Background service worker` complete; stop before `P01-T05`.
 
 ## Current task
 
@@ -30,6 +30,11 @@ No task is currently `IN_PROGRESS`.
 - Added a responsive React application shell with header, accessible navigation, main content, status footer, reusable empty state, loading skeleton, and error boundary.
 - Replaced the popup demo with a guarded side panel launcher.
 - Added tests for side panel shell, navigation behavior, empty state, error boundary fallback, and popup launcher fallback.
+- Added the WXT MV3 background service worker entrypoint.
+- Added top-level background listener registration for install, startup, and runtime message events.
+- Added safe lifecycle handlers and a minimal health ping response.
+- Added a safe logger with metadata redaction for common secret fields.
+- Added unit tests for background listener registration, lifecycle handling, ping behavior, and safe logging.
 
 ## Environment
 
@@ -57,29 +62,29 @@ No task is currently `IN_PROGRESS`.
 - `pnpm format:check`: passed.
 - `pnpm lint`: passed.
 - `pnpm typecheck`: passed.
-- `pnpm test`: passed, 2 test files and 8 tests passed.
+- `pnpm test`: passed, 4 test files and 18 tests passed.
 - `pnpm check`: passed.
 - `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
-- Generated manifest review: `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and only `sidePanel` permission was added.
+- Generated manifest review: `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
 - `git diff --check`: passed.
-- Diff reviewed: passed; side panel shell, popup launcher, tests, manifest config, and state docs only.
+- Diff reviewed: passed; background service worker, logger, tests, ignore rules for local agent metadata, and state docs only.
 - Post-commit `git status --short --branch`: expected to be clean on `phase/01-foundation`.
 
 ## Decisions pending
 
-- None for `P01-T03`.
-- `P01-T04` must add the background service worker without starting runtime messaging foundation, storage, OAuth, Google APIs, or product workflows.
+- None.
 
 ## Known failures
 
 - `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
 - Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
-- Direct toolbar-click-to-open side panel behavior is deferred to `P01-T04`, where background service worker event registration belongs.
+- `P01-T04` keeps popup and side panel behavior intact while adding the background service worker.
+- Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
 
 ## Exact next action
 
-Start `P01-T04 - Background service worker` by marking it `IN_PROGRESS` in `docs/TASKS.md`, then add only top-level background service worker registration, install/update handling, message ping, and safe logger as defined in Phase 1. Do not start `P01-T05`.
+Start `P01-T05 - Runtime messaging foundation` by marking it `IN_PROGRESS`, then add only typed runtime messaging primitives and tests needed by Phase 1. Do not start `P01-T06`.
 
 ## Resume instructions
 
@@ -89,5 +94,5 @@ Start `P01-T04 - Background service worker` by marking it `IN_PROGRESS` in `docs
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Pick only `P01-T04` and mark it `IN_PROGRESS`.
-8. Do not start `P01-T05` or any task beyond Phase 1.
+7. Pick only `P01-T05` and mark it `IN_PROGRESS`.
+8. Do not start `P01-T06` or any task beyond Phase 1.

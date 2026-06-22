@@ -1,9 +1,11 @@
 .output/
 .wxt/
 coverage/
+.codex/
 docs/
 node_modules/
 playwright-report/
+.serena/
 test-results/
 WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md
 pnpm-lock.yaml

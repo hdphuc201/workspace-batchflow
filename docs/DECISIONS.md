@@ -42,3 +42,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Workspace BatchFlow's primary UI is the Chrome side panel, but background service worker behavior is not in scope until `P01-T04`.
 - Decision: Use WXT's `entrypoints/sidepanel/` HTML entrypoint for the primary shell and keep the popup as a guarded launcher. Defer direct toolbar-click side panel behavior to the background service worker task.
 - Consequences: The build generates `sidepanel.html` and `side_panel.default_path`. `P01-T04` must wire action-click behavior safely in the service worker.
+
+## ADR-0006 - Keep background worker registration synchronous and minimal
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: Manifest V3 service workers can be suspended and restarted at any time, so listener registration must survive worker restarts and avoid relying on in-memory state.
+- Decision: Register `onInstalled`, `onStartup`, and `onMessage` listeners at top level in the WXT background entrypoint, keep handlers small and testable, expose only a minimal `core/ping` health message in `P01-T04`, and redact common secret fields in background logs.
+- Consequences: No storage, job state, timers, router framework, or domain messaging is introduced in `P01-T04`. `P01-T05` can build on these small modules without replacing listener registration patterns.
