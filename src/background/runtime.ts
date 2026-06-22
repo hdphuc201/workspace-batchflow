@@ -1,5 +1,6 @@
 import { createLogger } from './logger';
-import { handleInstalled, handleMessage, handleStartup } from './handlers';
+import { handleInstalled, handleStartup } from './handlers';
+import { createBackgroundMessageRouter } from './message-router';
 import type { Logger, RuntimeApi, SidePanelApi } from './types';
 
 type BackgroundBindings = {
@@ -24,8 +25,8 @@ type BackgroundListeners = {
       ? T[0]
       : never,
     sender: unknown,
-    sendResponse: (response: ReturnType<typeof handleMessage>) => void,
-  ) => void;
+    sendResponse: (response: unknown) => void,
+  ) => boolean;
 };
 
 export function createBackgroundListeners(
@@ -42,6 +43,7 @@ export function createBackgroundListeners(
     runtime: bindings.runtime,
     sidePanel: bindings.sidePanel,
   };
+  const routeMessage = createBackgroundMessageRouter(dependencies);
 
   return {
     onInstalled(details) {
@@ -59,14 +61,15 @@ export function createBackgroundListeners(
       }
     },
     onMessage(message, _sender, sendResponse) {
-      try {
-        const response = handleMessage(message, dependencies);
-        if (response) {
+      void routeMessage(message)
+        .then((response) => {
           sendResponse(response);
-        }
-      } catch (error) {
-        logger.error('Background message handler failed.', error);
-      }
+        })
+        .catch((error: unknown) => {
+          logger.error('Background message listener failed.', error);
+        });
+
+      return true;
     },
   };
 }
@@ -78,5 +81,12 @@ export function registerBackgroundListeners(bindings: BackgroundBindings) {
   bindings.runtime.onStartup?.addListener(listeners.onStartup);
   bindings.runtime.onMessage.addListener(listeners.onMessage);
 
-  return listeners;
+  return {
+    listeners,
+    dispose() {
+      bindings.runtime.onInstalled.removeListener?.(listeners.onInstalled);
+      bindings.runtime.onStartup?.removeListener?.(listeners.onStartup);
+      bindings.runtime.onMessage.removeListener?.(listeners.onMessage);
+    },
+  };
 }

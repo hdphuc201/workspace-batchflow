@@ -15,8 +15,8 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P01-T02 | 1 | Configure quality tools | DONE | P01-T01 | ESLint flat config, Prettier, Vitest, React Testing Library; `pnpm check`, compile, build |
 | P01-T03 | 1 | Side panel shell | DONE | P01-T02 | WXT sidepanel entrypoint, accessible shell/nav/placeholders/error boundary; `pnpm check`, build |
 | P01-T04 | 1 | Background service worker | DONE | P01-T03 | MV3 service worker entrypoint, top-level listeners, safe logger, lifecycle handlers, health ping; `pnpm check`, compile, build |
-| P01-T05 | 1 | Runtime messaging foundation | READY | P01-T04 | |
-| P01-T06 | 1 | Storage foundation | TODO | P01-T05 | |
+| P01-T05 | 1 | Runtime messaging foundation | DONE | P01-T04 | Typed `core/ping` request/response envelopes, runtime validation, background router, timeout/error serialization, side panel health check, and unit tests; `pnpm check`, compile, build |
+| P01-T06 | 1 | Storage foundation | IN_PROGRESS | P01-T05 | Settings repository and IndexedDB foundation implementation in progress after `P01-T05` checkpoint |
 | P01-T07 | 1 | CI | TODO | P01-T06 | |
 | P02-T01 | 2 | URL parser | TODO | P01-T07 | |
 | P02-T02 | 2 | Scan tabs adapter | TODO | P02-T01 | |

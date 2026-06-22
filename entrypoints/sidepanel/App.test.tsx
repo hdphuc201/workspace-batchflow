@@ -14,6 +14,11 @@ function ThrowingView({ shouldThrow }: { shouldThrow: boolean }) {
 describe('side panel App', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    delete (
+      globalThis as typeof globalThis & {
+        browser?: unknown;
+      }
+    ).browser;
   });
 
   it('renders the application shell', () => {
@@ -74,6 +79,42 @@ describe('side panel App', () => {
 
     expect(screen.getByText('Nothing here')).toBeInTheDocument();
     expect(screen.getByText('Add content later.')).toBeInTheDocument();
+  });
+
+  it('reports background connectivity through the messaging foundation', async () => {
+    (
+      globalThis as typeof globalThis & {
+        browser?: {
+          runtime?: {
+            sendMessage?: (message: {
+              requestId: string;
+              type: string;
+              payload: object;
+            }) => Promise<unknown>;
+          };
+        };
+      }
+    ).browser = {
+      runtime: {
+        sendMessage: vi.fn((message) =>
+          Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            type: 'core/ping',
+            payload: {
+              status: 'ok',
+              version: '0.0.0',
+            },
+          }),
+        ),
+      },
+    };
+
+    render(<App />);
+
+    expect(
+      await screen.findByText(/Background connected\. v0\.0\.0/),
+    ).toBeInTheDocument();
   });
 
   it('renders an error fallback without exposing a stack trace and retries', async () => {

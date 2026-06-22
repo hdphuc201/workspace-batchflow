@@ -1,10 +1,7 @@
 import type {
-  HealthMessage,
-  HealthResponse,
   Logger,
   OnInstalledDetails,
   RuntimeApi,
-  RuntimeMessage,
   SidePanelApi,
 } from './types';
 
@@ -13,14 +10,6 @@ type HandlerDependencies = {
   runtime: Pick<RuntimeApi, 'getManifest'>;
   sidePanel?: SidePanelApi;
 };
-
-function isHealthMessage(message: RuntimeMessage): message is HealthMessage {
-  return (
-    typeof message === 'object' &&
-    message !== null &&
-    message.type === 'core/ping'
-  );
-}
 
 function enableSidePanel(sidePanel: SidePanelApi | undefined, logger: Logger) {
   if (!sidePanel?.setOptions) {
@@ -84,22 +73,4 @@ export function handleStartup(dependencies: HandlerDependencies) {
   logger.info('Background startup event handled.', {
     version: runtime.getManifest().version,
   });
-}
-
-export function handleMessage(
-  message: RuntimeMessage,
-  dependencies: HandlerDependencies,
-): HealthResponse | undefined {
-  if (!isHealthMessage(message)) {
-    return undefined;
-  }
-
-  dependencies.logger.debug('Received background health check message.', {
-    type: message.type,
-  });
-
-  return {
-    status: 'ok',
-    version: dependencies.runtime.getManifest().version,
-  };
 }

@@ -4,13 +4,13 @@
 
 Phase 1 - Extension Foundation.
 
-Status: `P01-T04 - Background service worker` complete; stop before `P01-T05`.
+Status: `P01-T05 - Runtime messaging foundation` complete; `P01-T06 - Storage foundation` is now in progress.
 
 ## Current task
 
-None.
+`P01-T06 - Storage foundation`.
 
-No task is currently `IN_PROGRESS`.
+Only one main task is `IN_PROGRESS`.
 
 ## Completed this session
 
@@ -35,6 +35,9 @@ No task is currently `IN_PROGRESS`.
 - Added safe lifecycle handlers and a minimal health ping response.
 - Added a safe logger with metadata redaction for common secret fields.
 - Added unit tests for background listener registration, lifecycle handling, ping behavior, and safe logging.
+- Added typed runtime message contracts with `requestId`, runtime validation, timeout handling, safe error serialization, and explicit unsupported/invalid message responses.
+- Replaced the ad hoc background ping handling with an async message router and listener cleanup support.
+- Added a side panel health ping through the new messaging client and unit tests for request ID matching, timeout, handler throw/reject, payload validation, and secret-safe error behavior.
 
 ## Environment
 
@@ -57,34 +60,37 @@ No task is currently `IN_PROGRESS`.
 - `pnpm install`: passed and created `pnpm-lock.yaml`; pnpm warned that dependency build scripts for `esbuild` and `spawn-sync` were ignored.
 - `pnpm run compile`: passed.
 - `pnpm run build`: passed.
+- `pnpm install`: re-ran after adding `zod` and `fake-indexeddb`; passed and updated `pnpm-lock.yaml`.
 - Bounded `pnpm run dev` smoke: WXT started dev server and built `.output/chrome-mv3-dev`; process was terminated after verification.
 - `.wxt/tsconfig.json`: contains `"strict": true`.
 - `pnpm format:check`: passed.
 - `pnpm lint`: passed.
 - `pnpm typecheck`: passed.
-- `pnpm test`: passed, 4 test files and 18 tests passed.
+- `pnpm test`: passed, 8 test files and 40 tests passed after `P01-T05`.
 - `pnpm check`: passed.
+- `pnpm run compile`: passed after `P01-T05`.
+- `pnpm run build`: passed after `P01-T05`; generated side panel and background bundles include the new messaging modules.
 - `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
 - Generated manifest review: `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
 - `git diff --check`: passed.
-- Diff reviewed: passed; background service worker, logger, tests, ignore rules for local agent metadata, and state docs only.
+- Diff reviewed: passed for the `P01-T05` scope; runtime messaging contracts, background router, side panel health check, tests, and state docs only.
 - Post-commit `git status --short --branch`: expected to be clean on `phase/01-foundation`.
 
 ## Decisions pending
 
-- None.
+- `ADR-0007`: validated runtime message envelopes.
 
 ## Known failures
 
 - `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
 - Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
-- `P01-T04` keeps popup and side panel behavior intact while adding the background service worker.
+- `P01-T05` keeps message scope limited to `core/ping`; no OAuth, Google API, tab collection, or job messaging was introduced.
 - Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
 
 ## Exact next action
 
-Start `P01-T05 - Runtime messaging foundation` by marking it `IN_PROGRESS`, then add only typed runtime messaging primitives and tests needed by Phase 1. Do not start `P01-T06`.
+Finish `P01-T06 - Storage foundation`: add the settings repository, IndexedDB adapter skeleton with migration and reset support, then run Phase 1 checks and checkpoint the task with its own local commit.
 
 ## Resume instructions
 
@@ -94,5 +100,5 @@ Start `P01-T05 - Runtime messaging foundation` by marking it `IN_PROGRESS`, then
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Pick only `P01-T05` and mark it `IN_PROGRESS`.
-8. Do not start `P01-T06` or any task beyond Phase 1.
+7. Continue with `P01-T06` only and keep `P01-T07` untouched until storage passes.
+8. After `P01-T06` passes, update state docs, create its own local commit, then move to `P01-T07`.

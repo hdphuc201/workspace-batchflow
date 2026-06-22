@@ -172,3 +172,43 @@
   - Async failures from `sidePanel.setOptions()` are safe-logged to avoid unhandled rejection noise.
 - Next:
   - Start `P01-T05 - Runtime messaging foundation`.
+
+## 2026-06-22 - P01-T05 runtime messaging foundation
+
+- Started from:
+  - Branch `phase/01-foundation`.
+  - Clean working tree.
+  - `P01-T05` was `READY`.
+  - Latest checkpoint commit was `6865d1d feat(core): add Manifest V3 background service worker`.
+- Baseline before changes:
+  - `pnpm check`.
+  - `pnpm run build`.
+- Tasks completed:
+  - `P01-T05 - Runtime messaging foundation`.
+- Added:
+  - Typed runtime message contracts with discriminated `core/ping` request and response envelopes.
+  - Request ID generation and matching, sender timeout handling, and safe error serialization.
+  - `zod` runtime validation for message payloads and responses.
+  - Async background message router with explicit invalid payload and unsupported message handling.
+  - Listener cleanup support in the background runtime registration helper.
+  - Side panel health ping through the new messaging client.
+  - Unit tests for success, invalid payload, unsupported message, timeout, serialized error, handler throw/reject, request ID matching, cleanup, and secret-safe responses.
+- Updated:
+  - Refactored the temporary `P01-T04` ping implementation into the new messaging foundation.
+  - Added `zod` and `fake-indexeddb` dependencies in preparation for the next storage task.
+- Verification:
+  - `pnpm install`.
+  - `pnpm format:check`.
+  - `pnpm lint`.
+  - `pnpm typecheck`.
+  - `pnpm test`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - Diff review for runtime messaging scope before checkpoint.
+- Notes:
+  - Message scope remains limited to `core/ping` in Phase 1.
+  - No OAuth, Google API, tab collection, job execution, backend, or Phase 2 behavior was introduced.
+- Next:
+  - Continue directly with `P01-T06 - Storage foundation`.

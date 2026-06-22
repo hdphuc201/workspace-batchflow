@@ -50,3 +50,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Manifest V3 service workers can be suspended and restarted at any time, so listener registration must survive worker restarts and avoid relying on in-memory state.
 - Decision: Register `onInstalled`, `onStartup`, and `onMessage` listeners at top level in the WXT background entrypoint, keep handlers small and testable, expose only a minimal `core/ping` health message in `P01-T04`, and redact common secret fields in background logs.
 - Consequences: No storage, job state, timers, router framework, or domain messaging is introduced in `P01-T04`. `P01-T05` can build on these small modules without replacing listener registration patterns.
+
+## ADR-0007 - Use validated runtime message envelopes
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: Phase 1 needs a minimal but durable runtime messaging foundation between the side panel UI and the MV3 background worker without exposing raw errors or relying on Chrome-specific integration tests.
+- Decision: Use a typed request/response envelope with `requestId`, discriminated message types, `zod` runtime validation, safe error serialization, and an async background router. Keep message scope limited to `core/ping` in Phase 1.
+- Consequences: UI requests fail fast on invalid/mismatched responses and timeouts, unsupported or malformed messages receive explicit error envelopes, and future domain messages must extend the same validated contract instead of ad hoc payloads.

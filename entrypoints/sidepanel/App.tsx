@@ -1,4 +1,6 @@
-import { Component, type ReactNode, useState } from 'react';
+import { Component, type ReactNode, useEffect, useState } from 'react';
+
+import { sendCorePing } from '../../src/messaging/client';
 
 export type PanelViewId =
   | 'collect'
@@ -79,6 +81,18 @@ const PANEL_VIEWS: PanelView[] = [
 ];
 
 const DEFAULT_VIEW_ID: PanelViewId = 'collect';
+
+type RuntimeMessageClient = {
+  sendMessage?: (message: unknown) => Promise<unknown> | unknown;
+};
+
+function getRuntimeMessageClient(): RuntimeMessageClient | undefined {
+  const globalBrowser = globalThis as typeof globalThis & {
+    browser?: { runtime?: RuntimeMessageClient };
+  };
+
+  return globalBrowser.browser?.runtime;
+}
 
 export function EmptyState({ title, body }: EmptyStateProps) {
   return (
@@ -196,8 +210,47 @@ function ViewContent({ view }: { view: PanelView }) {
 function SidePanelShell() {
   const [activeViewId, setActiveViewId] =
     useState<PanelViewId>(DEFAULT_VIEW_ID);
+  const [backgroundStatus, setBackgroundStatus] = useState(
+    'Checking background connection.',
+  );
   const activeView =
     PANEL_VIEWS.find((view) => view.id === activeViewId) ?? PANEL_VIEWS[0];
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkBackgroundHealth() {
+      const runtime = getRuntimeMessageClient();
+      if (!runtime?.sendMessage) {
+        if (active) {
+          setBackgroundStatus('Background unavailable.');
+        }
+        return;
+      }
+
+      try {
+        const response = await sendCorePing({
+          sendMessage: runtime.sendMessage,
+        });
+
+        if (active) {
+          setBackgroundStatus(
+            `Background connected. v${response.payload.version}`,
+          );
+        }
+      } catch {
+        if (active) {
+          setBackgroundStatus('Background unavailable.');
+        }
+      }
+    }
+
+    void checkBackgroundHealth();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="side-panel-shell">
@@ -218,7 +271,8 @@ function SidePanelShell() {
       </main>
 
       <footer className="app-status" aria-label="Application status">
-        Foundation shell only. Product workflows are not connected yet.
+        Foundation shell only. Product workflows are not connected yet.{' '}
+        {backgroundStatus}
       </footer>
     </div>
   );

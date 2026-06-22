@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   createBackgroundListeners,
   registerBackgroundListeners,
@@ -16,6 +17,12 @@ function createEventSpy<Listener extends (...args: never[]) => unknown>() {
     event: {
       addListener(listener: Listener) {
         listeners.push(listener);
+      },
+      removeListener(listener: Listener) {
+        const index = listeners.indexOf(listener);
+        if (index >= 0) {
+          listeners.splice(index, 1);
+        }
       },
     },
     listeners,
@@ -37,12 +44,10 @@ function createBindings() {
   const message =
     createEventSpy<
       (
-        message: { type?: unknown },
+        message: unknown,
         sender: unknown,
-        sendResponse: (
-          response: { status: 'ok'; version: string } | undefined,
-        ) => void,
-      ) => void
+        sendResponse: (response: unknown) => void,
+      ) => boolean | void
     >();
 
   const runtime: RuntimeApi = {
@@ -69,11 +74,23 @@ function createBindings() {
 describe('background runtime', () => {
   it('registers top-level listeners for install, startup, and messages', () => {
     const bindings = createBindings();
-    registerBackgroundListeners(bindings);
+    const registration = registerBackgroundListeners(bindings);
 
     expect(bindings.installed.listeners).toHaveLength(1);
     expect(bindings.startup.listeners).toHaveLength(1);
     expect(bindings.message.listeners).toHaveLength(1);
+    expect(registration.listeners).toBeDefined();
+  });
+
+  it('cleans up registered listeners', () => {
+    const bindings = createBindings();
+    const registration = registerBackgroundListeners(bindings);
+
+    registration.dispose();
+
+    expect(bindings.installed.listeners).toHaveLength(0);
+    expect(bindings.startup.listeners).toHaveLength(0);
+    expect(bindings.message.listeners).toHaveLength(0);
   });
 
   it('handles install and update events', () => {
@@ -111,27 +128,52 @@ describe('background runtime', () => {
     );
   });
 
-  it('returns a health response for a supported ping message', () => {
+  it('routes supported ping messages asynchronously', async () => {
     const bindings = createBindings();
     const listeners = createBackgroundListeners(bindings);
     const sendResponse = vi.fn();
 
-    listeners.onMessage({ type: 'core/ping' }, {}, sendResponse);
+    expect(
+      listeners.onMessage(
+        { requestId: 'request-1', type: 'core/ping', payload: {} },
+        {},
+        sendResponse,
+      ),
+    ).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
 
     expect(sendResponse).toHaveBeenCalledWith({
-      status: 'ok',
-      version: '0.0.0',
+      requestId: 'request-1',
+      ok: true,
+      type: 'core/ping',
+      payload: {
+        status: 'ok',
+        version: '0.0.0',
+      },
     });
   });
 
-  it('ignores unsupported messages', () => {
+  it('returns unsupported message responses instead of ignoring them', async () => {
     const bindings = createBindings();
     const listeners = createBackgroundListeners(bindings);
     const sendResponse = vi.fn();
 
-    listeners.onMessage({ type: 'core/unknown' }, {}, sendResponse);
+    listeners.onMessage(
+      { requestId: 'request-2', type: 'core/unknown', payload: {} },
+      {},
+      sendResponse,
+    );
+    await Promise.resolve();
 
-    expect(sendResponse).not.toHaveBeenCalled();
+    expect(sendResponse).toHaveBeenCalledWith({
+      requestId: 'request-2',
+      ok: false,
+      error: {
+        code: 'UNSUPPORTED_MESSAGE',
+        message: 'Unsupported runtime message.',
+      },
+    });
   });
 
   it('safe-logs listener failures without throwing', () => {

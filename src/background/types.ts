@@ -15,19 +15,6 @@ export type Logger = {
   error: (message: string, metadata?: unknown) => void;
 };
 
-export type RuntimeMessage = {
-  type?: unknown;
-};
-
-export type HealthMessage = {
-  type: 'core/ping';
-};
-
-export type HealthResponse = {
-  status: 'ok';
-  version: string;
-};
-
 export type InstalledReason = 'install' | 'update' | 'chrome_update' | string;
 
 export type OnInstalledDetails = {
@@ -37,6 +24,7 @@ export type OnInstalledDetails = {
 
 export type RuntimeEvent<Listener extends (...args: never[]) => unknown> = {
   addListener: (listener: Listener) => void;
+  removeListener?: (listener: Listener) => void;
 };
 
 export type RuntimeApi = {
@@ -45,10 +33,10 @@ export type RuntimeApi = {
   onStartup?: RuntimeEvent<() => void>;
   onMessage: RuntimeEvent<
     (
-      message: RuntimeMessage,
+      message: unknown,
       sender: unknown,
-      sendResponse: (response: HealthResponse | undefined) => void,
-    ) => void
+      sendResponse: (response: unknown) => void,
+    ) => boolean | void
   >;
 };
 

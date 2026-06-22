@@ -31,3 +31,5 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Background service worker | `pnpm test` | PASSED | Top-level listener registration, install/update handling, startup handling, ping response, unsupported message ignore, and sync/async side panel failure logging covered |
 | Background manifest | `pnpm run build`; inspect `.output/chrome-mv3/manifest.json` | PASSED | `background.service_worker` is `background.js`; side panel and popup remain configured |
 | Secret-safe logging | `pnpm test`; diff review | PASSED | Logger redacts `token`, `accessToken`, `apiKey`, and `authorization`; no raw secret values logged in new code |
+| Runtime messaging foundation | `pnpm test` | PASSED | Typed request/response envelope, request ID matching, timeout, invalid payload, unsupported message, serialized errors, async background routing, listener cleanup, and side panel health ping covered |
+| Runtime messaging build | `pnpm run compile`, `pnpm run build`, `pnpm check` | PASSED | Messaging modules, background router, and side panel ping integration pass strict typecheck and production build |
