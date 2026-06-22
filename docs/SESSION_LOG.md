@@ -54,3 +54,46 @@
   - No backend, OAuth, Google API, tab collector, side panel shell, messaging, storage, or product feature was implemented.
 - Next:
   - Start `P01-T02 - Configure quality tools`.
+
+## 2026-06-22 - P01-T02 configure quality tools
+
+- Started from:
+  - Branch `phase/01-foundation`.
+  - Clean working tree.
+  - `P01-T02` was `READY`.
+- Baseline before changes:
+  - `pnpm run compile`.
+  - `pnpm run build`.
+- Tasks completed:
+  - `P01-T02 - Configure quality tools`.
+- Added:
+  - ESLint flat config for TypeScript and React.
+  - Prettier config and ignore rules.
+  - Vitest config with jsdom.
+  - React Testing Library setup.
+  - Minimal popup render test.
+  - Quality scripts for lint, format, typecheck, unit tests, E2E placeholder, and aggregate check.
+- Versions:
+  - ESLint `10.5.0`.
+  - Prettier `3.8.4`.
+  - Vitest `4.1.9`.
+  - jsdom `29.1.1`.
+  - React Testing Library `16.3.2`.
+- Verification:
+  - `pnpm format:check`.
+  - `pnpm lint`.
+  - `pnpm typecheck`.
+  - `pnpm test`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `pnpm ignored-builds`.
+  - `git diff --check`.
+  - Full diff review before commit.
+- Notes:
+  - `pnpm ignored-builds` still reports `esbuild` and `spawn-sync`.
+  - No build scripts were approved because compile, test, build, and check all pass.
+  - Prettier ignores `docs/` and `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md` to avoid formatting churn in durable planning docs.
+  - No backend, side panel shell, runtime messaging, storage, OAuth, Google API, or product feature was implemented.
+- Next:
+  - Start `P01-T03 - Side panel shell`.

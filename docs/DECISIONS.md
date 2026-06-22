@@ -26,3 +26,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Manifest V3 service workers are not long-lived, and jobs must resume after reload or restart.
 - Decision: Use IndexedDB for persistent jobs and Chrome storage for non-sensitive settings or temporary session data.
 - Consequences: Job state machine, migrations, recovery, and restart tests are required before long-running workflows are trusted.
+
+## ADR-0004 - Use ESLint flat config and Vitest jsdom
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: Phase 1 requires current TypeScript/React linting, formatting, unit tests, and React Testing Library without browser or Google account dependencies.
+- Decision: Use ESLint flat config with TypeScript ESLint, React Hooks, React Refresh, Prettier, Vitest, jsdom, and React Testing Library.
+- Consequences: `pnpm check` gates format, lint, typecheck, and unit tests. Playwright E2E remains a placeholder until explicitly configured.

@@ -4,7 +4,7 @@
 
 Phase 1 - Extension Foundation.
 
-Status: `P01-T01 - Scaffold project` complete; stop before `P01-T02`.
+Status: `P01-T02 - Configure quality tools` complete; stop before `P01-T03`.
 
 ## Current task
 
@@ -23,6 +23,9 @@ No task is currently `IN_PROGRESS`.
 - Installed dependencies with pnpm and generated `pnpm-lock.yaml`.
 - Confirmed TypeScript strict mode in generated `.wxt/tsconfig.json`.
 - Ran scaffold verification and reviewed diff.
+- Configured ESLint flat config, Prettier, Vitest, React Testing Library, and jsdom test environment.
+- Added a minimal popup render test to prove the unit test runner works.
+- Added quality scripts: `lint`, `lint:fix`, `format`, `format:check`, `typecheck`, `test`, `test:watch`, `test:e2e`, and `check`.
 
 ## Environment
 
@@ -35,6 +38,10 @@ No task is currently `IN_PROGRESS`.
 - React: `19.2.7`.
 - React DOM: `19.2.7`.
 - TypeScript: `5.9.3`.
+- ESLint: `10.5.0`.
+- Prettier: `3.8.4`.
+- Vitest: `4.1.9`.
+- jsdom: `29.1.1`.
 
 ## Verification
 
@@ -43,23 +50,30 @@ No task is currently `IN_PROGRESS`.
 - `pnpm run build`: passed.
 - Bounded `pnpm run dev` smoke: WXT started dev server and built `.output/chrome-mv3-dev`; process was terminated after verification.
 - `.wxt/tsconfig.json`: contains `"strict": true`.
+- `pnpm format:check`: passed.
+- `pnpm lint`: passed.
+- `pnpm typecheck`: passed.
+- `pnpm test`: passed, 1 test file and 1 test passed.
+- `pnpm check`: passed.
+- `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
 - `git diff --check`: passed.
-- Diff reviewed: passed; scaffold and state docs only, no backend or product features.
+- Diff reviewed: passed; quality config, minimal test, package lock update, and state docs only.
 - Post-commit `git status --short --branch`: expected to be clean on `phase/01-foundation`.
 
 ## Decisions pending
 
-- None for `P01-T01`.
-- `P01-T02` must configure quality tools without starting later foundation tasks.
+- None for `P01-T02`.
+- `P01-T03` must add the side panel shell without starting runtime messaging, storage, OAuth, Google APIs, or product workflows.
 
 ## Known failures
 
 - `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
+- Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
 
 ## Exact next action
 
-Start `P01-T02 - Configure quality tools` by marking it `IN_PROGRESS` in `docs/TASKS.md`, then add ESLint, Prettier, TypeScript check wiring, Vitest, React Testing Library, and scripts as defined in Phase 1. Do not start `P01-T03`.
+Start `P01-T03 - Side panel shell` by marking it `IN_PROGRESS` in `docs/TASKS.md`, then implement only the WXT side panel shell required by Phase 1. Do not start `P01-T04`.
 
 ## Resume instructions
 
@@ -69,5 +83,5 @@ Start `P01-T02 - Configure quality tools` by marking it `IN_PROGRESS` in `docs/T
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Pick only `P01-T02` and mark it `IN_PROGRESS`.
-8. Do not start `P01-T03` or any task beyond Phase 1.
+7. Pick only `P01-T03` and mark it `IN_PROGRESS`.
+8. Do not start `P01-T04` or any task beyond Phase 1.

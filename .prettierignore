@@ -1,0 +1,9 @@
+.output/
+.wxt/
+coverage/
+docs/
+node_modules/
+playwright-report/
+test-results/
+WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md
+pnpm-lock.yaml
