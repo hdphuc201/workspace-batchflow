@@ -26,10 +26,13 @@ Do not rely on chat history as the only source of truth.
 
 ## Current Commands
 
-Phase 0 has no application code yet.
+Current scaffold commands:
 
-- Phase 0 verification: `git status --short`, `git diff --check`.
-- After Phase 1 scaffold, use the commands recorded in `docs/EXECUTION_STATE.md` and `package.json`.
+- Install: `pnpm install`.
+- TypeScript check: `pnpm run compile`.
+- Build: `pnpm run build`.
+- Dev smoke: `pnpm run dev` and terminate the process after confirming WXT starts.
+- Always also run `git diff --check` before checkpointing.
 
 ## Architecture Rules
 

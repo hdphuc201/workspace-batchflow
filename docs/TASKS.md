@@ -11,8 +11,8 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P00-T03 | 0 | Extract stable product docs | DONE | P00-T02 | Product, architecture, scopes, data, release, and ADR docs created |
 | P00-T04 | 0 | Create repository safety files | DONE | P00-T03 | `.gitignore`, `.env.example`, README, contributing, security, privacy files created |
 | P00-T05 | 0 | Initialize task board | DONE | P00-T04 | Full roadmap converted into this task board |
-| P01-T01 | 1 | Scaffold project | READY | P00-T05 | Exact next action recorded in `docs/EXECUTION_STATE.md` |
-| P01-T02 | 1 | Configure quality tools | TODO | P01-T01 | |
+| P01-T01 | 1 | Scaffold project | DONE | P00-T05 | WXT 0.20.26 React TypeScript scaffold; `pnpm install`, `pnpm run compile`, `pnpm run build`, dev smoke |
+| P01-T02 | 1 | Configure quality tools | READY | P01-T01 | |
 | P01-T03 | 1 | Side panel shell | TODO | P01-T02 | |
 | P01-T04 | 1 | Background service worker | TODO | P01-T03 | |
 | P01-T05 | 1 | Runtime messaging foundation | TODO | P01-T04 | |

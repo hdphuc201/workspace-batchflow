@@ -2,7 +2,7 @@
 
 Workspace BatchFlow is a planned Chrome extension for collecting Google Workspace files from open browser tabs, inspecting internal items, safely duplicating files, translating or exporting them in batches, and returning reviewable output links.
 
-This repository is currently at Phase 0: repository bootstrap and Codex memory system. No extension code has been scaffolded yet.
+This repository is currently at Phase 1: extension foundation. The WXT + React + TypeScript scaffold exists, and product features are not implemented yet.
 
 ## Current State
 
@@ -15,11 +15,13 @@ Read these files before continuing work:
 
 ## Development
 
-Phase 0 verification:
+Current scaffold commands:
 
 ```bash
-git status --short
-git diff --check
+pnpm install
+pnpm run compile
+pnpm run build
+pnpm run dev
 ```
 
-Phase 1 will add the extension scaffold and package commands.
+Use `docs/EXECUTION_STATE.md` for the exact next task before editing.

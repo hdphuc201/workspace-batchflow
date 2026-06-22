@@ -2,9 +2,9 @@
 
 ## Current phase
 
-Phase 0 - Repository Bootstrap and Codex Memory System.
+Phase 1 - Extension Foundation.
 
-Status: phase work complete; verification and checkpoint completed in this session.
+Status: `P01-T01 - Scaffold project` complete; stop before `P01-T02`.
 
 ## Current task
 
@@ -14,14 +14,15 @@ No task is currently `IN_PROGRESS`.
 
 ## Completed this session
 
-- Read `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-- Confirmed repository initially had no `.git`.
-- Initialized local Git repository.
-- Confirmed no remote is configured.
-- Created durable Codex memory files.
-- Extracted stable product, architecture, security, privacy, API scope, data handling, and release docs.
-- Converted roadmap into `docs/TASKS.md` with IDs, dependencies, and statuses.
-- Recorded architecture decisions.
+- Confirmed Phase 0 checkpoint commit `ee4bd40 chore(repo): bootstrap Codex state system`.
+- Confirmed working tree was clean before starting.
+- Created `develop` from the Phase 0 commit.
+- Created and checked out `phase/01-foundation` from `develop`.
+- Verified WXT `0.20.26` requires Node `>=20.12.0`; local Node `v22.15.0` is compatible.
+- Scaffolded a minimal WXT + React + TypeScript extension.
+- Installed dependencies with pnpm and generated `pnpm-lock.yaml`.
+- Confirmed TypeScript strict mode in generated `.wxt/tsconfig.json`.
+- Ran scaffold verification and reviewed diff.
 
 ## Environment
 
@@ -30,27 +31,35 @@ No task is currently `IN_PROGRESS`.
 - pnpm: `10.18.3`.
 - Git: `2.48.1.windows.1`.
 - Git remote: none configured.
+- WXT: `0.20.26`.
+- React: `19.2.7`.
+- React DOM: `19.2.7`.
+- TypeScript: `5.9.3`.
 
 ## Verification
 
-- `git status --short`: passed before commit; showed expected new Phase 0 files.
+- `pnpm install`: passed and created `pnpm-lock.yaml`; pnpm warned that dependency build scripts for `esbuild` and `spawn-sync` were ignored.
+- `pnpm run compile`: passed.
+- `pnpm run build`: passed.
+- Bounded `pnpm run dev` smoke: WXT started dev server and built `.output/chrome-mv3-dev`; process was terminated after verification.
+- `.wxt/tsconfig.json`: contains `"strict": true`.
 - `git diff --check`: passed.
-- Diff reviewed: passed; docs and repo safety files only, no extension app code.
-- Post-commit `git status --short`: passed; clean working tree.
+- Diff reviewed: passed; scaffold and state docs only, no backend or product features.
+- Post-commit `git status --short --branch`: expected to be clean on `phase/01-foundation`.
 
 ## Decisions pending
 
-- None for Phase 0.
-- Phase 1 must verify current stable scaffold/tool versions before adding lockfiles.
+- None for `P01-T01`.
+- `P01-T02` must configure quality tools without starting later foundation tasks.
 
 ## Known failures
 
-- Sandbox blocked some non-mutating PowerShell/version commands until escalated or replaced.
-- OS exact version was not recorded because the simple OS command was blocked and is not required for Phase 0 acceptance.
+- `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
+- WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
 
 ## Exact next action
 
-Start Phase 1 by marking `P01-T01 - Scaffold project` as `IN_PROGRESS` in `docs/TASKS.md`, then scaffold WXT + React + strict TypeScript with pnpm. Do not add a backend. Verify current stable tool versions before installing or writing lockfiles.
+Start `P01-T02 - Configure quality tools` by marking it `IN_PROGRESS` in `docs/TASKS.md`, then add ESLint, Prettier, TypeScript check wiring, Vitest, React Testing Library, and scripts as defined in Phase 1. Do not start `P01-T03`.
 
 ## Resume instructions
 
@@ -60,5 +69,5 @@ Start Phase 1 by marking `P01-T01 - Scaffold project` as `IN_PROGRESS` in `docs/
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Pick only `P01-T01` and mark it `IN_PROGRESS`.
-8. Do not start any task beyond Phase 1.
+7. Pick only `P01-T02` and mark it `IN_PROGRESS`.
+8. Do not start `P01-T03` or any task beyond Phase 1.
