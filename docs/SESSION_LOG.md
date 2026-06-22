@@ -294,3 +294,29 @@
   - Left `P02-T01` out of `IN_PROGRESS`.
 - Next:
   - Start `P02-T01 - URL parser` in a later session.
+
+## 2026-06-22 - P02-T01 URL parser
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T01` moved from `READY` to `IN_PROGRESS`.
+  - Baseline `pnpm check` and `pnpm run build` both passed before code changes.
+- Tasks completed:
+  - `P02-T01 - URL parser`.
+- Added:
+  - `src/collector/url-parser.ts` as a pure TypeScript parser for Google Docs, Sheets, Slides, Forms, Drive, browser-internal, invalid, and non-Workspace URLs.
+  - Canonical normalization that preserves Workspace file IDs plus `gid`, Docs tab IDs, and Slides page object IDs while dropping unrelated query noise for supported Workspace URLs.
+  - Explicit unsupported classification for malformed Workspace URLs, invalid URLs, and browser-internal protocols without throwing.
+  - `src/collector/url-parser.test.ts` table-driven coverage for Docs, Sheets, Slides, Forms, Drive, query/hash variants, duplicate params, Unicode, trailing slash handling, invalid input, and internal item parsing.
+- Verification:
+  - `pnpm test -- src/collector/url-parser.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for parser purity and scope before checkpoint.
+- Notes:
+  - The parser stays independent from React, Chrome APIs, OAuth, Google APIs, and network access.
+  - Published Google Forms URLs keep `publishedFormId` separate from editable `fileId`.
+- Next:
+  - Continue with `P02-T02 - Scan tabs adapter`.

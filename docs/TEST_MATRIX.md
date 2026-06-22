@@ -41,3 +41,10 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Phase 1 scope review | `git log --oneline ee4bd40..HEAD`; `git diff --stat ee4bd40..HEAD`; targeted search review | PASSED | No Phase 2 implementation, no OAuth/Google API/backend code, no long-running timers, no extra host permissions, and no committed build output or WXT demo leftovers found |
 | E2E placeholder | `pnpm test:e2e` | REVIEWED | Command intentionally exits with `Playwright E2E is not configured yet.` Real extension E2E remains deferred to the planned later phase |
 | Secret and debug scan | `rg -n "(apiKey|accessToken|authorization|Bearer |client_secret|token)" ...`; `rg -n "console\\.log|debugger|TODO|FIXME|WXT starter|Hello world|Counter"` ... | PASSED | Secret-pattern hits are limited to redaction logic and test fixtures; no debug leftovers were found in source, entrypoints, tests, or CI workflow |
+
+## Phase 2
+
+| Area | Verification | Status | Evidence |
+|---|---|---|---|
+| URL parser fixtures | `pnpm test -- src/collector/url-parser.test.ts` | PASSED | 18 table-driven parser tests passed for Docs, Sheets, Slides, Forms, Drive, invalid URLs, duplicate params, Unicode, unsupported protocols, and browser-internal URLs |
+| URL parser build gate | `pnpm run compile`, `pnpm check`, `pnpm run build`, `git diff --check` | PASSED | Parser module and tests passed strict typecheck, full unit suite, production build, and whitespace checks after `P02-T01` |
