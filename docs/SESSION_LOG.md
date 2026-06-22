@@ -348,3 +348,29 @@
   - React components still have no direct `chrome.tabs` or `browser.tabs` calls.
 - Next:
   - Continue with `P02-T03 - Normalize and deduplicate`.
+
+## 2026-06-22 - P02-T03 Normalize and deduplicate
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T03` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T02` checkpoint commit `772bb6d feat(collector): add browser tab scanning adapter`.
+- Tasks completed:
+  - `P02-T03 - Normalize and deduplicate`.
+- Added:
+  - `src/collector/normalize.ts` as a pure post-scan pipeline that produces parsed collector records, stable dedupe keys, filters, and summary statistics.
+  - Support for dedupe modes `none`, `exact-url`, `workspace-file`, and `workspace-file-and-internal-item` while always keeping the first visible occurrence.
+  - Filter support for file type, pinned state, window ID, tab group ID, search term, and unsupported item inclusion.
+  - Summary helpers for total, selected, duplicates removed, and unsupported counts without mutating scanned source data.
+- Verification:
+  - `pnpm test -- src/collector/normalize.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for pure-function behavior, stable ordering, and dedupe safety before checkpoint.
+- Notes:
+  - Non-Workspace URLs continue to dedupe by normalized URL in Workspace-file modes.
+  - Missing URL tabs stay explicit and unsupported instead of being coerced into fake URL values.
+- Next:
+  - Continue with `P02-T04 - Collector UI`.

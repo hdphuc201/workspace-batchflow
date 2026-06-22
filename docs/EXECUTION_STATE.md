@@ -4,7 +4,7 @@
 
 Phase 2 - URL collection and normalization.
 
-Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser` and `P02-T02 - Scan tabs adapter` are complete. `P02-T03 - Normalize and deduplicate` is ready to start.
+Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, and `P02-T03 - Normalize and deduplicate` are complete. `P02-T04 - Collector UI` is ready to start.
 
 ## Current task
 
@@ -25,6 +25,9 @@ No main task is currently `IN_PROGRESS`.
 - Added a typed `src/collector/tab-scan.ts` adapter that scans the current window, all normal windows, the current tab group, or explicit tab IDs with deterministic browser ordering and safe error mapping.
 - Extended the validated runtime messaging foundation with `collector/scan-tabs` request and response schemas plus a client helper and background routing.
 - Added the Chrome `tabs` permission after documenting why `activeTab` is insufficient and why `tabGroups` plus host permissions remain unnecessary in this phase.
+- Completed `P02-T03 - Normalize and deduplicate`.
+- Added a pure `src/collector/normalize.ts` pipeline that turns scanned tabs into parsed collector records, then applies deterministic filter, dedupe, and statistics helpers without mutating input data.
+- Added normalization coverage for missing URLs, Workspace internal item IDs, stable first-occurrence dedupe across all supported modes, mixed-window filtering, and unsupported item counting.
 
 ## Environment
 
@@ -62,6 +65,12 @@ No main task is currently `IN_PROGRESS`.
 - Generated manifest review after `P02-T02`: `permissions` contains only `sidePanel` and `tabs`; no host permissions were added.
 - `git diff --check`: passed after `P02-T02`.
 - Diff review: passed for the adapter scope; Chrome APIs remain outside React components and tab scanning stays behind the background messaging contract.
+- `pnpm test -- src/collector/normalize.test.ts`: passed with 7 tests.
+- `pnpm run compile`: passed after adding normalization, filter, dedupe, and stats helpers.
+- `pnpm check`: passed after `P02-T03`; 11 test files and 79 tests passed.
+- `pnpm run build`: passed after `P02-T03`.
+- `git diff --check`: passed after `P02-T03`.
+- Diff review: passed for the normalization scope; helpers stay pure, keep first occurrence ordering, and do not mutate scanned input arrays.
 
 ## Decisions pending
 
@@ -82,7 +91,7 @@ No main task is currently `IN_PROGRESS`.
 
 ## Exact next action
 
-Start `P02-T03 - Normalize and deduplicate` by defining the post-scan normalization pipeline, statistics, filters, and stable dedupe modes over scanned tab records.
+Start `P02-T04 - Collector UI` by replacing the Collect placeholder with a scan-driven interface that consumes the background adapter plus normalization pipeline.
 
 ## Resume instructions
 
@@ -91,5 +100,5 @@ Start `P02-T03 - Normalize and deduplicate` by defining the post-scan normalizat
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P02-T03 - Normalize and deduplicate` from branch `phase/02-tab-collector`.
+6. Start `P02-T04 - Collector UI` from branch `phase/02-tab-collector`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each Phase 2 task with verification plus a local commit before moving on.
