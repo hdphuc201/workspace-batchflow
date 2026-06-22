@@ -401,3 +401,29 @@
   - React components continue to call the background only through the typed messaging client.
 - Next:
   - Continue with `P02-T05 - Output formatter`.
+
+## 2026-06-22 - P02-T05 Output formatter
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T05` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T04` checkpoint commit `4a7ac74 feat(collector): add browser tab collector interface`.
+- Tasks completed:
+  - `P02-T05 - Output formatter`.
+- Added:
+  - `src/collector/output-formatter.ts` as a pure output layer for URL-only, title-only, title + URL, Markdown list, Markdown table, CSV, JSON, HTML anchors, and custom templates.
+  - Markdown, HTML, and CSV escaping helpers including spreadsheet-formula neutralization for risky CSV cells.
+  - Warning emission for unknown custom template tokens without evaluating arbitrary code.
+  - Preview controls in the Collect view for output format, newline mode, custom template entry, warning display, and read-only preview text.
+- Verification:
+  - `pnpm test -- src/collector/output-formatter.test.ts entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for pure formatter behavior, escaping, and preview-only UI scope before checkpoint.
+- Notes:
+  - Clipboard and file downloads remain intentionally deferred to `P02-T06`.
+  - The preview output preserves the current selected tab order from the deduplicated collector list.
+- Next:
+  - Continue with `P02-T06 - Clipboard and download`.

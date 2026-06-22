@@ -18,6 +18,11 @@ import {
   type CollectorTabRecord,
 } from '../../src/collector/normalize';
 import {
+  formatCollectorOutput,
+  type OutputFormat,
+  type OutputNewline,
+} from '../../src/collector/output-formatter';
+import {
   sendCollectorScanTabs,
   sendCorePing,
 } from '../../src/messaging/client';
@@ -115,6 +120,8 @@ const DEFAULT_DEDUPE_MODE: CollectorDedupeMode = 'none';
 const DEFAULT_GROUP_MODE: GroupMode = 'browser-order';
 const DEFAULT_FILE_TYPE: FileTypeOption = 'all';
 const DEFAULT_PINNED_FILTER: PinnedFilter = 'all';
+const DEFAULT_OUTPUT_FORMAT: OutputFormat = 'markdown-list';
+const DEFAULT_OUTPUT_NEWLINE: OutputNewline = 'lf';
 
 const FILE_TYPE_LABELS: Record<CollectorFilterFileType, string> = {
   'google-docs': 'Google Docs',
@@ -136,6 +143,18 @@ const SCAN_SCOPE_LABELS: Record<ScanScopeOption, string> = {
   'all-windows': 'All windows',
   'current-group': 'Current tab group',
   'current-window': 'Current window',
+};
+
+const OUTPUT_FORMAT_LABELS: Record<OutputFormat, string> = {
+  csv: 'CSV',
+  'custom-template': 'Custom template',
+  'html-anchors': 'HTML anchors',
+  json: 'JSON',
+  'markdown-list': 'Markdown list',
+  'markdown-table': 'Markdown table',
+  'title-only': 'Title only',
+  'title-url': 'Title + URL',
+  'url-only': 'URL only',
 };
 
 function getRuntimeMessageClient(): RuntimeMessageClient | undefined {
@@ -346,6 +365,15 @@ function CollectorWorkspaceTabsView() {
     DEFAULT_PINNED_FILTER,
   );
   const [includeUnsupported, setIncludeUnsupported] = useState(true);
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>(
+    DEFAULT_OUTPUT_FORMAT,
+  );
+  const [outputNewline, setOutputNewline] = useState<OutputNewline>(
+    DEFAULT_OUTPUT_NEWLINE,
+  );
+  const [customTemplate, setCustomTemplate] = useState(
+    '{index}. {title} - {url}',
+  );
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -368,6 +396,14 @@ function CollectorWorkspaceTabsView() {
   const stats = summarizeCollectorTabs(dedupeResult.tabs, {
     duplicatesRemoved: dedupeResult.duplicatesRemoved,
     selectedRecordIds,
+  });
+  const selectedTabs = dedupeResult.tabs.filter((tab) =>
+    selectedRecordIds.has(tab.recordId),
+  );
+  const previewResult = formatCollectorOutput(selectedTabs, {
+    format: outputFormat,
+    customTemplate,
+    newline: outputNewline,
   });
   const groupedTabs = createGroupedItems(filteredTabs, groupMode);
   const selectedVisibleCount = filteredTabs.filter((tab) =>
@@ -690,6 +726,87 @@ function CollectorWorkspaceTabsView() {
         onClearSelection={clearSelection}
         onInvertVisible={invertVisibleSelection}
       />
+
+      <section className="collector-section" aria-label="Output preview">
+        <div className="collector-section__header">
+          <h3>Output preview</h3>
+          <p>
+            {previewResult.itemCount} selected items ·{' '}
+            {previewResult.characterCount} characters
+          </p>
+        </div>
+
+        <div className="collector-grid collector-grid--filters">
+          <label className="collector-field">
+            <span>Output format</span>
+            <select
+              aria-label="Output format"
+              value={outputFormat}
+              onChange={(event) =>
+                setOutputFormat(event.target.value as OutputFormat)
+              }
+            >
+              {Object.entries(OUTPUT_FORMAT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="collector-field">
+            <span>Line endings</span>
+            <select
+              aria-label="Output newline"
+              value={outputNewline}
+              onChange={(event) =>
+                setOutputNewline(event.target.value as OutputNewline)
+              }
+            >
+              <option value="lf">LF</option>
+              <option value="crlf">CRLF</option>
+            </select>
+          </label>
+        </div>
+
+        {outputFormat === 'custom-template' ? (
+          <label className="collector-field">
+            <span>Custom template</span>
+            <textarea
+              aria-label="Custom template"
+              className="collector-textarea"
+              value={customTemplate}
+              onChange={(event) => setCustomTemplate(event.target.value)}
+              rows={4}
+            />
+          </label>
+        ) : null}
+
+        {previewResult.warnings.length > 0 ? (
+          <div className="collector-warning-list" role="status">
+            {previewResult.warnings.map((warning) => (
+              <span
+                key={warning}
+                className="collector-badge collector-badge--warning"
+              >
+                {warning}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <label className="collector-field">
+          <span>Preview</span>
+          <textarea
+            aria-label="Output preview textarea"
+            className="collector-textarea"
+            readOnly
+            value={previewResult.output}
+            rows={8}
+            placeholder="Select tabs to generate preview output."
+          />
+        </label>
+      </section>
 
       {errorMessage ? (
         <section className="collector-alert" role="alert">

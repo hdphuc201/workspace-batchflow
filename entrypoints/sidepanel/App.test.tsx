@@ -383,6 +383,33 @@ describe('side panel App', () => {
     expect(screen.getByText('0 selected')).toBeInTheDocument();
   });
 
+  it('updates the output preview from the selected tabs', async () => {
+    installBrowserRuntime();
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: 'Scan tabs' }));
+    await screen.findByText('Important Doc');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Select all visible' }),
+    );
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Output format' }),
+      'title-only',
+    );
+
+    expect(
+      screen.getByRole('textbox', { name: 'Output preview textarea' }),
+    ).toHaveValue(
+      [
+        'Important Doc',
+        'Important Doc duplicate',
+        'Quarterly Sheet',
+        'Reference blog',
+        'Pending internal',
+      ].join('\n'),
+    );
+  });
+
   it('changes placeholder content when navigation is clicked', async () => {
     render(<App />);
 

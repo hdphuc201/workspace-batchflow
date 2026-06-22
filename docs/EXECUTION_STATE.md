@@ -4,9 +4,11 @@
 
 Phase 2 - URL collection and normalization.
 
-Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, and `P02-T04 - Collector UI` are complete. `P02-T05 - Output formatter` is ready to start.
+Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, and `P02-T05 - Output formatter` are complete. `P02-T06 - Clipboard and download` is ready to start.
 
 ## Current task
+
+None.
 
 None.
 
@@ -32,6 +34,10 @@ No main task is currently `IN_PROGRESS`.
 - Replaced the Collect placeholder with a scan-driven side panel interface that consumes the background adapter and pure normalization pipeline without direct Chrome API calls.
 - Added scan controls, filters, grouping, selection actions, metadata display, unsupported badges, loading/error states, and accessible labels in the side panel.
 - Added integrated side panel tests for empty state, scan success, loading, scan error, filter controls, dedupe behavior, selection controls, keyboard-accessible controls, and browser-order rendering.
+- Completed `P02-T05 - Output formatter`.
+- Added a pure formatter module covering URL, title, Markdown, CSV, JSON, HTML, and custom-template outputs plus newline selection, character counts, and warning emission for unknown template tokens.
+- Added preview wiring to the Collect view so the current selection renders through the formatter without introducing clipboard or download side effects yet.
+- Added formatter coverage for Markdown escaping, HTML escaping, CSV injection neutralization, JSON validity, custom template warnings, Unicode-safe handling, and empty selections.
 
 ## Environment
 
@@ -81,6 +87,12 @@ No main task is currently `IN_PROGRESS`.
 - `pnpm run build`: passed after `P02-T04`.
 - `git diff --check`: passed after `P02-T04`.
 - Diff review: passed for the UI scope; the Collect view uses runtime messaging plus pure helpers and does not call `chrome.tabs` directly.
+- `pnpm test -- src/collector/output-formatter.test.ts entrypoints/sidepanel/App.test.tsx`: passed with 20 focused tests.
+- `pnpm run compile`: passed after adding the formatter module and preview wiring.
+- `pnpm check`: passed after `P02-T05`; 12 test files and 92 tests passed.
+- `pnpm run build`: passed after `P02-T05`.
+- `git diff --check`: passed after `P02-T05`.
+- Diff review: passed for the formatter scope; output generation stays pure and UI preview remains read-only.
 
 ## Decisions pending
 
@@ -101,7 +113,7 @@ No main task is currently `IN_PROGRESS`.
 
 ## Exact next action
 
-Start `P02-T05 - Output formatter` by adding pure formatters, escaping rules, template validation, and a preview surface for the current selection.
+Start `P02-T06 - Clipboard and download` by connecting copy/download actions to the generated preview output with safe MIME and filename handling.
 
 ## Resume instructions
 
@@ -110,5 +122,5 @@ Start `P02-T05 - Output formatter` by adding pure formatters, escaping rules, te
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P02-T05 - Output formatter` from branch `phase/02-tab-collector`.
+6. Start `P02-T06 - Clipboard and download` from branch `phase/02-tab-collector`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each Phase 2 task with verification plus a local commit before moving on.

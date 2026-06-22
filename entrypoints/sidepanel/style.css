@@ -271,7 +271,8 @@ button:focus-visible {
 }
 
 .collector-field input,
-.collector-field select {
+.collector-field select,
+.collector-textarea {
   width: 100%;
   min-width: 0;
   padding: 10px 12px;
@@ -283,6 +284,7 @@ button:focus-visible {
 
 .collector-field input:focus-visible,
 .collector-field select:focus-visible,
+.collector-textarea:focus-visible,
 .collector-primary-button:focus-visible,
 .collector-button-row button:focus-visible,
 .collector-item__row:focus-within {
@@ -353,6 +355,12 @@ button:focus-visible {
 .collector-selection {
   display: grid;
   gap: 10px;
+}
+
+.collector-warning-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .collector-alert {
