@@ -2,9 +2,9 @@
 
 ## Current phase
 
-Phase 1 - Extension Foundation.
+Phase 2 - URL collection and normalization.
 
-Status: `P01-T07 - CI` complete; Phase 1 task implementation is complete and Phase 1 review is next.
+Status: Phase 1 complete. `P02-T01 - URL parser` is ready to start.
 
 ## Current task
 
@@ -43,6 +43,9 @@ No main task is currently `IN_PROGRESS`.
 - Added storage tests for defaults, round trip, partial merge, invalid stored data fallback, initialization, migration, reopen, reset, and storage error mapping.
 - Added a GitHub Actions quality workflow for pull requests and `phase/**`, `develop`, and `main` pushes.
 - CI now installs with `--frozen-lockfile`, runs format/lint/typecheck/unit tests/compile/build, uploads the built extension artifact, and cancels superseded runs.
+- Reviewed the full Phase 1 diff from the Phase 0 checkpoint through `HEAD`.
+- Confirmed the generated MV3 manifest includes `background.service_worker`, `side_panel.default_path`, popup action wiring, and only the `sidePanel` permission.
+- Confirmed the `pnpm test:e2e` command remains an intentional placeholder and recorded that real E2E stays deferred to its later planned phase.
 
 ## Environment
 
@@ -78,6 +81,11 @@ No main task is currently `IN_PROGRESS`.
 - `pnpm run compile`: passed after `P01-T06`.
 - `pnpm run build`: passed after `P01-T06`; storage adapters do not require Chrome or long-lived worker state assumptions.
 - CI workflow review: passed; commands match `package.json`, Node 22 and pnpm 10.18.3 are pinned, `.output/chrome-mv3` is the upload target, and no publish or secret step was added.
+- `git log --oneline ee4bd40..HEAD`: reviewed; all Phase 1 checkpoints present in order.
+- `git diff --stat ee4bd40..HEAD`: reviewed for scope and file hygiene.
+- `pnpm test:e2e`: reviewed expected placeholder failure text `Playwright E2E is not configured yet.`.
+- Secret scan: reviewed; matches are confined to redaction code and deliberate test fixtures.
+- Debug scan: passed; no `console.log`, `debugger`, starter demo strings, or stray `TODO`/`FIXME` markers found in source, entrypoints, tests, or CI workflow.
 - `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
 - Generated manifest review: `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
 - `git diff --check`: passed.
@@ -88,6 +96,7 @@ No main task is currently `IN_PROGRESS`.
 
 - `ADR-0007`: validated runtime message envelopes.
 - `ADR-0008`: versioned storage adapters with managed extension stores.
+- No additional Phase 1 review ADR was required.
 
 ## Known failures
 
@@ -98,10 +107,11 @@ No main task is currently `IN_PROGRESS`.
 - `P01-T06` keeps settings scope non-sensitive and does not introduce any real job manager, Phase 6 business logic, or OAuth/token persistence.
 - `P01-T07` adds only quality automation; it does not publish, call external product APIs, or approve pnpm build scripts.
 - Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
+- No Phase 1 review findings required a follow-up code fix commit.
 
 ## Exact next action
 
-Run the full Phase 1 review and quality gate, fix any findings if needed, then mark Phase 1 complete and set `P02-T01 - URL parser` to `READY`.
+Start `P02-T01 - URL parser` and keep it at `READY` until a new implementation session begins. Do not start any Phase 2 code in this checkpoint.
 
 ## Resume instructions
 
@@ -111,5 +121,5 @@ Run the full Phase 1 review and quality gate, fix any findings if needed, then m
 4. Read `docs/TASKS.md`.
 5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
 6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Review all Phase 1 changes from the Phase 0 checkpoint to HEAD.
-8. Run the full Phase 1 quality gate and update durable state before closing the phase.
+7. Begin from `P02-T01 - URL parser`.
+8. Keep Phase 2 as the current phase and leave all later tasks unchanged until work on Phase 2 actually starts.

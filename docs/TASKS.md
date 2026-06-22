@@ -18,7 +18,7 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P01-T05 | 1 | Runtime messaging foundation | DONE | P01-T04 | Typed `core/ping` request/response envelopes, runtime validation, background router, timeout/error serialization, side panel health check, and unit tests; `pnpm check`, compile, build |
 | P01-T06 | 1 | Storage foundation | DONE | P01-T05 | Versioned settings repository, IndexedDB managed stores with migration/reset support, and unit tests; `pnpm check`, compile, build |
 | P01-T07 | 1 | CI | DONE | P01-T06 | GitHub Actions quality workflow with frozen-lockfile install, checks, build, artifact upload, and concurrency; local workflow validation completed |
-| P02-T01 | 2 | URL parser | TODO | P01-T07 | |
+| P02-T01 | 2 | URL parser | READY | P01-T07 | Phase 1 complete; exact next action is to start this task in a new implementation session |
 | P02-T02 | 2 | Scan tabs adapter | TODO | P02-T01 | |
 | P02-T03 | 2 | Normalize and deduplicate | TODO | P02-T02 | |
 | P02-T04 | 2 | Collector UI | TODO | P02-T03 | |
