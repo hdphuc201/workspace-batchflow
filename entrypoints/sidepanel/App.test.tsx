@@ -374,6 +374,8 @@ function getCollectorTitles(container: HTMLElement) {
 
 describe('side panel App', () => {
   afterEach(async () => {
+    // Prevent fake timers from leaking into later suites during full-run quality gates.
+    vi.useRealTimers();
     vi.restoreAllMocks();
     savedSessionsStore = [];
     await new Promise<void>((resolve, reject) => {

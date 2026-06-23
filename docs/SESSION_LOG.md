@@ -638,3 +638,35 @@
   - Manual OAuth verification remains blocked until a valid local client ID is configured and the extension is rebuilt with `oauth2`.
 - Next:
   - Run the Phase 3 review and quality gate.
+
+## 2026-06-23 - Phase 3 review and quality gate
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T06` checkpoint commit `e7b1968 feat(auth): add Google connection interface`.
+  - No local `.env.local` file present for development OAuth credentials.
+- Tasks completed:
+  - Re-ran the full Phase 3 automated quality gate.
+  - Reviewed generated manifest scope, token/secret safety, and Phase 3 scope boundaries.
+  - Checkpointed the repository state to show that implementation is complete but manual OAuth verification is still pending.
+- Updated:
+  - `entrypoints/sidepanel/App.test.tsx` to restore real timers in `afterEach` so the full Vitest suite remains stable after the auth UI additions.
+  - `docs/EXECUTION_STATE.md`, `docs/TASKS.md`, and `docs/TEST_MATRIX.md` to record the automated gate pass and the remaining manual OAuth blocker.
+- Verification:
+  - `pnpm format:check`.
+  - `pnpm lint`.
+  - `pnpm typecheck`.
+  - `pnpm test`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - `rg -n "host_permissions|all_urls|oauth2|client_secret|identity" .output\\chrome-mv3\\manifest.json`.
+  - `Test-Path .env.local`.
+  - `rg -n "client_secret|refresh_token|access_token|Bearer [A-Za-z0-9._-]+" src entrypoints docs .env.example`.
+- Notes:
+  - All automated checks passed; the final gate ran with 18 passing test files and 160 passing tests.
+  - The unconfigured build still omits `oauth2` by design, so real consent and token lifecycle checks cannot be marked passed yet.
+  - Phase 4 was not started, and `P04-T01` remains blocked from `READY` until manual OAuth verification succeeds.
+- Next:
+  - Create a local `.env.local` with a valid development OAuth client ID for the current extension ID, rebuild, and run the manual OAuth checklist from `docs/GOOGLE_CLOUD_SETUP.md`.

@@ -4,6 +4,8 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
+Phase 3 implementation is complete through `P03-T06`, but the phase remains open until manual OAuth verification runs with a real local development client ID. `P04-T01` must stay blocked from promotion to `READY` until that manual verification passes.
+
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
 | P00-T01 | 0 | Inspect environment | DONE |  | Git initialized; tool versions recorded in session log |

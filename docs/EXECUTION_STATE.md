@@ -14,6 +14,12 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed the Phase 3 review and quality gate.
+- Confirmed the implementation remains within Phase 3 scope: no Google Picker, no Drive metadata adapter, no Sheets/Docs/Slides readers, no backend, no `<all_urls>`, no client secret, and no persistent access-token storage.
+- Re-ran `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm run compile`, `pnpm run build`, `pnpm check`, and `git diff --check`; all passed after stabilizing the full side panel suite with real-timer cleanup in `App.test.tsx`.
+- Rebuilt the extension and reviewed `.output/chrome-mv3/manifest.json`; the generated MV3 manifest still contains only `sidePanel`, `tabs`, and `identity` permissions plus the allowlisted Google API host permissions, with no `<all_urls>`, `oauth2`, or `client_secret` in the unconfigured build.
+- Confirmed local manual OAuth verification is still pending because `.env.local` is absent, no development OAuth client ID is configured, and the unconfigured build intentionally omits `oauth2`.
+
 - Completed `P03-T06 - Auth UI`.
 - Added a Google connection panel in Settings that resolves auth state from the background layer, supports connect/retry/disconnect flows, explains least-privilege scope and privacy behavior, and exposes development setup help without calling `chrome.identity` from React.
 - Added side panel UI coverage for disconnected, not-configured, connect success, cancelled, denied, network error, retry, disconnect, reload persistence, accessible status text, and duplicate-connect prevention.
@@ -87,6 +93,19 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `pnpm format:check`: passed during the Phase 3 quality gate.
+- `pnpm lint`: passed during the Phase 3 quality gate.
+- `pnpm typecheck`: passed during the Phase 3 quality gate.
+- `pnpm test`: passed during the Phase 3 quality gate; 18 test files and 160 tests passed.
+- `pnpm run compile`: passed during the Phase 3 quality gate.
+- `pnpm run build`: passed during the Phase 3 quality gate.
+- `pnpm check`: passed during the Phase 3 quality gate; 18 test files and 160 tests passed.
+- `git diff --check`: passed during the Phase 3 quality gate.
+- `rg -n "host_permissions|all_urls|oauth2|client_secret|identity" .output\\chrome-mv3\\manifest.json`: confirmed `identity` plus only the allowlisted Google API host permissions are present, with no `<all_urls>`, `oauth2`, or `client_secret` in the unconfigured build.
+- `Test-Path .env.local`: returned `False`, so manual OAuth verification remains blocked on local configuration.
+- `rg -n "client_secret|refresh_token|access_token|Bearer [A-Za-z0-9._-]+" src entrypoints docs .env.example`: reviewed matching lines and confirmed hits are limited to documentation, redaction logic, and test fixtures; no real secrets or tokens are committed.
+- Diff review: passed for the Phase 3 closeout; the implementation stays within scope, does not leak access tokens to UI or storage, and does not start Phase 4 work.
 
 - `pnpm test -- entrypoints/sidepanel/GoogleAuthSettings.test.tsx entrypoints/sidepanel/App.test.tsx`: passed with 24 focused UI tests.
 - `pnpm run compile`: passed after `P03-T06`.
@@ -179,6 +198,7 @@ Main task status: `None`.
 ## Known failures
 
 - Without a valid local OAuth client ID in the environment, the generated manifest intentionally omits `oauth2`, and manual OAuth verification remains pending until the user configures development credentials.
+- Phase 3 implementation is complete, but Phase 3 cannot be marked fully `DONE` until the manual OAuth checklist in `docs/GOOGLE_CLOUD_SETUP.md` is run against a real development client ID and extension ID.
 
 - `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
@@ -191,7 +211,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Run the Phase 3 review and quality gate, then determine whether manual OAuth verification can be completed with local credentials.
+Create a local `.env.local` with a valid development OAuth client ID for the current extension ID, rebuild the extension, and run the manual OAuth checklist in `docs/GOOGLE_CLOUD_SETUP.md`.
 
 ## Resume instructions
 
@@ -199,6 +219,6 @@ Run the Phase 3 review and quality gate, then determine whether manual OAuth ver
 2. Read `AGENTS.md`.
 3. Read this file.
 4. Read `docs/TASKS.md`.
-5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P03-T01 - Google Cloud setup guide` from branch `phase/02-tab-collector`.
-7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.
+5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
+6. Configure `.env.local` with a valid development OAuth client ID for the current extension ID without committing the file.
+7. Rebuild the extension, run the manual OAuth checklist, and only then decide whether Phase 3 can be marked fully `DONE` and `P04-T01` can move to `READY`.
