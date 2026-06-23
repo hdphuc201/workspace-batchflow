@@ -24,6 +24,7 @@ Official documentation reviewed on 2026-06-23:
 - Drive scope guidance: <https://developers.google.com/workspace/drive/api/guides/api-specific-auth>
 - Google Picker overview: <https://developers.google.com/workspace/drive/picker/guides/overview>
 - Google Picker web sample: <https://developers.google.com/workspace/drive/picker/guides/web-picker-sample>
+- Google Picker desktop and mobile flow: <https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker>
 - Chrome MV3 remotely hosted code policy: <https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code>
 
 The current official guidance states:
@@ -32,6 +33,9 @@ The current official guidance states:
 - The Google Picker web flow is a client-side JavaScript integration for web apps.
 - The official web sample still builds the picker in page JavaScript with `google.picker.PickerBuilder()` and passes an OAuth token through `setOAuthToken(...)`.
 - The official sample requires the client ID and the app ID to live in the same Google Cloud project because that project is used to authorize access to the user's files.
+- The desktop/mobile Picker flow is official and browser-based: it opens a public HTTPS redirect URI, requests `drive.file` with `prompt=consent` and `trigger_onepick=true`, can optionally allow multiple files, and returns `picked_file_ids`, `code`, and `scope` or an `error` result.
+- The desktop/mobile flow requires the authorization code to be exchanged for tokens after redirect.
+- The desktop/mobile flow does not require executing remote Google JavaScript inside the extension package.
 - Chrome Web Store policy still treats remotely loaded JavaScript or WASM as remotely hosted code and rejects extensions that execute it from outside the extension package.
 
 ## Options considered
@@ -57,12 +61,12 @@ Reason:
 
 ### 3. Use a project-controlled companion web page outside the extension
 
-Conditionally viable, but blocked for the current repository state.
+Conditionally viable and now officially supported by Google Picker guidance, but blocked for the current repository state.
 
 Reason:
 
-- Remote Picker JavaScript can run on a normal web page without violating the extension's MV3 packaging rules.
-- The web page can use its own web OAuth client and API key from the same Google Cloud project as the app ID documented by Google Picker.
+- The desktop/mobile Picker flow and a companion web origin can both avoid remotely executing Google JavaScript inside the extension package.
+- A project-controlled web page can use its own OAuth/web callback setup and receive the redirect with `picked_file_ids`, `code`, and `scope`.
 - The extension would receive only the selected file references, not the web page's access token.
 - However, this requires product and release decisions that do not exist in the repository yet:
   - a hosted web origin under project control;
@@ -101,4 +105,5 @@ Instead:
   - the selected companion origin;
   - dev/prod OAuth and API-key configuration;
   - authorized origins and extension handoff design;
+  - the code-exchange path for the redirect result;
   - why the final approach stays within MV3 and Chrome Web Store policy.

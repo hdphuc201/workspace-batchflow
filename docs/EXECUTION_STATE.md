@@ -14,6 +14,12 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P04-T04 - Docs tabs resolver`.
+- Added `src/docs/tabs.ts` as a metadata-first Docs tabs resolver built on the Phase 3 Google API client, with recursive tabs-tree validation, `includeTabsContent=true` plus a minimal fields mask, active-tab parsing from the browser URL, legacy/no-tabs fallback handling, stable tab IDs, nested parent-child tabs, deep-link formatting, and per-file batch isolation.
+- Added `src/docs/tabs.test.ts` with focused coverage for single-tab documents, multiple root tabs, nested child tabs, stable IDs, order preservation, missing titles, active and missing active tabs, permission failure, malformed responses, legacy fallback, deep-link formatting, and no heavy content fetches by default.
+- Updated `docs/adr/ADR-0013-phase-4-picker-architecture.md` with the 2026-06-23 official Google Picker desktop/mobile flow research showing a compliant browser-based companion path and confirming the current repository still lacks the hosted origin, OAuth callback, code-exchange, and extension handoff pieces needed to unblock Picker.
+- Marked `P04-T04` as `DONE` and promoted `P04-T05 - Slides resolver` to the next `READY` task.
+
 - Completed `P04-T03 - Sheets structure resolver`.
 - Added `src/sheets/structure.ts` as a metadata-only Sheets resolver on top of the Phase 3 Google API client, using a minimal `spreadsheets.get` field mask, active `gid` parsing from the Phase 2 URL parser, stable sheet selection IDs, named range extraction, per-sheet deep links, read-only carry-through, and per-file batch isolation.
 - Added `src/sheets/structure.test.ts` with focused coverage for multiple sheets, hidden sheets, order/index preservation, empty spreadsheets, active and invalid `gid` handling, named ranges, read-only state, permission failure, malformed responses, partial batch failure, deep-link formatting, and the guarantee that no grid data or ranges are requested.

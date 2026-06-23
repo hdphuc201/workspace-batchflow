@@ -795,3 +795,26 @@
   - `P04-T02` remains blocked, but that no longer prevents the rest of Phase 4 from continuing.
 - Next:
   - Start `P04-T04 - Docs tabs resolver`.
+
+## 2026-06-23 - P04-T04 Docs tabs resolver
+
+- Started from:
+  - Branch `phase/04-file-resolver-explorer`.
+  - `P04-T03` checkpoint commit `f381d4f feat(sheets): resolve spreadsheet structure`.
+  - The updated Picker research baseline was already recorded in `docs/adr/ADR-0013-phase-4-picker-architecture.md`.
+- Tasks completed:
+  - `P04-T04 - Docs tabs resolver`.
+- Added:
+  - `src/docs/tabs.ts` with a metadata-first Docs tabs resolver that requests `documents.get` using `includeTabsContent=true` and a minimal fields mask.
+  - Recursive tabs-tree validation, stable tab IDs, parent-child relationships, active-tab parsing from the browser URL, legacy/no-tabs fallback handling, normalized deep links, and per-file batch isolation.
+  - `src/docs/tabs.test.ts` covering single-tab documents, multiple root tabs, nested child tabs, stable IDs, ordering, missing titles, active and missing active tabs, permission failure, malformed responses, legacy fallback, deep-link formatting, and no heavy content fetches by default.
+- Verification:
+  - `pnpm test -- src/docs/tabs.test.ts`.
+  - `pnpm run compile`.
+  - `git diff --check`.
+- Notes:
+  - The resolver remains metadata-first; it does not fetch body content in the request path.
+  - The ADR now records the official Google Picker desktop/mobile flow as a compliant browser-based path, but the repository still lacks the companion origin, callback, token exchange, and handoff infrastructure required to unblock it.
+  - `P04-T05 - Slides resolver` is now the next ready task.
+- Next:
+  - Start `P04-T05 - Slides resolver`.
