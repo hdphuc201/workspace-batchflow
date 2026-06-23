@@ -82,3 +82,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: `P02-T06` must let the user copy and download locally generated tab lists, but the product still aims for least privilege in Phase 2.
 - Decision: Use `navigator.clipboard.writeText` with a local document fallback for copy, and use Blob/object URL downloads from the side panel instead of requesting the Chrome `downloads` permission.
 - Consequences: Phase 2 copy and download flows work without expanding manifest permissions beyond `sidePanel` and `tabs`. If a later phase needs download lifecycle management or privileged download APIs, it must justify `downloads` separately.
+
+## ADR-0011 - Use IndexedDB for saved collector sessions
+
+- Date: 2026-06-23
+- Status: Accepted
+- Context: `P02-T07` must persist user-named tab collections across reloads without introducing a backend, OAuth, or additional Chrome permissions.
+- Decision: Store saved collector sessions in a versioned `savedSessions` IndexedDB object store managed by the Phase 1 storage foundation, and treat import/export JSON as the portable interchange format.
+- Consequences: Saved sessions survive side panel reloads and browser restarts, can be renamed/duplicated/deleted locally, and remain isolated from browser history, content data, and authentication material.

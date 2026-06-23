@@ -24,8 +24,8 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P02-T04 | 2 | Collector UI | DONE | P02-T03 | Collect view wired to scan/filter/select pipeline with UI tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P02-T05 | 2 | Output formatter | DONE | P02-T04 | Pure output formatters and preview with escaping tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P02-T06 | 2 | Clipboard and download | DONE | P02-T05 | Clipboard fallback, safe download helpers, preview actions, and least-privilege blob downloads are complete |
-| P02-T07 | 2 | Saved sessions | READY | P02-T06 | |
-| P03-T01 | 3 | Google Cloud setup guide | TODO | P02-T07 | |
+| P02-T07 | 2 | Saved sessions | DONE | P02-T06 | Persistent saved sessions, import/export JSON, and restore/open flows are complete |
+| P03-T01 | 3 | Google Cloud setup guide | READY | P02-T07 | |
 | P03-T02 | 3 | Scope matrix | TODO | P03-T01 | |
 | P03-T03 | 3 | Auth service | TODO | P03-T02 | |
 | P03-T04 | 3 | Google API base client | TODO | P03-T03 | |

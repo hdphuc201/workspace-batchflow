@@ -1,9 +1,131 @@
+import 'fake-indexeddb/auto';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TabScanResult } from '../../src/collector/tab-scan';
+import type {
+  SavedSession,
+  SavedSessionDraft,
+} from '../../src/collector/sessions';
 import App, { EmptyState, ErrorBoundary } from './App';
+
+const DATABASE_NAME = 'workspace-batchflow';
+let savedSessionsStore: SavedSession[] = [];
+
+vi.mock('../../src/collector/sessions', async () => {
+  const actual = await vi.importActual<
+    typeof import('../../src/collector/sessions')
+  >('../../src/collector/sessions');
+
+  function createSessionFromDraft(
+    draft: SavedSessionDraft,
+    existing?: SavedSession,
+  ): SavedSession {
+    const nowIso = (draft.now ?? new Date()).toISOString();
+
+    return {
+      schemaVersion: actual.SAVED_SESSION_SCHEMA_VERSION,
+      id: existing?.id ?? `session-${savedSessionsStore.length + 1}`,
+      name: draft.name.trim(),
+      createdAt: existing?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+      tabs: draft.tabs.map((tab) => ({
+        title: tab.title,
+        url: 'sourceUrl' in tab ? tab.sourceUrl : tab.url,
+        normalizedUrl: tab.normalizedUrl,
+        domain: tab.domain,
+        fileType: tab.fileType,
+        fileId: tab.fileId,
+        publishedFormId: tab.publishedFormId,
+        internalItemId: tab.internalItemId,
+        internalItemKind: tab.internalItemKind,
+        isWorkspaceUrl: tab.isWorkspaceUrl,
+        isSupported: tab.isSupported,
+        unsupportedReason: tab.unsupportedReason,
+        urlKind: tab.urlKind,
+        windowId: tab.windowId,
+        windowIndex: tab.windowIndex,
+        tabIndex: tab.tabIndex,
+        browserOrder: tab.browserOrder,
+        groupId: tab.groupId,
+        pinned: tab.pinned,
+        favIconUrl: tab.favIconUrl,
+      })),
+      outputPreferences: draft.outputPreferences,
+    };
+  }
+
+  function replaceSession(session: SavedSession) {
+    savedSessionsStore = [
+      session,
+      ...savedSessionsStore.filter((current) => current.id !== session.id),
+    ];
+  }
+
+  return {
+    ...actual,
+    createSavedSessionRepository: () => ({
+      listSessions: async () => [...savedSessionsStore],
+      saveSession: async (draft: SavedSessionDraft) => {
+        const session = createSessionFromDraft(draft);
+        replaceSession(session);
+        return session;
+      },
+      renameSession: async (id: string, name: string) => {
+        const current = savedSessionsStore.find((session) => session.id === id);
+        if (!current) {
+          throw new Error('Saved session was not found.');
+        }
+
+        const renamed = createSessionFromDraft(
+          {
+            name,
+            tabs: current.tabs,
+            outputPreferences: current.outputPreferences,
+            now: new Date(),
+          },
+          current,
+        );
+
+        replaceSession(renamed);
+        return renamed;
+      },
+      duplicateSession: async (id: string) => {
+        const current = savedSessionsStore.find((session) => session.id === id);
+        if (!current) {
+          throw new Error('Saved session was not found.');
+        }
+
+        const duplicated = createSessionFromDraft(
+          {
+            name: `${current.name} copy`,
+            tabs: current.tabs,
+            outputPreferences: current.outputPreferences,
+            now: new Date(),
+          },
+          undefined,
+        );
+
+        replaceSession(duplicated);
+        return duplicated;
+      },
+      deleteSession: async (id: string) => {
+        savedSessionsStore = savedSessionsStore.filter(
+          (session) => session.id !== id,
+        );
+      },
+      importSessions: async (archive: { sessions: SavedSession[] }) => {
+        for (const session of archive.sessions) {
+          replaceSession(session);
+        }
+
+        return archive.sessions;
+      },
+    }),
+  };
+});
 
 function ThrowingView({ shouldThrow }: { shouldThrow: boolean }) {
   if (shouldThrow) {
@@ -172,8 +294,14 @@ function getCollectorTitles(container: HTMLElement) {
 }
 
 describe('side panel App', () => {
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    savedSessionsStore = [];
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(DATABASE_NAME);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    }).catch(() => undefined);
     delete (
       globalThis as typeof globalThis & {
         browser?: unknown;
@@ -428,6 +556,39 @@ describe('side panel App', () => {
 
     expect(writeText).toHaveBeenCalled();
     expect(screen.getByText('Preview copied.')).toBeInTheDocument();
+  });
+
+  it('saves, reloads, and restores a saved session', async () => {
+    installBrowserRuntime();
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Scan tabs' }));
+    await screen.findByText('Important Doc');
+    await user.click(
+      screen.getByRole('button', { name: 'Select all visible' }),
+    );
+    await screen.findByText('5 selected');
+    await user.clear(screen.getByRole('textbox', { name: 'Session name' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Session name' }),
+      'Persistent tabs',
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Save current selection' }),
+    );
+
+    expect(savedSessionsStore).toHaveLength(1);
+    expect(savedSessionsStore[0].name).toBe('Persistent tabs');
+
+    unmount();
+    render(<App />);
+
+    expect(await screen.findByText('Persistent tabs')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Scan tabs' }));
+    await screen.findByText('Important Doc');
+    await user.click(screen.getByRole('button', { name: 'Restore selection' }));
+    expect(screen.getByText('5 selected')).toBeInTheDocument();
   });
 
   it('changes placeholder content when navigation is clicked', async () => {

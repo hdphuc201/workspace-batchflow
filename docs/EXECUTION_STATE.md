@@ -2,17 +2,17 @@
 
 ## Current phase
 
-Phase 2 - URL collection and normalization.
+Phase 3 - Google Cloud setup and authentication readiness.
 
-Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, and `P02-T05 - Output formatter` are complete. `P02-T06 - Clipboard and download` is complete.
+Status: Phase 2 is complete on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, `P02-T05 - Output formatter`, `P02-T06 - Clipboard and download`, and `P02-T07 - Saved sessions` are complete.
 
 ## Current task
 
 None.
 
-`P02-T07 - Saved sessions`
+None.
 
-Main task status: `READY`.
+Main task status: `None`.
 
 ## Completed this session
 
@@ -41,6 +41,10 @@ Main task status: `READY`.
 - Added Clipboard API copy fallback helpers and Blob/object URL download helpers for preview output, with filename/MIME utilities and focused tests.
 - Wired the side panel preview actions to copy or download the current selection output with accessible success/error feedback.
 - Updated phase state docs to mark `P02-T06` complete and prepare `P02-T07` as the next task.
+- Moved phase state to `P02-T07 - Saved sessions` and marked the task `IN_PROGRESS` before implementing persistent saved collection storage.
+- Added a versioned saved-session repository on the IndexedDB foundation with session restore, duplicate, delete, import/export, and safe URL opening helpers.
+- Added saved-session controls to the Collect view for save, list, rename, duplicate, delete, restore, copy/export JSON, and open-in-window actions.
+- Completed `P02-T07 - Saved sessions`, ran the Phase 2 quality gate, and prepared the branch for Phase 3 readiness.
 
 ## Environment
 
@@ -116,7 +120,7 @@ Main task status: `READY`.
 
 ## Exact next action
 
-Start `P02-T07 - Saved sessions` by designing the persistent session storage flow for selected tab lists.
+Start `P03-T01 - Google Cloud setup guide`.
 
 ## Resume instructions
 
@@ -125,5 +129,5 @@ Start `P02-T07 - Saved sessions` by designing the persistent session storage flo
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Continue `P02-T07 - Saved sessions` from branch `phase/02-tab-collector`.
-7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each Phase 2 task with verification plus a local commit before moving on.
+6. Start `P03-T01 - Google Cloud setup guide` from branch `phase/02-tab-collector`.
+7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

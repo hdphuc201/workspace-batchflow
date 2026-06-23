@@ -1,5 +1,6 @@
 import {
   Component,
+  type ChangeEvent,
   type ReactNode,
   useDeferredValue,
   useEffect,
@@ -27,6 +28,16 @@ import {
   downloadTextFile,
   getFileKindForOutputFormat,
 } from '../../src/collector/export';
+import {
+  createSavedSessionRepository,
+  canOpenSavedSessionInNewWindow,
+  getOpenableSessionUrls,
+  openSavedSessionUrls,
+  parseSavedSessionsArchive,
+  restoreSavedSessionSelection,
+  serializeSavedSessionsArchive,
+  type SavedSession,
+} from '../../src/collector/sessions';
 import {
   sendCollectorScanTabs,
   sendCorePing,
@@ -127,6 +138,9 @@ const DEFAULT_FILE_TYPE: FileTypeOption = 'all';
 const DEFAULT_PINNED_FILTER: PinnedFilter = 'all';
 const DEFAULT_OUTPUT_FORMAT: OutputFormat = 'markdown-list';
 const DEFAULT_OUTPUT_NEWLINE: OutputNewline = 'lf';
+const SAVED_SESSION_CONFIRM_THRESHOLD = 20;
+
+const savedSessionRepository = createSavedSessionRepository();
 
 const FILE_TYPE_LABELS: Record<CollectorFilterFileType, string> = {
   'google-docs': 'Google Docs',
@@ -172,6 +186,17 @@ function getRuntimeMessageClient(): RuntimeMessageClient | undefined {
 
 function formatTimeLabel(timestamp: string) {
   return new Date(timestamp).toLocaleString();
+}
+
+function formatSessionSuggestion(
+  scope: ScanScopeOption,
+  count: number,
+  selected: number,
+) {
+  const scopeLabel = SCAN_SCOPE_LABELS[scope];
+  const countLabel = `${selected}/${count}`;
+
+  return `${scopeLabel} - ${countLabel} tabs`;
 }
 
 function formatGroupLabel(groupId: number | null) {
@@ -382,12 +407,24 @@ function CollectorWorkspaceTabsView() {
   const [previewActionMessage, setPreviewActionMessage] = useState<
     string | null
   >(null);
+  const [savedSessions, setSavedSessions] = useState<SavedSession[]>([]);
+  const [savedSessionName, setSavedSessionName] = useState('');
+  const [hasEditedSavedSessionName, setHasEditedSavedSessionName] =
+    useState(false);
+  const [savedSessionMessage, setSavedSessionMessage] = useState<string | null>(
+    null,
+  );
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingSessionName, setEditingSessionName] = useState('');
+  const [isSessionsLoading, setIsSessionsLoading] = useState(false);
+  const [isSessionBusy, setIsSessionBusy] = useState(false);
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(
     () => new Set(),
   );
   const [lastScan, setLastScan] = useState<TabScanResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const importFileInputRef = useRef<HTMLInputElement | null>(null);
   const deferredSearchTerm = useDeferredValue(searchTerm);
 
   const normalizedTabs = lastScan ? normalizeScannedTabs(lastScan.tabs) : [];
@@ -428,6 +465,47 @@ function CollectorWorkspaceTabsView() {
     ),
   ];
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadSavedSessions() {
+      setIsSessionsLoading(true);
+
+      try {
+        const sessions = await savedSessionRepository.listSessions();
+        if (active) {
+          setSavedSessions(sessions);
+        }
+      } catch (error) {
+        if (active) {
+          setSavedSessionMessage(
+            error instanceof Error ? error.message : 'Saved sessions failed.',
+          );
+        }
+      } finally {
+        if (active) {
+          setIsSessionsLoading(false);
+        }
+      }
+    }
+
+    void loadSavedSessions();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const suggestedSavedSessionName =
+    !hasEditedSavedSessionName && selectedTabs.length > 0
+      ? formatSessionSuggestion(
+          scanScope,
+          dedupeResult.tabs.length,
+          selectedTabs.length,
+        )
+      : '';
+  const sessionNameValue = savedSessionName || suggestedSavedSessionName;
+
   async function handleScan() {
     const runtime = getRuntimeMessageClient();
     if (!runtime?.sendMessage) {
@@ -459,6 +537,11 @@ function CollectorWorkspaceTabsView() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function refreshSavedSessions() {
+    const sessions = await savedSessionRepository.listSessions();
+    setSavedSessions(sessions);
   }
 
   function updateSelection(recordId: string, checked: boolean) {
@@ -553,6 +636,241 @@ function CollectorWorkspaceTabsView() {
       setPreviewActionMessage(
         error instanceof Error ? error.message : 'Download failed.',
       );
+    }
+  }
+
+  function getCurrentOutputPreferences() {
+    return {
+      format: outputFormat,
+      newline: outputNewline,
+      customTemplate:
+        outputFormat === 'custom-template' ? customTemplate : undefined,
+    };
+  }
+
+  async function handleSaveSession() {
+    if (selectedTabs.length === 0) {
+      setSavedSessionMessage('Select at least one tab before saving.');
+      return;
+    }
+
+    try {
+      setIsSessionBusy(true);
+      const sessionName = sessionNameValue.trim();
+      const session = await savedSessionRepository.saveSession({
+        name: sessionName,
+        tabs: selectedTabs,
+        outputPreferences: getCurrentOutputPreferences(),
+        now: new Date(),
+      });
+
+      setSavedSessions((current) => [session, ...current]);
+      setSavedSessionName('');
+      setHasEditedSavedSessionName(false);
+      setSavedSessionMessage(`Saved "${session.name}".`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Save failed.',
+      );
+    } finally {
+      setIsSessionBusy(false);
+    }
+  }
+
+  async function handleRestoreSession(session: SavedSession) {
+    if (dedupeResult.tabs.length === 0) {
+      setSavedSessionMessage('Scan tabs before restoring a session.');
+      return;
+    }
+
+    setSelectedRecordIds(
+      restoreSavedSessionSelection(dedupeResult.tabs, session),
+    );
+    if (session.outputPreferences) {
+      setOutputFormat(session.outputPreferences.format);
+      setOutputNewline(session.outputPreferences.newline);
+      setCustomTemplate(
+        session.outputPreferences.customTemplate ?? customTemplate,
+      );
+    }
+
+    setSavedSessionMessage(`Restored "${session.name}".`);
+  }
+
+  async function handleCopySessionArchive(session: SavedSession) {
+    try {
+      await copyTextToClipboard({
+        text: serializeSavedSessionsArchive([session]),
+        document,
+        navigatorClipboard: globalThis.navigator?.clipboard,
+      });
+      setSavedSessionMessage(`Copied "${session.name}" JSON.`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Copy failed.',
+      );
+    }
+  }
+
+  function handleDownloadSessionArchive(session: SavedSession) {
+    try {
+      const result = downloadTextFile({
+        text: serializeSavedSessionsArchive([session]),
+        fileKind: 'json',
+        scopeLabel: session.name,
+        filenameStyle: 'scope-date',
+        document,
+      });
+      setSavedSessionMessage(`Downloaded ${result.filename}.`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Download failed.',
+      );
+    }
+  }
+
+  async function handleOpenSession(
+    session: SavedSession,
+    target: 'current-window' | 'new-window',
+  ) {
+    const urls = getOpenableSessionUrls(session);
+    if (urls.length === 0) {
+      setSavedSessionMessage('No safe URLs available for this session.');
+      return;
+    }
+
+    if (
+      urls.length >= SAVED_SESSION_CONFIRM_THRESHOLD &&
+      !globalThis.confirm?.(`Open ${urls.length} tabs from "${session.name}"?`)
+    ) {
+      return;
+    }
+
+    try {
+      const browserApi = (
+        globalThis as typeof globalThis & {
+          browser?: typeof browser;
+        }
+      ).browser;
+      const result = await openSavedSessionUrls(urls, {
+        target,
+        browserApi,
+      });
+
+      setSavedSessionMessage(
+        `Opened ${result.opened} tabs from "${session.name}".`,
+      );
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Open failed.',
+      );
+    }
+  }
+
+  async function handleDeleteSession(session: SavedSession) {
+    if (!globalThis.confirm?.(`Delete saved session "${session.name}"?`)) {
+      return;
+    }
+
+    try {
+      setIsSessionBusy(true);
+      await savedSessionRepository.deleteSession(session.id);
+      setSavedSessions((current) =>
+        current.filter((currentSession) => currentSession.id !== session.id),
+      );
+      setSavedSessionMessage(`Deleted "${session.name}".`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Delete failed.',
+      );
+    } finally {
+      setIsSessionBusy(false);
+    }
+  }
+
+  async function handleDuplicateSession(session: SavedSession) {
+    try {
+      setIsSessionBusy(true);
+      const duplicated = await savedSessionRepository.duplicateSession(
+        session.id,
+      );
+      setSavedSessions((current) => [duplicated, ...current]);
+      setSavedSessionMessage(`Duplicated "${session.name}".`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Duplicate failed.',
+      );
+    } finally {
+      setIsSessionBusy(false);
+    }
+  }
+
+  async function handleRenameSession(session: SavedSession) {
+    if (!editingSessionName.trim()) {
+      setSavedSessionMessage('Session name is required.');
+      return;
+    }
+
+    try {
+      setIsSessionBusy(true);
+      const renamed = await savedSessionRepository.renameSession(
+        session.id,
+        editingSessionName,
+      );
+      setSavedSessions((current) =>
+        current.map((currentSession) =>
+          currentSession.id === renamed.id ? renamed : currentSession,
+        ),
+      );
+      setEditingSessionId(null);
+      setEditingSessionName('');
+      setSavedSessionMessage(`Renamed to "${renamed.name}".`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Rename failed.',
+      );
+    } finally {
+      setIsSessionBusy(false);
+    }
+  }
+
+  async function handleExportAllSessions() {
+    try {
+      const result = downloadTextFile({
+        text: serializeSavedSessionsArchive(savedSessions),
+        fileKind: 'json',
+        scopeLabel: 'saved-sessions',
+        filenameStyle: 'date-time',
+        document,
+      });
+      setSavedSessionMessage(`Exported ${result.filename}.`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Export failed.',
+      );
+    }
+  }
+
+  async function handleImportSessions(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    try {
+      setIsSessionBusy(true);
+      const archive = parseSavedSessionsArchive(await file.text());
+      const imported = await savedSessionRepository.importSessions(archive);
+      await refreshSavedSessions();
+      setSavedSessionMessage(`Imported ${imported.length} sessions.`);
+    } catch (error) {
+      setSavedSessionMessage(
+        error instanceof Error ? error.message : 'Import failed.',
+      );
+    } finally {
+      setIsSessionBusy(false);
     }
   }
 
@@ -870,6 +1188,193 @@ function CollectorWorkspaceTabsView() {
             placeholder="Select tabs to generate preview output."
           />
         </label>
+      </section>
+
+      <section className="collector-section" aria-label="Saved sessions">
+        <div className="collector-section__header">
+          <h3>Saved sessions</h3>
+          <p>{savedSessions.length} stored sessions</p>
+        </div>
+
+        <div className="collector-grid collector-grid--filters">
+          <label className="collector-field">
+            <span>Session name</span>
+            <input
+              aria-label="Session name"
+              type="text"
+              value={sessionNameValue}
+              onChange={(event) => {
+                setHasEditedSavedSessionName(true);
+                setSavedSessionName(event.target.value);
+              }}
+              placeholder="Weekly tabs"
+            />
+          </label>
+
+          <div className="collector-button-row">
+            <button
+              type="button"
+              onClick={() => void handleSaveSession()}
+              disabled={isSessionBusy || selectedTabs.length === 0}
+            >
+              Save current selection
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportAllSessions()}
+              disabled={savedSessions.length === 0}
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => importFileInputRef.current?.click()}
+            >
+              Import JSON
+            </button>
+            <input
+              ref={importFileInputRef}
+              className="collector-file-input"
+              type="file"
+              accept="application/json,.json"
+              aria-label="Import saved sessions JSON"
+              onChange={(event) => void handleImportSessions(event)}
+            />
+          </div>
+        </div>
+
+        {savedSessionMessage ? (
+          <p className="collector-helper-text" role="status">
+            {savedSessionMessage}
+          </p>
+        ) : null}
+
+        {isSessionsLoading ? (
+          <LoadingSkeleton label="Loading saved sessions" />
+        ) : null}
+
+        {savedSessions.length > 0 ? (
+          <div className="collector-session-list">
+            {savedSessions.map((session) => {
+              const isEditing = editingSessionId === session.id;
+              const canOpenNewWindow = canOpenSavedSessionInNewWindow();
+              const openableUrlCount = getOpenableSessionUrls(session).length;
+
+              return (
+                <article key={session.id} className="collector-session-card">
+                  <div className="collector-session-card__header">
+                    {isEditing ? (
+                      <input
+                        aria-label={`Rename ${session.name}`}
+                        type="text"
+                        value={editingSessionName}
+                        onChange={(event) =>
+                          setEditingSessionName(event.target.value)
+                        }
+                      />
+                    ) : (
+                      <div>
+                        <h4>{session.name}</h4>
+                        <p>
+                          {session.tabs.length} tabs · Updated{' '}
+                          {formatTimeLabel(session.updatedAt)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="collector-button-row">
+                    {isEditing ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleRenameSession(session)}
+                          disabled={isSessionBusy}
+                        >
+                          Save rename
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSessionId(null);
+                            setEditingSessionName('');
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingSessionId(session.id);
+                          setEditingSessionName(session.name);
+                        }}
+                      >
+                        Rename
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleDuplicateSession(session)}
+                      disabled={isSessionBusy}
+                    >
+                      Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteSession(session)}
+                      disabled={isSessionBusy}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRestoreSession(session)}
+                    >
+                      Restore selection
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopySessionArchive(session)}
+                    >
+                      Copy JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSessionArchive(session)}
+                    >
+                      Download JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleOpenSession(session, 'current-window')
+                      }
+                      disabled={openableUrlCount === 0}
+                    >
+                      Open current window
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleOpenSession(session, 'new-window')
+                      }
+                      disabled={!canOpenNewWindow || openableUrlCount === 0}
+                    >
+                      Open new window
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            title="No saved sessions yet"
+            body="Save the current selection to keep a reusable tab set here."
+          />
+        )}
       </section>
 
       {errorMessage ? (

@@ -455,3 +455,34 @@
   - The preview output remains read-only and does not auto-copy or auto-download.
 - Next:
   - Continue with `P02-T07 - Saved sessions`.
+
+## 2026-06-23 - P02-T07 Saved sessions
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T07` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T06` checkpoint commit `c464578 feat(collector): copy and download collected tab lists`.
+- Tasks in progress:
+  - `P02-T07 - Saved sessions`.
+- Next:
+  - Implement persistent saved session storage, validation, import/export, and restore/open flows for selected tab lists.
+
+## 2026-06-23 - P02-T07 Saved sessions complete
+
+- Completed:
+  - `P02-T07 - Saved sessions`.
+- Added:
+  - Persistent saved-session storage on the IndexedDB foundation with schema validation, rename/duplicate/delete, archive import/export, and safe URL reopening helpers.
+  - Collect view controls for saving the current selection, listing saved sessions, restoring selection state, and copying/downloading session JSON.
+  - IndexedDB migration support for the new `savedSessions` store and tests for persistence, restore matching, import/export, and safe open behavior.
+- Verification:
+  - `pnpm test -- src/collector/sessions.test.ts entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Full Phase 2 quality gate passed with 14 test files and 112 tests.
+- Notes:
+  - The UI smoke test now exercises save, reload, and restore against an in-memory repository mock while the repository tests cover real IndexedDB persistence.
+- Next:
+  - Start `P03-T01 - Google Cloud setup guide`.

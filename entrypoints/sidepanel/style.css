@@ -369,6 +369,51 @@ button:focus-visible {
   font-size: 13px;
 }
 
+.collector-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.collector-session-list {
+  display: grid;
+  gap: 12px;
+}
+
+.collector-session-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-muted);
+}
+
+.collector-session-card__header {
+  display: grid;
+  gap: 6px;
+}
+
+.collector-session-card__header h4 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.collector-session-card__header p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .collector-alert {
   color: var(--color-danger);
 }
