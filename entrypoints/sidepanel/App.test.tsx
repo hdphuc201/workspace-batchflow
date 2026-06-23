@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { AuthSnapshot } from '../../src/auth/model';
 import type { TabScanResult } from '../../src/collector/tab-scan';
 import type {
   SavedSession,
@@ -235,11 +236,26 @@ function createScanPayload(): TabScanResult {
 }
 
 function installBrowserRuntime(options?: {
+  authConnectErrorCode?: string;
+  authConnectErrorMessage?: string;
+  authSnapshot?: AuthSnapshot;
   scanPayload?: TabScanResult;
   scanError?: Error;
   scanPromise?: Promise<unknown>;
 }) {
   const scanPayload = options?.scanPayload ?? createScanPayload();
+  const authSnapshot =
+    options?.authSnapshot ??
+    ({
+      configured: true,
+      status: 'disconnected',
+      scopes: ['https://www.googleapis.com/auth/drive.file'],
+      grantedScopes: [],
+      canConnect: true,
+      canDisconnect: false,
+      canRetry: true,
+      error: null,
+    } satisfies AuthSnapshot);
 
   (
     globalThis as typeof globalThis & {
@@ -264,6 +280,69 @@ function installBrowserRuntime(options?: {
             payload: {
               status: 'ok',
               version: '0.0.0',
+            },
+          });
+        }
+
+        if (message.type === 'auth/status') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            type: 'auth/status',
+            payload: authSnapshot,
+          });
+        }
+
+        if (message.type === 'auth/connect') {
+          if (options?.authConnectErrorCode) {
+            return Promise.resolve({
+              requestId: message.requestId,
+              ok: false,
+              error: {
+                code: options.authConnectErrorCode,
+                message:
+                  options.authConnectErrorMessage ??
+                  'Google authorization failed.',
+              },
+            });
+          }
+
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            type: 'auth/connect',
+            payload: {
+              ...authSnapshot,
+              status: 'connected',
+              canConnect: false,
+              canDisconnect: true,
+              canRetry: false,
+              grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+            },
+          });
+        }
+
+        if (message.type === 'auth/disconnect') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            type: 'auth/disconnect',
+            payload: authSnapshot,
+          });
+        }
+
+        if (message.type === 'auth/retry') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            type: 'auth/retry',
+            payload: {
+              ...authSnapshot,
+              status: 'connected',
+              canConnect: false,
+              canDisconnect: true,
+              canRetry: false,
+              grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
             },
           });
         }
@@ -295,6 +374,8 @@ function getCollectorTitles(container: HTMLElement) {
 
 describe('side panel App', () => {
   afterEach(async () => {
+    // Prevent fake timers from leaking into later suites during full-run quality gates.
+    vi.useRealTimers();
     vi.restoreAllMocks();
     savedSessionsStore = [];
     await new Promise<void>((resolve, reject) => {
@@ -592,6 +673,7 @@ describe('side panel App', () => {
   });
 
   it('changes placeholder content when navigation is clicked', async () => {
+    installBrowserRuntime();
     render(<App />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Process' }));
@@ -608,7 +690,7 @@ describe('side panel App', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(
-      screen.getByText('Settings are not available yet'),
+      await screen.findByRole('heading', { name: 'Google access' }),
     ).toBeInTheDocument();
   });
 

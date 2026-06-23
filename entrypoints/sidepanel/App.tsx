@@ -41,8 +41,10 @@ import {
 import {
   sendCollectorScanTabs,
   sendCorePing,
+  type RuntimeMessageClient,
 } from '../../src/messaging/client';
 import type { TabScanResult, TabScanScope } from '../../src/collector/tab-scan';
+import { GoogleAuthSettings } from './GoogleAuthSettings';
 
 export type PanelViewId =
   | 'collect'
@@ -76,10 +78,6 @@ type ErrorBoundaryProps = {
 type ErrorBoundaryState = {
   hasError: boolean;
   resetKey: number;
-};
-
-type RuntimeMessageClient = {
-  sendMessage?: (message: unknown) => Promise<unknown> | unknown;
 };
 
 type ScanScopeOption = Exclude<TabScanScope['scope'], 'tab-ids'>;
@@ -122,11 +120,9 @@ const PANEL_VIEWS: PanelView[] = [
   {
     id: 'settings',
     label: 'Settings',
-    title: 'Settings',
-    description: 'Extension settings will be added in a later task.',
-    emptyTitle: 'Settings are not available yet',
-    emptyBody:
-      'Configuration options will be introduced as features are added.',
+    title: 'Google access and settings',
+    description:
+      'Connect Google safely, review permission scope, and confirm the extension remains usable without auth.',
   },
 ];
 
@@ -1547,6 +1543,10 @@ function PlaceholderView({ view }: { view: PanelView }) {
 function ViewContent({ view }: { view: PanelView }) {
   if (view.id === 'collect') {
     return <CollectorWorkspaceTabsView />;
+  }
+
+  if (view.id === 'settings') {
+    return <GoogleAuthSettings runtime={getRuntimeMessageClient()} />;
   }
 
   return <PlaceholderView view={view} />;

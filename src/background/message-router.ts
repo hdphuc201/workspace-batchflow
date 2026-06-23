@@ -1,4 +1,9 @@
 import {
+  type AuthConnectRequest,
+  type AuthDisconnectRequest,
+  type AuthRetryRequest,
+  type AuthSnapshotResponsePayload,
+  type AuthStatusRequest,
   MessageRequestError,
   type CollectorScanTabsRequest,
   type CollectorScanTabsResponsePayload,
@@ -14,11 +19,19 @@ import { TabScanError, createTabScanner } from '../collector/tab-scan';
 
 import type { Logger, RuntimeApi, TabsApi, WindowsApi } from './types';
 
+type BackgroundAuthService = {
+  getStatus: () => Promise<AuthSnapshotResponsePayload>;
+  connect: () => Promise<AuthSnapshotResponsePayload>;
+  disconnect: () => Promise<AuthSnapshotResponsePayload>;
+  retry: () => Promise<AuthSnapshotResponsePayload>;
+};
+
 type MessageRouterDependencies = {
   logger: Logger;
   runtime: Pick<RuntimeApi, 'getManifest' | 'lastError'>;
   tabs?: TabsApi;
   windows?: WindowsApi;
+  authService?: BackgroundAuthService;
   handlers?: {
     'core/ping'?: (
       request: CorePingRequest,
@@ -28,6 +41,18 @@ type MessageRouterDependencies = {
     ) =>
       | Promise<CollectorScanTabsResponsePayload>
       | CollectorScanTabsResponsePayload;
+    'auth/status'?: (
+      request: AuthStatusRequest,
+    ) => Promise<AuthSnapshotResponsePayload> | AuthSnapshotResponsePayload;
+    'auth/connect'?: (
+      request: AuthConnectRequest,
+    ) => Promise<AuthSnapshotResponsePayload> | AuthSnapshotResponsePayload;
+    'auth/disconnect'?: (
+      request: AuthDisconnectRequest,
+    ) => Promise<AuthSnapshotResponsePayload> | AuthSnapshotResponsePayload;
+    'auth/retry'?: (
+      request: AuthRetryRequest,
+    ) => Promise<AuthSnapshotResponsePayload> | AuthSnapshotResponsePayload;
   };
 };
 
@@ -81,6 +106,66 @@ function createDefaultScanTabsHandler(
   };
 }
 
+function createDefaultAuthStatusHandler(
+  dependencies: Pick<MessageRouterDependencies, 'authService'>,
+) {
+  return async (): Promise<AuthSnapshotResponsePayload> => {
+    if (!dependencies.authService) {
+      throw new MessageRequestError(
+        'OAUTH_NOT_CONFIGURED',
+        'Google OAuth is not configured for this build.',
+      );
+    }
+
+    return dependencies.authService.getStatus();
+  };
+}
+
+function createDefaultAuthConnectHandler(
+  dependencies: Pick<MessageRouterDependencies, 'authService'>,
+) {
+  return async (): Promise<AuthSnapshotResponsePayload> => {
+    if (!dependencies.authService) {
+      throw new MessageRequestError(
+        'OAUTH_NOT_CONFIGURED',
+        'Google OAuth is not configured for this build.',
+      );
+    }
+
+    return dependencies.authService.connect();
+  };
+}
+
+function createDefaultAuthDisconnectHandler(
+  dependencies: Pick<MessageRouterDependencies, 'authService'>,
+) {
+  return async (): Promise<AuthSnapshotResponsePayload> => {
+    if (!dependencies.authService) {
+      throw new MessageRequestError(
+        'OAUTH_NOT_CONFIGURED',
+        'Google OAuth is not configured for this build.',
+      );
+    }
+
+    return dependencies.authService.disconnect();
+  };
+}
+
+function createDefaultAuthRetryHandler(
+  dependencies: Pick<MessageRouterDependencies, 'authService'>,
+) {
+  return async (): Promise<AuthSnapshotResponsePayload> => {
+    if (!dependencies.authService) {
+      throw new MessageRequestError(
+        'OAUTH_NOT_CONFIGURED',
+        'Google OAuth is not configured for this build.',
+      );
+    }
+
+    return dependencies.authService.retry();
+  };
+}
+
 export function createBackgroundMessageRouter(
   dependencies: MessageRouterDependencies,
 ) {
@@ -90,6 +175,18 @@ export function createBackgroundMessageRouter(
   const scanTabsHandler =
     dependencies.handlers?.['collector/scan-tabs'] ??
     createDefaultScanTabsHandler(dependencies);
+  const authStatusHandler =
+    dependencies.handlers?.['auth/status'] ??
+    createDefaultAuthStatusHandler(dependencies);
+  const authConnectHandler =
+    dependencies.handlers?.['auth/connect'] ??
+    createDefaultAuthConnectHandler(dependencies);
+  const authDisconnectHandler =
+    dependencies.handlers?.['auth/disconnect'] ??
+    createDefaultAuthDisconnectHandler(dependencies);
+  const authRetryHandler =
+    dependencies.handlers?.['auth/retry'] ??
+    createDefaultAuthRetryHandler(dependencies);
 
   return async function routeMessage(
     input: unknown,
@@ -105,10 +202,31 @@ export function createBackgroundMessageRouter(
     }
 
     try {
-      const payload =
-        parsed.data.type === 'collector/scan-tabs'
-          ? await scanTabsHandler(parsed.data)
-          : await pingHandler(parsed.data);
+      let payload:
+        | AuthSnapshotResponsePayload
+        | CollectorScanTabsResponsePayload
+        | CorePingResponsePayload;
+
+      switch (parsed.data.type) {
+        case 'collector/scan-tabs':
+          payload = await scanTabsHandler(parsed.data);
+          break;
+        case 'auth/status':
+          payload = await authStatusHandler(parsed.data);
+          break;
+        case 'auth/connect':
+          payload = await authConnectHandler(parsed.data);
+          break;
+        case 'auth/disconnect':
+          payload = await authDisconnectHandler(parsed.data);
+          break;
+        case 'auth/retry':
+          payload = await authRetryHandler(parsed.data);
+          break;
+        default:
+          payload = await pingHandler(parsed.data);
+          break;
+      }
 
       return createSuccessResponse(parsed.data, payload);
     } catch (error) {

@@ -4,6 +4,8 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
+Phase 3 is complete and the next phase can begin. `P04-T01` is now `READY` and must be the next main task if work resumes.
+
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
 | P00-T01 | 0 | Inspect environment | DONE |  | Git initialized; tool versions recorded in session log |
@@ -25,13 +27,13 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P02-T05 | 2 | Output formatter | DONE | P02-T04 | Pure output formatters and preview with escaping tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P02-T06 | 2 | Clipboard and download | DONE | P02-T05 | Clipboard fallback, safe download helpers, preview actions, and least-privilege blob downloads are complete |
 | P02-T07 | 2 | Saved sessions | DONE | P02-T06 | Persistent saved sessions, import/export JSON, and restore/open flows are complete |
-| P03-T01 | 3 | Google Cloud setup guide | READY | P02-T07 | |
-| P03-T02 | 3 | Scope matrix | TODO | P03-T01 | |
-| P03-T03 | 3 | Auth service | TODO | P03-T02 | |
-| P03-T04 | 3 | Google API base client | TODO | P03-T03 | |
-| P03-T05 | 3 | Mock server/fixtures | TODO | P03-T04 | |
-| P03-T06 | 3 | Auth UI | TODO | P03-T05 | |
-| P04-T01 | 4 | Drive metadata adapter | TODO | P03-T06 | |
+| P03-T01 | 3 | Google Cloud setup guide | DONE | P02-T07 | `docs/GOOGLE_CLOUD_SETUP.md`; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P03-T02 | 3 | Scope matrix | DONE | P03-T01 | `docs/API_SCOPES.md`; `docs/adr/ADR-0012-phase-3-oauth-scope-strategy.md`; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P03-T03 | 3 | Auth service | DONE | P03-T02 | Auth config, identity adapter, auth service, runtime auth messages, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P03-T04 | 3 | Google API base client | DONE | P03-T03 | Resilient Google API client, allowlisted host policy, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P04-T01 | 4 | Drive metadata adapter | READY | P03-T06 | Phase 3 Google OAuth and API client foundation is complete; manual OAuth verification passed; Phase 4 may start with the Drive metadata adapter |
 | P04-T02 | 4 | Google Picker integration | TODO | P04-T01 | |
 | P04-T03 | 4 | Sheets structure resolver | TODO | P04-T02 | |
 | P04-T04 | 4 | Docs tabs resolver | TODO | P04-T03 | |

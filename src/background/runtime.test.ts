@@ -5,6 +5,7 @@ import {
   registerBackgroundListeners,
 } from './runtime';
 import type {
+  BackgroundAuthDependencies,
   Logger,
   OnInstalledDetails,
   RuntimeApi,
@@ -76,6 +77,19 @@ function createBindings() {
   };
 
   return {
+    authConfig: {
+      clientId: 'test-client.apps.googleusercontent.com',
+      scopes: ['https://www.googleapis.com/auth/drive.file'],
+      source: 'development',
+    } satisfies BackgroundAuthDependencies['authConfig'],
+    identity: {
+      getAuthToken: vi.fn(async () => ({
+        token: 'cached-token',
+        grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+      })),
+      removeCachedAuthToken: vi.fn(async () => undefined),
+      clearAllCachedAuthTokens: vi.fn(async () => undefined),
+    },
     runtime,
     sidePanel,
     tabs,
@@ -166,6 +180,35 @@ describe('background runtime', () => {
       payload: {
         status: 'ok',
         version: '0.0.0',
+      },
+    });
+  });
+
+  it('routes auth status messages asynchronously', async () => {
+    const bindings = createBindings();
+    const listeners = createBackgroundListeners(bindings);
+    const sendResponse = vi.fn();
+
+    listeners.onMessage(
+      { requestId: 'request-3', type: 'auth/status', payload: {} },
+      {},
+      sendResponse,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(sendResponse).toHaveBeenCalledWith({
+      requestId: 'request-3',
+      ok: true,
+      type: 'auth/status',
+      payload: {
+        configured: true,
+        status: 'connected',
+        scopes: ['https://www.googleapis.com/auth/drive.file'],
+        grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+        canConnect: false,
+        canDisconnect: true,
+        canRetry: false,
+        error: null,
       },
     });
   });

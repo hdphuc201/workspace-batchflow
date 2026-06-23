@@ -1,11 +1,21 @@
 import {
+  createAuthConnectRequest,
+  createAuthDisconnectRequest,
+  createAuthRetryRequest,
+  createAuthStatusRequest,
   createCollectorScanTabsRequest,
-  type CorePingSuccessResponse,
+  createCorePingRequest,
   MessageRequestError,
+  parseRuntimeMessageResponse,
+  type AuthConnectSuccessResponse,
+  type AuthDisconnectSuccessResponse,
+  type AuthRetrySuccessResponse,
+  type AuthStatusSuccessResponse,
   type CollectorScanTabsRequest,
   type CollectorScanTabsSuccessResponse,
-  createCorePingRequest,
-  parseRuntimeMessageResponse,
+  type CorePingSuccessResponse,
+  type RuntimeMessageRequest,
+  type RuntimeMessageSuccessResponse,
 } from './contracts';
 
 export type RuntimeMessageClient = {
@@ -36,13 +46,14 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
-export async function sendCorePing(
+async function sendRuntimeRequest<
+  TResponse extends RuntimeMessageSuccessResponse,
+>(
   runtime: RuntimeMessageClient,
-  options: SendRuntimeRequestOptions = {},
-): Promise<CorePingSuccessResponse> {
-  const request = createCorePingRequest(options.requestId);
-  const timeoutMs = options.timeoutMs ?? 1500;
-
+  request: RuntimeMessageRequest,
+  expectedType: TResponse['type'],
+  timeoutMs: number,
+): Promise<TResponse> {
   const rawResponse = await withTimeout(
     Promise.resolve(runtime.sendMessage(request)),
     timeoutMs,
@@ -70,14 +81,26 @@ export async function sendCorePing(
     );
   }
 
-  if (response.data.type !== 'core/ping') {
+  if (response.data.type !== expectedType) {
     throw new MessageRequestError(
       'INVALID_PAYLOAD',
       'Runtime message response type mismatch.',
     );
   }
 
-  return response.data;
+  return response.data as TResponse;
+}
+
+export async function sendCorePing(
+  runtime: RuntimeMessageClient,
+  options: SendRuntimeRequestOptions = {},
+): Promise<CorePingSuccessResponse> {
+  return sendRuntimeRequest<CorePingSuccessResponse>(
+    runtime,
+    createCorePingRequest(options.requestId),
+    'core/ping',
+    options.timeoutMs ?? 1500,
+  );
 }
 
 export async function sendCollectorScanTabs(
@@ -85,42 +108,58 @@ export async function sendCollectorScanTabs(
   payload: CollectorScanTabsRequest['payload'],
   options: SendRuntimeRequestOptions = {},
 ): Promise<CollectorScanTabsSuccessResponse> {
-  const request = createCollectorScanTabsRequest(payload, options.requestId);
-  const timeoutMs = options.timeoutMs ?? 3000;
-
-  const rawResponse = await withTimeout(
-    Promise.resolve(runtime.sendMessage(request)),
-    timeoutMs,
+  return sendRuntimeRequest<CollectorScanTabsSuccessResponse>(
+    runtime,
+    createCollectorScanTabsRequest(payload, options.requestId),
+    'collector/scan-tabs',
+    options.timeoutMs ?? 3000,
   );
+}
 
-  const response = parseRuntimeMessageResponse(rawResponse);
-  if (!response.success) {
-    throw new MessageRequestError(
-      'INVALID_PAYLOAD',
-      'Invalid runtime message response.',
-    );
-  }
+export async function sendAuthStatus(
+  runtime: RuntimeMessageClient,
+  options: SendRuntimeRequestOptions = {},
+): Promise<AuthStatusSuccessResponse> {
+  return sendRuntimeRequest<AuthStatusSuccessResponse>(
+    runtime,
+    createAuthStatusRequest(options.requestId),
+    'auth/status',
+    options.timeoutMs ?? 2000,
+  );
+}
 
-  if (response.data.requestId !== request.requestId) {
-    throw new MessageRequestError(
-      'INVALID_PAYLOAD',
-      'Runtime message response request ID mismatch.',
-    );
-  }
+export async function sendAuthConnect(
+  runtime: RuntimeMessageClient,
+  options: SendRuntimeRequestOptions = {},
+): Promise<AuthConnectSuccessResponse> {
+  return sendRuntimeRequest<AuthConnectSuccessResponse>(
+    runtime,
+    createAuthConnectRequest(options.requestId),
+    'auth/connect',
+    options.timeoutMs ?? 10000,
+  );
+}
 
-  if (!response.data.ok) {
-    throw new MessageRequestError(
-      response.data.error.code,
-      response.data.error.message,
-    );
-  }
+export async function sendAuthDisconnect(
+  runtime: RuntimeMessageClient,
+  options: SendRuntimeRequestOptions = {},
+): Promise<AuthDisconnectSuccessResponse> {
+  return sendRuntimeRequest<AuthDisconnectSuccessResponse>(
+    runtime,
+    createAuthDisconnectRequest(options.requestId),
+    'auth/disconnect',
+    options.timeoutMs ?? 5000,
+  );
+}
 
-  if (response.data.type !== 'collector/scan-tabs') {
-    throw new MessageRequestError(
-      'INVALID_PAYLOAD',
-      'Runtime message response type mismatch.',
-    );
-  }
-
-  return response.data;
+export async function sendAuthRetry(
+  runtime: RuntimeMessageClient,
+  options: SendRuntimeRequestOptions = {},
+): Promise<AuthRetrySuccessResponse> {
+  return sendRuntimeRequest<AuthRetrySuccessResponse>(
+    runtime,
+    createAuthRetryRequest(options.requestId),
+    'auth/retry',
+    options.timeoutMs ?? 10000,
+  );
 }

@@ -1,0 +1,214 @@
+# Google Cloud Setup for Workspace BatchFlow
+
+This guide covers the manual Google Cloud setup required for Phase 3 development and later production release preparation.
+
+Checked against official documentation on 2026-06-23:
+
+- Chrome Extensions `chrome.identity` API: <https://developer.chrome.com/docs/extensions/reference/api/identity>
+- Chrome Extensions manifest `oauth2`: <https://developer.chrome.com/docs/extensions/reference/manifest/oauth2>
+- Chrome OAuth extension tutorial: <https://developer.chrome.com/docs/extensions/how-to/integrate/oauth>
+- Drive API scope guidance: <https://developers.google.com/workspace/drive/api/guides/api-specific-auth>
+- Docs API scopes: <https://developers.google.com/workspace/docs/api/auth>
+- Sheets API scopes: <https://developers.google.com/workspace/sheets/api/scopes>
+- Slides API scopes: <https://developers.google.com/workspace/slides/api/scopes>
+- Google OAuth verification requirements: <https://support.google.com/cloud/answer/13464321>
+
+## Scope of this guide
+
+- Phase 3 implements Google OAuth and a base Google API client only.
+- Phase 3 does not integrate Google Picker.
+- Phase 3 does not require a backend.
+- Phase 3 must never embed an OAuth client secret in the extension.
+
+## Google Cloud project
+
+Create separate Google Cloud projects:
+
+1. Create a development project for local testing and unpacked builds.
+2. Create a separate production project for the Chrome Web Store build.
+3. Avoid sharing one project between development and production unless you have a documented reason.
+
+Record these non-secret values outside Git:
+
+- Google Cloud project name
+- Google Cloud project ID
+- OAuth client ID for the development extension
+- OAuth client ID for the production extension
+
+Do not commit:
+
+- Client secret
+- Downloaded OAuth JSON
+- Access token
+- Refresh token
+
+## Enable APIs
+
+Enable these APIs in each project:
+
+- Google Drive API
+- Google Sheets API
+- Google Docs API
+- Google Slides API
+
+Do not enable Google Picker API for Phase 3 implementation. You may prepare it later for Phase 4, but it is intentionally out of scope here.
+
+## OAuth consent screen
+
+Configure the OAuth consent screen before creating the extension OAuth client.
+
+Required fields:
+
+- App name: use a truthful name such as `Workspace BatchFlow Dev` for development and `Workspace BatchFlow` for production.
+- User support email
+- Developer contact email
+
+Recommended setup:
+
+- Development project: use `External` unless you fully control all test accounts in a Google Workspace organization and can use `Internal`.
+- Production project: choose the app type that matches your release plan and organization ownership.
+
+Additional setup notes:
+
+- Add test users for development if the app is `External` and not yet published.
+- Add authorized domains only when Google Cloud requires them for the consent screen configuration you use.
+- Declare only the OAuth scopes that Phase 3 or current testing actually needs.
+- Expect `Publishing status` to remain testing or unverified until your verification path is complete.
+
+Verification implications:
+
+- `drive.file` is currently documented by Google as a recommended non-sensitive scope.
+- Sensitive scopes require additional OAuth app verification.
+- Restricted scopes require stricter review and may require a security assessment.
+- Public production use should stay on the narrowest documented scope set possible.
+
+## Chrome extension ID
+
+Google OAuth for Chrome extensions is tied to the extension ID.
+
+How to get the current ID:
+
+1. Load the unpacked extension in `chrome://extensions`.
+2. Enable Developer mode.
+3. Copy the extension ID shown for the unpacked build.
+
+How to keep the development ID stable:
+
+- Chrome's manifest `oauth2` documentation explicitly recommends setting the manifest `key` when developing an extension that uses OAuth.
+- The Chrome OAuth tutorial documents one supported way to keep a consistent ID: upload the extension package to the Chrome Developer Dashboard, open the package public key, and place that public key into the manifest `key` field.
+- Only commit the public key value if your team accepts that workflow and understands it is not a private secret.
+- Never commit a private signing key, `.pem`, client secret, or downloaded credential bundle.
+
+Development vs production IDs:
+
+- The unpacked development build may use one stable extension ID.
+- The published Chrome Web Store build will have its own production ID.
+- Create a separate OAuth client ID for each extension ID.
+
+## OAuth client
+
+Create an OAuth client that is intended for a Chrome extension.
+
+Rules:
+
+- Use the Chrome Extension OAuth client type if Google Cloud Console offers it.
+- The OAuth client must be associated with the exact extension ID.
+- Use the extension client ID in the manifest `oauth2.client_id`.
+- Do not create a Web Application client and do not embed its client secret in the extension.
+
+If the console UI changes:
+
+- Re-check the current Google Cloud Console flow against official Chrome and Google documentation before choosing an alternative.
+- Do not switch to a client type that requires a secret in the extension package.
+
+## Local configuration
+
+Workspace BatchFlow should store only non-secret OAuth identifiers in local build configuration.
+
+Planned local configuration for Phase 3 implementation:
+
+- `.env.example`: placeholder values only
+- `.env.local`: local developer override, gitignored
+- `wxt.config.ts`: reads environment values inside `manifest: () => ({ ... })` after WXT loads `.env*`, then writes `manifest.oauth2.client_id`
+
+Use the WXT-prefixed variable:
+
+- `WXT_GOOGLE_OAUTH_CLIENT_ID`
+
+Migration note:
+
+- Phase 3 now standardizes on `WXT_GOOGLE_OAUTH_CLIENT_ID`.
+- Legacy `WBF_GOOGLE_OAUTH_CLIENT_ID`, `WBF_GOOGLE_OAUTH_CLIENT_ID_DEV`, `WBF_GOOGLE_OAUTH_CLIENT_ID_PROD`, and `WBF_GOOGLE_OAUTH_ENV` are still accepted as temporary local fallbacks so existing `.env.local` files do not break immediately.
+- Remove the legacy variables after local migration so future builds rely on one deterministic client ID input.
+
+Important:
+
+- `client_id` is not a secret.
+- `client_secret` must not exist in the extension codebase, manifest, runtime storage, or tests.
+- Do not store access tokens or refresh tokens in `.env.local`.
+
+## Manual verification checklist
+
+Use this checklist after Phase 3 implementation is built with a real development OAuth client ID.
+
+1. Load the unpacked extension.
+2. Open the side panel and confirm the app renders without Google auth.
+3. Start `Connect Google`.
+4. Cancel the consent flow and confirm the UI reports a safe cancelled state.
+5. Start `Connect Google` again and accept consent.
+6. Confirm the UI shows a connected state without revealing any token.
+7. Disconnect from the extension UI.
+8. Confirm local auth state resets.
+9. Remove the app's access from the Google Account permissions page.
+10. Reconnect and confirm re-authorization works.
+11. Wait for token expiration or simulate token invalidation, then retry.
+12. Reload the side panel and confirm auth state is re-resolved through the background layer.
+13. Restart the browser and confirm the extension can recover by requesting a fresh token instead of relying on stale memory.
+
+## Troubleshooting
+
+### `OAuth2 request failed`
+
+- Confirm the extension has the `identity` permission.
+- Confirm `manifest.oauth2.client_id` is populated.
+- Confirm `wxt.config.ts` is reading `WXT_GOOGLE_OAUTH_CLIENT_ID` from the current `.env.local` and rebuilding after config changes.
+- Confirm the requested scopes are declared in Google Cloud and in the current build configuration.
+
+### Invalid client
+
+- Confirm you created a Chrome Extension OAuth client, not a web client that expects a secret.
+- Confirm the client ID belongs to the Google Cloud project you are testing.
+
+### Extension ID mismatch
+
+- Confirm the OAuth client is bound to the same extension ID shown in `chrome://extensions`.
+- Confirm the unpacked build uses the expected manifest `key` if you are trying to keep the ID stable.
+
+### User not in test users
+
+- Add the Google account to the OAuth consent screen test user list for the development project.
+- Wait a few minutes and retry if the change was just made.
+
+### API not enabled
+
+- Enable Drive, Sheets, Docs, and Slides APIs in the active Google Cloud project.
+
+### Scope not declared
+
+- Confirm the scope is allowed on the OAuth consent screen.
+- Confirm the scope is present in the built manifest when the extension requests it.
+
+### Unverified app during development
+
+- This can be expected for test projects and non-published apps.
+- Keep testing limited to approved test users until verification is complete.
+
+### Permission denied
+
+- Re-check whether the signed-in account has access to the Google Workspace files or APIs you are testing.
+- Re-check whether the scope set is sufficient for the exact API call.
+
+## Notes for Phase 4 and later
+
+- Google Picker belongs to Phase 4, not Phase 3.
+- File structure reads for Drive metadata, Sheets, Docs, and Slides belong to Phase 4 adapters, not this setup guide.

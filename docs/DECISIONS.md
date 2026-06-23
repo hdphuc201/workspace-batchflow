@@ -90,3 +90,20 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: `P02-T07` must persist user-named tab collections across reloads without introducing a backend, OAuth, or additional Chrome permissions.
 - Decision: Store saved collector sessions in a versioned `savedSessions` IndexedDB object store managed by the Phase 1 storage foundation, and treat import/export JSON as the portable interchange format.
 - Consequences: Saved sessions survive side panel reloads and browser restarts, can be renamed/duplicated/deleted locally, and remain isolated from browser history, content data, and authentication material.
+
+## ADR-0012 - Use `drive.file` as the only Phase 3 Google OAuth scope
+
+- Date: 2026-06-23
+- Status: Accepted
+- Context: Phase 3 adds OAuth and a base Google API client but does not yet implement Picker or Workspace content adapters. The product requires least privilege, and official Google scope guidance still recommends `drive.file` as the non-sensitive starting point for Drive-backed file integrations.
+- Decision: Request only `https://www.googleapis.com/auth/drive.file` in Phase 3, and defer `identity.email`, OIDC scopes, Docs/Sheets/Slides sensitive scopes, and Drive restricted scopes until a later phase proves they are necessary.
+- Consequences: Phase 3 auth UI cannot depend on user email or profile data, manifest scopes stay narrow, and Phase 4 must explicitly validate whether `drive.file` is sufficient for tab-discovered file access before requesting broader scopes.
+- ADR: `docs/adr/ADR-0012-phase-3-oauth-scope-strategy.md`
+
+## Testing decision - Keep Google API mocks local and dependency-free
+
+- Date: 2026-06-23
+- Status: Accepted
+- Context: Phase 3 needs deterministic auth and Google API fixtures for background/service tests, but the current architecture already injects `fetch` and identity adapters directly.
+- Decision: Use in-repo fixture and mock helpers instead of adding MSW in Phase 3.
+- Consequences: Tests stay dependency-light, background requests remain easy to simulate in Vitest, and later phases can reuse the same fixtures without introducing browser-service-worker mocking complexity unless new requirements justify it.

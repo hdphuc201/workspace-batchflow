@@ -2,19 +2,58 @@
 
 ## Current phase
 
-Phase 3 - Google Cloud setup and authentication readiness.
+Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 2 is complete on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, `P02-T05 - Output formatter`, `P02-T06 - Clipboard and download`, and `P02-T07 - Saved sessions` are complete.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete.
 
 ## Current task
-
-None.
 
 None.
 
 Main task status: `None`.
 
 ## Completed this session
+
+- Completed Phase 3 and marked manual OAuth verification `PASSED`.
+- Confirmed the generated manifest now includes `oauth2` with `identity`, the Phase 3 `drive.file` scope, no `client_secret`, and no `<all_urls>`.
+- Prepared Phase 4 handoff by marking `P04-T01 - Drive metadata adapter` as `READY` and setting the exact next action to start that task.
+
+- Fixed the Phase 3 manifest OAuth configuration bug.
+- Moved manifest OAuth resolution into `manifest: () => ({ ... })` so WXT reads `.env*` before `oauth2` is generated.
+- Standardized the preferred local OAuth variable to `WXT_GOOGLE_OAUTH_CLIENT_ID` while keeping legacy `WBF_*` fallback support for local migration.
+- Added coverage for OAuth config resolution, invalid/placeholder handling, and generated manifest behavior so `oauth2` is now tested directly.
+
+- Completed the Phase 3 review and quality gate.
+- Confirmed the implementation remains within Phase 3 scope: no Google Picker, no Drive metadata adapter, no Sheets/Docs/Slides readers, no backend, no `<all_urls>`, no client secret, and no persistent access-token storage.
+- Re-ran `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm run compile`, `pnpm run build`, `pnpm check`, and `git diff --check`; all passed after stabilizing the full side panel suite with real-timer cleanup in `App.test.tsx`.
+- Rebuilt the extension and reviewed `.output/chrome-mv3/manifest.json`; the generated MV3 manifest still contains only `sidePanel`, `tabs`, and `identity` permissions plus the allowlisted Google API host permissions, with no `<all_urls>`, `oauth2`, or `client_secret` in the unconfigured build.
+- Manual OAuth verification is still pending. The manifest bug is fixed, but the consent flow still needs to be rerun with the local development client ID after rebuilding the extension.
+
+- Completed `P03-T06 - Auth UI`.
+- Added a Google connection panel in Settings that resolves auth state from the background layer, supports connect/retry/disconnect flows, explains least-privilege scope and privacy behavior, and exposes development setup help without calling `chrome.identity` from React.
+- Added side panel UI coverage for disconnected, not-configured, connect success, cancelled, denied, network error, retry, disconnect, reload persistence, accessible status text, and duplicate-connect prevention.
+
+- Completed `P03-T05 - Mock server and fixtures`.
+- Added representative auth, Drive, Sheets, Docs, and Slides fixtures plus dependency-free identity and fetch mock helpers for deterministic Phase 3 and later Google tests.
+- Recorded the testing decision to keep Google mocks local and dependency-free instead of adding MSW in Phase 3.
+
+- Completed `P03-T04 - Google API base client`.
+- Added an allowlisted Google API HTTP client with typed endpoints, bounded retry/backoff, timeout and external cancellation handling, one-time 401 token refresh, redacted logging, and JSON/binary/empty-response foundations.
+- Updated manifest generation to emit only the specific Google API host permissions required for Drive, Docs, Sheets, and Slides endpoints, with no `<all_urls>` and no client secret.
+- Added focused Google API client coverage for JSON, binary, empty responses, timeout, cancellation, 401 refresh, repeated 401 stop, 403 insufficient scope, 404, 429 `Retry-After`, 500 retry, malformed JSON, network failure, redacted logging, and non-allowlisted host rejection.
+
+- Completed `P03-T03 - Auth service`.
+- Added build-time Google OAuth config resolution, Chrome identity adapter abstractions, a background-only Google auth service, and typed runtime auth messaging for `auth/status`, `auth/connect`, `auth/disconnect`, and `auth/retry`.
+- Updated the extension manifest pipeline to add the `identity` permission and emit `oauth2` only when a valid client ID is configured, so CI and mock builds can stay unconfigured without embedding secrets.
+- Added auth service, messaging client, router, and background runtime coverage for connected/disconnected/not-configured states, consent cancellation/denial, token invalidation, worker restart resilience, and token-safe message payloads.
+
+- Completed `P03-T02 - Scope matrix`.
+- Rewrote `docs/API_SCOPES.md` into a least-privilege scope matrix with official source citations, Phase 3 request rationale, verification impact, and explicit deferrals for sensitive or restricted scopes.
+- Added `ADR-0012` to lock Phase 3 to `drive.file` only and defer email/profile or broad Drive access until a later phase proves the need.
+
+- Completed `P03-T01 - Google Cloud setup guide`.
+- Added `docs/GOOGLE_CLOUD_SETUP.md` with official Chrome and Google sources checked on 2026-06-23, separate development/production project guidance, extension-ID stability notes, Chrome Extension OAuth client guidance, least-privilege setup rules, manual verification steps, and troubleshooting.
+- Confirmed current official guidance still supports manifest `oauth2`, `chrome.identity`, extension-ID-bound OAuth clients, and `drive.file` as the recommended non-sensitive starting scope.
 
 - Confirmed Phase 1 remained complete and `P02-T01 - URL parser` was the exact next ready task.
 - Re-ran the baseline quality gate with `pnpm check` and `pnpm run build`; both passed before Phase 2 changes.
@@ -64,6 +103,65 @@ Main task status: `None`.
 
 ## Verification
 
+- `pnpm test -- src/auth/config.test.ts wxt.config.test.ts`: passed after the env-loading fix; config resolution and manifest generation now cover missing, valid, placeholder, invalid, and deterministic scope cases.
+
+- `pnpm format:check`: passed during the Phase 3 quality gate.
+- `pnpm lint`: passed during the Phase 3 quality gate.
+- `pnpm typecheck`: passed during the Phase 3 quality gate.
+- `pnpm test`: passed during the Phase 3 quality gate; 20 test files and 175 tests passed.
+- `pnpm run compile`: passed during the Phase 3 quality gate.
+- `pnpm run build`: passed during the Phase 3 quality gate.
+- `pnpm check`: passed during the Phase 3 quality gate; 20 test files and 175 tests passed.
+- `git diff --check`: passed during the Phase 3 quality gate.
+- Generated manifest review after the final rebuild: `oauth2` configured `yes`, valid client ID suffix `yes`, scope count `1`, `identity` present `yes`, `client_secret` `no`, `<all_urls>` `no`.
+- Manual OAuth verification checklist passed locally against the development Chrome Extension client ID.
+- `rg -n "client_secret|refresh_token|access_token|Bearer [A-Za-z0-9._-]+" src entrypoints docs .env.example`: reviewed matching lines and confirmed hits are limited to documentation, redaction logic, and test fixtures; no real secrets or tokens are committed.
+- Diff review: passed for the Phase 3 closeout; the implementation stays within scope, does not leak access tokens to UI or storage, and does not start Phase 4 work.
+
+- `pnpm test -- entrypoints/sidepanel/GoogleAuthSettings.test.tsx entrypoints/sidepanel/App.test.tsx`: passed with 24 focused UI tests.
+- `pnpm run compile`: passed after `P03-T06`.
+- `pnpm check`: passed after `P03-T06`; 18 test files and 160 tests passed.
+- `pnpm run build`: passed after `P03-T06`.
+- `git diff --check`: passed after `P03-T06`.
+- Diff review: passed for `P03-T06`; the side panel uses typed background messages for auth state, does not render tokens, disables duplicate connect requests, and keeps the collector usable without login.
+
+- `pnpm test -- src/google/mock.test.ts src/google/client.test.ts src/auth/service.test.ts`: passed with 33 focused tests for fixtures, mock harness behavior, auth mocks, and Google API client integration with the new helpers.
+- `pnpm run compile`: passed after `P03-T05`.
+- `pnpm check`: passed after `P03-T05`; 17 test files and 149 tests passed.
+- `pnpm run build`: passed after `P03-T05`.
+- `git diff --check`: passed after `P03-T05`.
+- Diff review: passed for `P03-T05`; fixtures contain no real user content or tokens, mock state resets cleanly, and the harness stays local without introducing network interception dependencies.
+
+- `pnpm test -- src/google/client.test.ts`: passed with 17 focused tests for the Google API client foundation.
+- `pnpm run compile`: passed after `P03-T04`.
+- `pnpm check`: passed after `P03-T04`; 16 test files and 143 tests passed.
+- `pnpm run build`: passed after `P03-T04`.
+- Generated manifest review after `P03-T04`: `host_permissions` contains only `https://www.googleapis.com/*`, `https://drive.googleapis.com/*`, `https://docs.googleapis.com/*`, `https://sheets.googleapis.com/*`, and `https://slides.googleapis.com/*`; `permissions` contains `sidePanel`, `tabs`, and `identity`; no `<all_urls>`, `oauth2`, or `client_secret` entries are present in the unconfigured build.
+- `git diff --check`: passed after `P03-T04`.
+- Diff review: passed for `P03-T04`; the client only accepts allowlisted Google hosts, avoids arbitrary URL fetches, keeps retry bounded, and does not log authorization headers or document bodies.
+
+- `pnpm test -- src/auth/service.test.ts src/messaging/client.test.ts src/background/message-router.test.ts src/background/runtime.test.ts`: passed with 36 focused tests for auth service and runtime message behavior.
+- `pnpm run compile`: passed after `P03-T03`.
+- `pnpm check`: passed after `P03-T03`; 15 test files and 126 tests passed.
+- `pnpm run build`: passed after `P03-T03`.
+- Generated manifest review after `P03-T03`: `permissions` contains `sidePanel`, `tabs`, and `identity`; `oauth2` is omitted when no valid client ID is configured; no client secret is present.
+- `git diff --check`: passed after `P03-T03`.
+- Diff review: passed for `P03-T03`; auth logic stays in the background layer behind an identity adapter, access tokens stay out of runtime responses, and builds remain functional without real OAuth credentials.
+
+- `pnpm check`: passed after `P03-T02`; 14 test files and 112 tests passed.
+- `pnpm run build`: passed after `P03-T02`.
+- `git diff --check`: passed after `P03-T02`.
+- Diff review: passed for `P03-T02`; scope claims stay within official Chrome and Google documentation, avoid unjustified broad Drive access, and explicitly document the remaining `drive.file` limitation for tab-discovered files.
+
+- `git status --short --branch`: confirmed branch `phase/03-google-integration` with a clean worktree before starting edits.
+- `git log -10 --oneline`: confirmed Phase 2 tip `a0f33f5 Merge pull request #2 from hdphuc201/phase/02-tab-collector`.
+- `git branch --show-current`: confirmed the active branch is `phase/03-google-integration`.
+- Official OAuth research on 2026-06-23: reviewed Chrome `chrome.identity`, Chrome manifest `oauth2`, Chrome OAuth tutorial, Drive scope guidance, Docs/Sheets/Slides scope pages, and Google OAuth verification requirements.
+- `pnpm check`: passed before Phase 3 edits with 14 test files and 112 tests, and passed again after `P03-T01`.
+- `pnpm run build`: passed before Phase 3 edits and passed again after `P03-T01`.
+- `git diff --check`: passed after `P03-T01`.
+- Diff review: passed for `P03-T01`; the setup guide keeps OAuth instructions secret-safe, avoids unsupported client-secret flows, and does not introduce Phase 4 implementation.
+
 - `git status --short --branch`: confirmed a clean Phase 1 worktree before starting and a clean `phase/02-tab-collector` branch after correcting lineage.
 - `git log -10 --oneline`: confirmed `ef7578f docs(state): complete Phase 1 foundation` was the current tip before Phase 2 work began.
 - `pnpm check`: passed before Phase 2 changes; 8 test files and 40 tests passed.
@@ -105,6 +203,7 @@ Main task status: `None`.
 
 - `ADR-0007`: validated runtime message envelopes.
 - `ADR-0008`: versioned storage adapters with managed extension stores.
+- `ADR-0012`: Phase 3 uses only `drive.file` and defers broader Google OAuth scopes.
 - No additional Phase 1 review ADR was required.
 
 ## Known failures
@@ -120,7 +219,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T01 - Google Cloud setup guide`.
+Start `P04-T01 - Drive metadata adapter`.
 
 ## Resume instructions
 
@@ -128,6 +227,6 @@ Start `P03-T01 - Google Cloud setup guide`.
 2. Read `AGENTS.md`.
 3. Read this file.
 4. Read `docs/TASKS.md`.
-5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P03-T01 - Google Cloud setup guide` from branch `phase/02-tab-collector`.
+5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
+6. Start `P04-T01 - Drive metadata adapter` from branch `phase/03-google-integration`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

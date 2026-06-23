@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { sendCollectorScanTabs, sendCorePing } from './client';
+import { sendAuthStatus, sendCollectorScanTabs, sendCorePing } from './client';
 import type {
+  AuthStatusSuccessResponse,
   CollectorScanTabsSuccessResponse,
   RuntimeMessageSuccessResponse,
 } from './contracts';
@@ -228,5 +229,45 @@ describe('messaging client', () => {
       code: 'INVALID_PAYLOAD',
       message: 'Runtime message response type mismatch.',
     });
+  });
+
+  it('returns validated auth status responses without exposing token data', async () => {
+    const runtime = {
+      sendMessage: vi.fn((message: unknown) => {
+        const request = message as { requestId: string };
+        const response: AuthStatusSuccessResponse = {
+          requestId: request.requestId,
+          ok: true,
+          type: 'auth/status',
+          payload: {
+            configured: true,
+            status: 'connected',
+            scopes: ['https://www.googleapis.com/auth/drive.file'],
+            grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+            canConnect: false,
+            canDisconnect: true,
+            canRetry: false,
+            error: null,
+          },
+        };
+
+        return Promise.resolve(response);
+      }),
+    };
+
+    const response = await sendAuthStatus(runtime, {
+      requestId: 'request-8',
+      timeoutMs: 50,
+    });
+
+    expect(response).toMatchObject({
+      requestId: 'request-8',
+      ok: true,
+      type: 'auth/status',
+      payload: {
+        status: 'connected',
+      },
+    });
+    expect(JSON.stringify(response)).not.toContain('token');
   });
 });

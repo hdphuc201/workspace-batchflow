@@ -1,3 +1,6 @@
+import type { GoogleOAuthBuildConfig } from '../auth/config';
+import type { ChromeIdentityApi } from '../auth/identity';
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export type SafeMetadata =
@@ -39,6 +42,11 @@ export type RuntimeApi = {
       sendResponse: (response: unknown) => void,
     ) => boolean | void
   >;
+};
+
+export type BackgroundAuthDependencies = {
+  authConfig: GoogleOAuthBuildConfig;
+  identity?: ChromeIdentityApi;
 };
 
 export type SidePanelApi = {
