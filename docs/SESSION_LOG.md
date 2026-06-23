@@ -612,3 +612,29 @@
   - The mock harness is ready to be reused by the upcoming auth UI tests and later Google adapter tests.
 - Next:
   - Continue with `P03-T06 - Auth UI`.
+
+## 2026-06-23 - P03-T06 Auth UI
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T06` moved from `READY` to `IN_PROGRESS`.
+  - `P03-T05` checkpoint commit `6b7170b test(google): add Google API mocks and fixtures`.
+- Tasks completed:
+  - `P03-T06 - Auth UI`.
+- Added:
+  - `entrypoints/sidepanel/GoogleAuthSettings.tsx` to render Google connection state, connect/retry/disconnect actions, scope summary, privacy messaging, and development setup help via typed runtime messaging only.
+  - `entrypoints/sidepanel/GoogleAuthSettings.test.tsx` for not-configured, disconnected, connect success, cancelled, denied, network error, retry, disconnect, connected reload, accessible status, and duplicate-connect protection.
+  - Settings view wiring in `entrypoints/sidepanel/App.tsx` and matching updates in `entrypoints/sidepanel/App.test.tsx`.
+  - Side panel styles for the auth panel and alerts in `entrypoints/sidepanel/style.css`.
+- Verification:
+  - `pnpm test -- entrypoints/sidepanel/GoogleAuthSettings.test.tsx entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for typed auth messaging only, no direct `chrome.identity` calls in React, no token rendering, and accessible status text before checkpoint.
+- Notes:
+  - The Settings view now owns the Google connection surface; the collector still works without auth.
+  - Manual OAuth verification remains blocked until a valid local client ID is configured and the extension is rebuilt with `oauth2`.
+- Next:
+  - Run the Phase 3 review and quality gate.

@@ -30,7 +30,7 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P03-T03 | 3 | Auth service | DONE | P03-T02 | Auth config, identity adapter, auth service, runtime auth messages, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T04 | 3 | Google API base client | DONE | P03-T03 | Resilient Google API client, allowlisted host policy, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P03-T06 | 3 | Auth UI | READY | P03-T05 | |
+| P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P04-T01 | 4 | Drive metadata adapter | TODO | P03-T06 | |
 | P04-T02 | 4 | Google Picker integration | TODO | P04-T01 | |
 | P04-T03 | 4 | Sheets structure resolver | TODO | P04-T02 | |

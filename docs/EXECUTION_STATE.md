@@ -14,6 +14,10 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P03-T06 - Auth UI`.
+- Added a Google connection panel in Settings that resolves auth state from the background layer, supports connect/retry/disconnect flows, explains least-privilege scope and privacy behavior, and exposes development setup help without calling `chrome.identity` from React.
+- Added side panel UI coverage for disconnected, not-configured, connect success, cancelled, denied, network error, retry, disconnect, reload persistence, accessible status text, and duplicate-connect prevention.
+
 - Completed `P03-T05 - Mock server and fixtures`.
 - Added representative auth, Drive, Sheets, Docs, and Slides fixtures plus dependency-free identity and fetch mock helpers for deterministic Phase 3 and later Google tests.
 - Recorded the testing decision to keep Google mocks local and dependency-free instead of adding MSW in Phase 3.
@@ -83,6 +87,13 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `pnpm test -- entrypoints/sidepanel/GoogleAuthSettings.test.tsx entrypoints/sidepanel/App.test.tsx`: passed with 24 focused UI tests.
+- `pnpm run compile`: passed after `P03-T06`.
+- `pnpm check`: passed after `P03-T06`; 18 test files and 160 tests passed.
+- `pnpm run build`: passed after `P03-T06`.
+- `git diff --check`: passed after `P03-T06`.
+- Diff review: passed for `P03-T06`; the side panel uses typed background messages for auth state, does not render tokens, disables duplicate connect requests, and keeps the collector usable without login.
 
 - `pnpm test -- src/google/mock.test.ts src/google/client.test.ts src/auth/service.test.ts`: passed with 33 focused tests for fixtures, mock harness behavior, auth mocks, and Google API client integration with the new helpers.
 - `pnpm run compile`: passed after `P03-T05`.
@@ -180,7 +191,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T06 - Auth UI`.
+Run the Phase 3 review and quality gate, then determine whether manual OAuth verification can be completed with local credentials.
 
 ## Resume instructions
 
