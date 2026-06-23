@@ -5,6 +5,8 @@ export default defineBackground(() => {
   registerBackgroundListeners({
     runtime: browser.runtime,
     sidePanel: browser.sidePanel,
+    tabs: browser.tabs,
+    windows: browser.windows,
     logger: createLogger({
       mode: import.meta.env.MODE,
     }),

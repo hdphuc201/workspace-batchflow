@@ -9,6 +9,8 @@ import type {
   OnInstalledDetails,
   RuntimeApi,
   SidePanelApi,
+  TabsApi,
+  WindowsApi,
 } from './types';
 
 function createEventSpy<Listener extends (...args: never[]) => unknown>() {
@@ -60,10 +62,24 @@ function createBindings() {
   const sidePanel: SidePanelApi = {
     setOptions: vi.fn(),
   };
+  const tabs: TabsApi = {
+    query: vi.fn(async () => []),
+    get: vi.fn(async () => ({
+      id: 1,
+      windowId: 1,
+      index: 0,
+      title: 'Tab',
+    })),
+  };
+  const windows: WindowsApi = {
+    getAll: vi.fn(async () => []),
+  };
 
   return {
     runtime,
     sidePanel,
+    tabs,
+    windows,
     logger: createLoggerSpy(),
     installed,
     startup,

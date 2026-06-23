@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { sendCorePing } from './client';
-import type { RuntimeMessageSuccessResponse } from './contracts';
+import { sendCollectorScanTabs, sendCorePing } from './client';
+import type {
+  CollectorScanTabsSuccessResponse,
+  RuntimeMessageSuccessResponse,
+} from './contracts';
 
 describe('messaging client', () => {
   it('returns a successful request and response', async () => {
@@ -125,6 +128,105 @@ describe('messaging client', () => {
     ).rejects.toMatchObject({
       code: 'INTERNAL_ERROR',
       message: 'Request failed.',
+    });
+  });
+
+  it('returns validated collector scan results', async () => {
+    const runtime = {
+      sendMessage: vi.fn((message: unknown) => {
+        const request = message as { requestId: string };
+        const response: CollectorScanTabsSuccessResponse = {
+          requestId: request.requestId,
+          ok: true,
+          type: 'collector/scan-tabs',
+          payload: {
+            scope: {
+              scope: 'current-window',
+            },
+            scannedAt: '2026-06-22T21:00:00.000Z',
+            tabs: [
+              {
+                tabId: 1,
+                windowId: 1,
+                windowIndex: 0,
+                tabIndex: 0,
+                browserOrder: 1,
+                title: 'Doc tab',
+                url: 'https://docs.google.com/document/d/doc-1/edit',
+                groupId: null,
+                pinned: false,
+                active: true,
+                highlighted: true,
+                status: 'complete',
+                isChromeInternal: false,
+                isExtensionPage: false,
+              },
+            ],
+            metadata: {
+              currentWindowId: 1,
+              activeTabId: 1,
+              currentGroupId: null,
+              windowCount: 1,
+              unsupportedWindowIds: [],
+            },
+          },
+        };
+
+        return Promise.resolve(response);
+      }),
+    };
+
+    await expect(
+      sendCollectorScanTabs(
+        runtime,
+        {
+          scope: 'current-window',
+        },
+        { requestId: 'request-6', timeoutMs: 50 },
+      ),
+    ).resolves.toMatchObject({
+      requestId: 'request-6',
+      ok: true,
+      type: 'collector/scan-tabs',
+      payload: {
+        tabs: [
+          expect.objectContaining({
+            tabId: 1,
+            browserOrder: 1,
+          }),
+        ],
+      },
+    });
+  });
+
+  it('rejects collector scan responses with the wrong message type', async () => {
+    const runtime = {
+      sendMessage: vi.fn((message: unknown) => {
+        const request = message as { requestId: string };
+
+        return Promise.resolve({
+          requestId: request.requestId,
+          ok: true,
+          type: 'core/ping',
+          payload: {
+            status: 'ok',
+            version: '0.0.0',
+          },
+        } satisfies RuntimeMessageSuccessResponse);
+      }),
+    };
+
+    await expect(
+      sendCollectorScanTabs(
+        runtime,
+        {
+          scope: 'current-window',
+        },
+        { requestId: 'request-7', timeoutMs: 50 },
+      ),
+    ).rejects.toMatchObject({
+      code: 'INVALID_PAYLOAD',
+      message: 'Runtime message response type mismatch.',
     });
   });
 });

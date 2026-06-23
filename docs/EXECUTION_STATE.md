@@ -2,50 +2,49 @@
 
 ## Current phase
 
-Phase 2 - URL collection and normalization.
+Phase 3 - Google Cloud setup and authentication readiness.
 
-Status: Phase 1 complete. `P02-T01 - URL parser` is ready to start.
+Status: Phase 2 is complete on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, `P02-T05 - Output formatter`, `P02-T06 - Clipboard and download`, and `P02-T07 - Saved sessions` are complete.
 
 ## Current task
 
 None.
 
-No main task is currently `IN_PROGRESS`.
+None.
+
+Main task status: `None`.
 
 ## Completed this session
 
-- Confirmed Phase 0 checkpoint commit `ee4bd40 chore(repo): bootstrap Codex state system`.
-- Confirmed working tree was clean before starting.
-- Created `develop` from the Phase 0 commit.
-- Created and checked out `phase/01-foundation` from `develop`.
-- Verified WXT `0.20.26` requires Node `>=20.12.0`; local Node `v22.15.0` is compatible.
-- Scaffolded a minimal WXT + React + TypeScript extension.
-- Installed dependencies with pnpm and generated `pnpm-lock.yaml`.
-- Confirmed TypeScript strict mode in generated `.wxt/tsconfig.json`.
-- Ran scaffold verification and reviewed diff.
-- Configured ESLint flat config, Prettier, Vitest, React Testing Library, and jsdom test environment.
-- Added a minimal popup render test to prove the unit test runner works.
-- Added quality scripts: `lint`, `lint:fix`, `format`, `format:check`, `typecheck`, `test`, `test:watch`, `test:e2e`, and `check`.
-- Added the WXT `sidepanel` entrypoint as the primary UI surface.
-- Added a responsive React application shell with header, accessible navigation, main content, status footer, reusable empty state, loading skeleton, and error boundary.
-- Replaced the popup demo with a guarded side panel launcher.
-- Added tests for side panel shell, navigation behavior, empty state, error boundary fallback, and popup launcher fallback.
-- Added the WXT MV3 background service worker entrypoint.
-- Added top-level background listener registration for install, startup, and runtime message events.
-- Added safe lifecycle handlers and a minimal health ping response.
-- Added a safe logger with metadata redaction for common secret fields.
-- Added unit tests for background listener registration, lifecycle handling, ping behavior, and safe logging.
-- Added typed runtime message contracts with `requestId`, runtime validation, timeout handling, safe error serialization, and explicit unsupported/invalid message responses.
-- Replaced the ad hoc background ping handling with an async message router and listener cleanup support.
-- Added a side panel health ping through the new messaging client and unit tests for request ID matching, timeout, handler throw/reject, payload validation, and secret-safe error behavior.
-- Added a versioned settings repository for non-sensitive extension settings with runtime validation and invalid-data recovery.
-- Added an IndexedDB foundation with managed stores, explicit migrations, per-operation open/close safety, and a development reset that clears only extension-managed data.
-- Added storage tests for defaults, round trip, partial merge, invalid stored data fallback, initialization, migration, reopen, reset, and storage error mapping.
-- Added a GitHub Actions quality workflow for pull requests and `phase/**`, `develop`, and `main` pushes.
-- CI now installs with `--frozen-lockfile`, runs format/lint/typecheck/unit tests/compile/build, uploads the built extension artifact, and cancels superseded runs.
-- Reviewed the full Phase 1 diff from the Phase 0 checkpoint through `HEAD`.
-- Confirmed the generated MV3 manifest includes `background.service_worker`, `side_panel.default_path`, popup action wiring, and only the `sidePanel` permission.
-- Confirmed the `pnpm test:e2e` command remains an intentional placeholder and recorded that real E2E stays deferred to its later planned phase.
+- Confirmed Phase 1 remained complete and `P02-T01 - URL parser` was the exact next ready task.
+- Re-ran the baseline quality gate with `pnpm check` and `pnpm run build`; both passed before Phase 2 changes.
+- Switched to `develop`, observed that the initial Phase 2 branch creation had not inherited the Phase 1 tip, and corrected the branch lineage with a fast-forward-only merge from `phase/01-foundation`.
+- Created and checked out `phase/02-tab-collector`.
+- Completed `P02-T01 - URL parser`.
+- Added a pure `src/collector/url-parser.ts` module that classifies Google Docs, Sheets, Slides, Forms, Drive, browser-internal, invalid, and non-Workspace URLs without network calls or UI dependencies.
+- Added table-driven parser coverage for Docs, Sheets, Slides, Forms, Drive, invalid URLs, duplicate query parameters, Unicode, internal item IDs, unsupported protocols, and Chrome internal URLs.
+- Completed `P02-T02 - Scan tabs adapter`.
+- Added a typed `src/collector/tab-scan.ts` adapter that scans the current window, all normal windows, the current tab group, or explicit tab IDs with deterministic browser ordering and safe error mapping.
+- Extended the validated runtime messaging foundation with `collector/scan-tabs` request and response schemas plus a client helper and background routing.
+- Added the Chrome `tabs` permission after documenting why `activeTab` is insufficient and why `tabGroups` plus host permissions remain unnecessary in this phase.
+- Completed `P02-T03 - Normalize and deduplicate`.
+- Added a pure `src/collector/normalize.ts` pipeline that turns scanned tabs into parsed collector records, then applies deterministic filter, dedupe, and statistics helpers without mutating input data.
+- Added normalization coverage for missing URLs, Workspace internal item IDs, stable first-occurrence dedupe across all supported modes, mixed-window filtering, and unsupported item counting.
+- Completed `P02-T04 - Collector UI`.
+- Replaced the Collect placeholder with a scan-driven side panel interface that consumes the background adapter and pure normalization pipeline without direct Chrome API calls.
+- Added scan controls, filters, grouping, selection actions, metadata display, unsupported badges, loading/error states, and accessible labels in the side panel.
+- Added integrated side panel tests for empty state, scan success, loading, scan error, filter controls, dedupe behavior, selection controls, keyboard-accessible controls, and browser-order rendering.
+- Completed `P02-T05 - Output formatter`.
+- Added a pure formatter module covering URL, title, Markdown, CSV, JSON, HTML, and custom-template outputs plus newline selection, character counts, and warning emission for unknown template tokens.
+- Added preview wiring to the Collect view so the current selection renders through the formatter without introducing clipboard or download side effects yet.
+- Added formatter coverage for Markdown escaping, HTML escaping, CSV injection neutralization, JSON validity, custom template warnings, Unicode-safe handling, and empty selections.
+- Added Clipboard API copy fallback helpers and Blob/object URL download helpers for preview output, with filename/MIME utilities and focused tests.
+- Wired the side panel preview actions to copy or download the current selection output with accessible success/error feedback.
+- Updated phase state docs to mark `P02-T06` complete and prepare `P02-T07` as the next task.
+- Moved phase state to `P02-T07 - Saved sessions` and marked the task `IN_PROGRESS` before implementing persistent saved collection storage.
+- Added a versioned saved-session repository on the IndexedDB foundation with session restore, duplicate, delete, import/export, and safe URL opening helpers.
+- Added saved-session controls to the Collect view for save, list, rename, duplicate, delete, restore, copy/export JSON, and open-in-window actions.
+- Completed `P02-T07 - Saved sessions`, ran the Phase 2 quality gate, and prepared the branch for Phase 3 readiness.
 
 ## Environment
 
@@ -65,32 +64,42 @@ No main task is currently `IN_PROGRESS`.
 
 ## Verification
 
-- `pnpm install`: passed and created `pnpm-lock.yaml`; pnpm warned that dependency build scripts for `esbuild` and `spawn-sync` were ignored.
-- `pnpm run compile`: passed.
-- `pnpm run build`: passed.
-- `pnpm install`: re-ran after adding `zod` and `fake-indexeddb`; passed and updated `pnpm-lock.yaml`.
-- Bounded `pnpm run dev` smoke: WXT started dev server and built `.output/chrome-mv3-dev`; process was terminated after verification.
-- `.wxt/tsconfig.json`: contains `"strict": true`.
-- `pnpm format:check`: passed.
-- `pnpm lint`: passed.
-- `pnpm typecheck`: passed.
-- `pnpm test`: passed, 8 test files and 40 tests passed after `P01-T05`.
-- `pnpm check`: passed.
-- `pnpm run compile`: passed after `P01-T05`.
-- `pnpm run build`: passed after `P01-T05`; generated side panel and background bundles include the new messaging modules.
-- `pnpm run compile`: passed after `P01-T06`.
-- `pnpm run build`: passed after `P01-T06`; storage adapters do not require Chrome or long-lived worker state assumptions.
-- CI workflow review: passed; commands match `package.json`, Node 22 and pnpm 10.18.3 are pinned, `.output/chrome-mv3` is the upload target, and no publish or secret step was added.
-- `git log --oneline ee4bd40..HEAD`: reviewed; all Phase 1 checkpoints present in order.
-- `git diff --stat ee4bd40..HEAD`: reviewed for scope and file hygiene.
-- `pnpm test:e2e`: reviewed expected placeholder failure text `Playwright E2E is not configured yet.`.
-- Secret scan: reviewed; matches are confined to redaction code and deliberate test fixtures.
-- Debug scan: passed; no `console.log`, `debugger`, starter demo strings, or stray `TODO`/`FIXME` markers found in source, entrypoints, tests, or CI workflow.
-- `pnpm ignored-builds`: still reports `esbuild` and `spawn-sync`; no approval needed because checks pass.
-- Generated manifest review: `background.service_worker` is `background.js`, `side_panel.default_path` is `sidepanel.html`, action uses `popup.html`, and no permission beyond `sidePanel` was added.
-- `git diff --check`: passed.
-- Diff reviewed: passed for the `P01-T06` scope; settings repository, IndexedDB adapter, tests, and state docs only.
-- Post-commit `git status --short --branch`: expected to be clean on `phase/01-foundation`.
+- `git status --short --branch`: confirmed a clean Phase 1 worktree before starting and a clean `phase/02-tab-collector` branch after correcting lineage.
+- `git log -10 --oneline`: confirmed `ef7578f docs(state): complete Phase 1 foundation` was the current tip before Phase 2 work began.
+- `pnpm check`: passed before Phase 2 changes; 8 test files and 40 tests passed.
+- `pnpm run build`: passed before Phase 2 changes.
+- `git merge --ff-only phase/01-foundation`: passed on `phase/02-tab-collector` to correct the branch base after the initial branch creation inherited stale `develop`.
+- `pnpm test -- src/collector/url-parser.test.ts`: passed with 18 tests.
+- `pnpm run compile`: passed after adding the parser module and tests.
+- `pnpm check`: passed after `P02-T01`; 9 test files and 58 tests passed.
+- `pnpm run build`: passed after `P02-T01`.
+- `git diff --check`: passed after `P02-T01`.
+- Diff review: passed for the parser scope; URL parsing stays pure and outside React components.
+- `pnpm test -- src/collector/tab-scan.test.ts src/background/message-router.test.ts src/messaging/client.test.ts src/background/runtime.test.ts`: passed with 32 tests.
+- `pnpm run compile`: passed after adding the tab scanning adapter and message contract.
+- `pnpm check`: passed after `P02-T02`; 10 test files and 72 tests passed.
+- `pnpm run build`: passed after `P02-T02`.
+- Generated manifest review after `P02-T02`: `permissions` contains only `sidePanel` and `tabs`; no host permissions were added.
+- `git diff --check`: passed after `P02-T02`.
+- Diff review: passed for the adapter scope; Chrome APIs remain outside React components and tab scanning stays behind the background messaging contract.
+- `pnpm test -- src/collector/normalize.test.ts`: passed with 7 tests.
+- `pnpm run compile`: passed after adding normalization, filter, dedupe, and stats helpers.
+- `pnpm check`: passed after `P02-T03`; 11 test files and 79 tests passed.
+- `pnpm run build`: passed after `P02-T03`.
+- `git diff --check`: passed after `P02-T03`.
+- Diff review: passed for the normalization scope; helpers stay pure, keep first occurrence ordering, and do not mutate scanned input arrays.
+- `pnpm test -- entrypoints/sidepanel/App.test.tsx`: passed with 10 tests.
+- `pnpm run compile`: passed after wiring the collector UI to scan, filter, dedupe, and selection behavior.
+- `pnpm check`: passed after `P02-T04`; 11 test files and 82 tests passed.
+- `pnpm run build`: passed after `P02-T04`.
+- `git diff --check`: passed after `P02-T04`.
+- Diff review: passed for the UI scope; the Collect view uses runtime messaging plus pure helpers and does not call `chrome.tabs` directly.
+- `pnpm test -- src/collector/output-formatter.test.ts entrypoints/sidepanel/App.test.tsx`: passed with 20 focused tests.
+- `pnpm run compile`: passed after adding the formatter module and preview wiring.
+- `pnpm check`: passed after `P02-T05`; 12 test files and 92 tests passed.
+- `pnpm run build`: passed after `P02-T05`.
+- `git diff --check`: passed after `P02-T05`.
+- Diff review: passed for the formatter scope; output generation stays pure and UI preview remains read-only.
 
 ## Decisions pending
 
@@ -111,7 +120,7 @@ No main task is currently `IN_PROGRESS`.
 
 ## Exact next action
 
-Start `P02-T01 - URL parser` and keep it at `READY` until a new implementation session begins. Do not start any Phase 2 code in this checkpoint.
+Start `P03-T01 - Google Cloud setup guide`.
 
 ## Resume instructions
 
@@ -119,7 +128,6 @@ Start `P02-T01 - URL parser` and keep it at `READY` until a new implementation s
 2. Read `AGENTS.md`.
 3. Read this file.
 4. Read `docs/TASKS.md`.
-5. Read Phase 1 in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Read `docs/DECISIONS.md` and `docs/adr/ADR-0001-use-wxt.md`.
-7. Begin from `P02-T01 - URL parser`.
-8. Keep Phase 2 as the current phase and leave all later tasks unchanged until work on Phase 2 actually starts.
+5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
+6. Start `P03-T01 - Google Cloud setup guide` from branch `phase/02-tab-collector`.
+7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

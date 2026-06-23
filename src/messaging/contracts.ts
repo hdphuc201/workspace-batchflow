@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { tabScanResultSchema, tabScanScopeSchema } from '../collector/tab-scan';
+
 const SECRET_PATTERN =
   /\b(token|access[_-]?token|api[_-]?key|authorization|bearer)\b/i;
 
@@ -28,12 +30,22 @@ export const corePingRequestSchema = z
   })
   .strict();
 
+export const collectorScanTabsRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('collector/scan-tabs'),
+    payload: tabScanScopeSchema,
+  })
+  .strict();
+
 export const corePingResponsePayloadSchema = z
   .object({
     status: z.literal('ok'),
     version: z.string().min(1),
   })
   .strict();
+
+export const collectorScanTabsResponsePayloadSchema = tabScanResultSchema;
 
 export const runtimeMessageErrorSchema = z
   .object({
@@ -51,6 +63,15 @@ export const corePingSuccessResponseSchema = z
   })
   .strict();
 
+export const collectorScanTabsSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('collector/scan-tabs'),
+    payload: collectorScanTabsResponsePayloadSchema,
+  })
+  .strict();
+
 export const runtimeMessageFailureResponseSchema = z
   .object({
     requestId: z.string().min(1),
@@ -61,25 +82,43 @@ export const runtimeMessageFailureResponseSchema = z
 
 export const runtimeMessageResponseSchema = z.union([
   corePingSuccessResponseSchema,
+  collectorScanTabsSuccessResponseSchema,
   runtimeMessageFailureResponseSchema,
 ]);
 
 export type MessageErrorCode = z.infer<typeof messageErrorCodeSchema>;
 export type CorePingRequest = z.infer<typeof corePingRequestSchema>;
+export type CollectorScanTabsRequest = z.infer<
+  typeof collectorScanTabsRequestSchema
+>;
 export type CorePingResponsePayload = z.infer<
   typeof corePingResponsePayloadSchema
 >;
-export type RuntimeMessageRequest = CorePingRequest;
+export type CollectorScanTabsResponsePayload = z.infer<
+  typeof collectorScanTabsResponsePayloadSchema
+>;
+export type RuntimeMessageRequest = CorePingRequest | CollectorScanTabsRequest;
 export type RuntimeMessageError = z.infer<typeof runtimeMessageErrorSchema>;
-export type RuntimeMessageSuccessResponse = z.infer<
+export type CorePingSuccessResponse = z.infer<
   typeof corePingSuccessResponseSchema
 >;
+export type CollectorScanTabsSuccessResponse = z.infer<
+  typeof collectorScanTabsSuccessResponseSchema
+>;
+export type RuntimeMessageSuccessResponse =
+  | CorePingSuccessResponse
+  | CollectorScanTabsSuccessResponse;
 export type RuntimeMessageFailureResponse = z.infer<
   typeof runtimeMessageFailureResponseSchema
 >;
 export type RuntimeMessageResponse = z.infer<
   typeof runtimeMessageResponseSchema
 >;
+
+type RuntimeSuccessPayloadByType = {
+  'core/ping': CorePingResponsePayload;
+  'collector/scan-tabs': CollectorScanTabsResponsePayload;
+};
 
 export class MessageRequestError extends Error {
   code: MessageErrorCode;
@@ -153,17 +192,24 @@ export function parseRuntimeMessageRequest(
   }
 
   if (envelope.data.type !== 'core/ping') {
-    return {
-      success: false,
-      error: {
-        code: 'UNSUPPORTED_MESSAGE',
-        message: 'Unsupported runtime message.',
-        requestId: envelope.data.requestId,
-      },
-    };
+    if (envelope.data.type !== 'collector/scan-tabs') {
+      return {
+        success: false,
+        error: {
+          code: 'UNSUPPORTED_MESSAGE',
+          message: 'Unsupported runtime message.',
+          requestId: envelope.data.requestId,
+        },
+      };
+    }
   }
 
-  const request = corePingRequestSchema.safeParse(envelope.data);
+  const schema =
+    envelope.data.type === 'core/ping'
+      ? corePingRequestSchema
+      : collectorScanTabsRequestSchema;
+  const request = schema.safeParse(envelope.data);
+
   if (!request.success) {
     return {
       success: false,
@@ -195,15 +241,16 @@ export function createRuntimeMessageError(
   };
 }
 
-export function createSuccessResponse(
-  request: RuntimeMessageRequest,
-  payload: CorePingResponsePayload,
+export function createSuccessResponse<T extends RuntimeMessageRequest>(
+  request: T,
+  payload: RuntimeSuccessPayloadByType[T['type']],
 ): RuntimeMessageSuccessResponse {
   return {
     requestId: request.requestId,
     ok: true,
     type: request.type,
-    payload,
+    payload: payload as CorePingResponsePayload &
+      CollectorScanTabsResponsePayload,
   };
 }
 
@@ -226,6 +273,17 @@ export function createCorePingRequest(
     requestId,
     type: 'core/ping',
     payload: {},
+  };
+}
+
+export function createCollectorScanTabsRequest(
+  payload: CollectorScanTabsRequest['payload'],
+  requestId = createRequestId(),
+): CollectorScanTabsRequest {
+  return {
+    requestId,
+    type: 'collector/scan-tabs',
+    payload,
   };
 }
 

@@ -9,7 +9,7 @@ export default defineConfig({
     action: {
       default_title: 'Workspace BatchFlow',
     },
-    permissions: ['sidePanel'],
+    permissions: ['sidePanel', 'tabs'],
   },
   modules: ['@wxt-dev/module-react'],
 });

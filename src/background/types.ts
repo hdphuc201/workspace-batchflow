@@ -29,6 +29,7 @@ export type RuntimeEvent<Listener extends (...args: never[]) => unknown> = {
 
 export type RuntimeApi = {
   getManifest: () => { version: string };
+  lastError?: { message?: string } | null;
   onInstalled: RuntimeEvent<(details: OnInstalledDetails) => void>;
   onStartup?: RuntimeEvent<() => void>;
   onMessage: RuntimeEvent<
@@ -45,4 +46,34 @@ export type SidePanelApi = {
     path?: string;
     enabled?: boolean;
   }) => Promise<void> | void;
+};
+
+export type BrowserTab = {
+  id?: number;
+  windowId?: number;
+  index?: number;
+  groupId?: number;
+  title?: string;
+  url?: string;
+  pendingUrl?: string;
+  favIconUrl?: string;
+  pinned?: boolean;
+  active?: boolean;
+  highlighted?: boolean;
+  status?: string;
+};
+
+export type BrowserWindow = {
+  id?: number;
+  type?: string;
+  tabs?: BrowserTab[];
+};
+
+export type TabsApi = {
+  query: (queryInfo: Record<string, unknown>) => Promise<BrowserTab[]>;
+  get?: (tabId: number) => Promise<BrowserTab>;
+};
+
+export type WindowsApi = {
+  getAll: (options: { populate?: boolean }) => Promise<BrowserWindow[]>;
 };

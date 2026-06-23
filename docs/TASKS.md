@@ -18,14 +18,14 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P01-T05 | 1 | Runtime messaging foundation | DONE | P01-T04 | Typed `core/ping` request/response envelopes, runtime validation, background router, timeout/error serialization, side panel health check, and unit tests; `pnpm check`, compile, build |
 | P01-T06 | 1 | Storage foundation | DONE | P01-T05 | Versioned settings repository, IndexedDB managed stores with migration/reset support, and unit tests; `pnpm check`, compile, build |
 | P01-T07 | 1 | CI | DONE | P01-T06 | GitHub Actions quality workflow with frozen-lockfile install, checks, build, artifact upload, and concurrency; local workflow validation completed |
-| P02-T01 | 2 | URL parser | READY | P01-T07 | Phase 1 complete; exact next action is to start this task in a new implementation session |
-| P02-T02 | 2 | Scan tabs adapter | TODO | P02-T01 | |
-| P02-T03 | 2 | Normalize and deduplicate | TODO | P02-T02 | |
-| P02-T04 | 2 | Collector UI | TODO | P02-T03 | |
-| P02-T05 | 2 | Output formatter | TODO | P02-T04 | |
-| P02-T06 | 2 | Clipboard and download | TODO | P02-T05 | |
-| P02-T07 | 2 | Saved sessions | TODO | P02-T06 | |
-| P03-T01 | 3 | Google Cloud setup guide | TODO | P02-T07 | |
+| P02-T01 | 2 | URL parser | DONE | P01-T07 | Pure Workspace URL parser with table-driven tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T02 | 2 | Scan tabs adapter | DONE | P02-T01 | Background tab scanner, validated runtime message contract, `tabs` permission review; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T03 | 2 | Normalize and deduplicate | DONE | P02-T02 | Pure normalization, filter, dedupe, and stats pipeline with tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T04 | 2 | Collector UI | DONE | P02-T03 | Collect view wired to scan/filter/select pipeline with UI tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T05 | 2 | Output formatter | DONE | P02-T04 | Pure output formatters and preview with escaping tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P02-T06 | 2 | Clipboard and download | DONE | P02-T05 | Clipboard fallback, safe download helpers, preview actions, and least-privilege blob downloads are complete |
+| P02-T07 | 2 | Saved sessions | DONE | P02-T06 | Persistent saved sessions, import/export JSON, and restore/open flows are complete |
+| P03-T01 | 3 | Google Cloud setup guide | READY | P02-T07 | |
 | P03-T02 | 3 | Scope matrix | TODO | P03-T01 | |
 | P03-T03 | 3 | Auth service | TODO | P03-T02 | |
 | P03-T04 | 3 | Google API base client | TODO | P03-T03 | |

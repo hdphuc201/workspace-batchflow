@@ -294,3 +294,195 @@
   - Left `P02-T01` out of `IN_PROGRESS`.
 - Next:
   - Start `P02-T01 - URL parser` in a later session.
+
+## 2026-06-22 - P02-T01 URL parser
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T01` moved from `READY` to `IN_PROGRESS`.
+  - Baseline `pnpm check` and `pnpm run build` both passed before code changes.
+- Tasks completed:
+  - `P02-T01 - URL parser`.
+- Added:
+  - `src/collector/url-parser.ts` as a pure TypeScript parser for Google Docs, Sheets, Slides, Forms, Drive, browser-internal, invalid, and non-Workspace URLs.
+  - Canonical normalization that preserves Workspace file IDs plus `gid`, Docs tab IDs, and Slides page object IDs while dropping unrelated query noise for supported Workspace URLs.
+  - Explicit unsupported classification for malformed Workspace URLs, invalid URLs, and browser-internal protocols without throwing.
+  - `src/collector/url-parser.test.ts` table-driven coverage for Docs, Sheets, Slides, Forms, Drive, query/hash variants, duplicate params, Unicode, trailing slash handling, invalid input, and internal item parsing.
+- Verification:
+  - `pnpm test -- src/collector/url-parser.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for parser purity and scope before checkpoint.
+- Notes:
+  - The parser stays independent from React, Chrome APIs, OAuth, Google APIs, and network access.
+  - Published Google Forms URLs keep `publishedFormId` separate from editable `fileId`.
+- Next:
+  - Continue with `P02-T02 - Scan tabs adapter`.
+
+## 2026-06-22 - P02-T02 Scan tabs adapter
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T02` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T01` checkpoint commit `f9439ec feat(collector): parse Google Workspace URLs`.
+- Tasks completed:
+  - `P02-T02 - Scan tabs adapter`.
+- Added:
+  - `src/collector/tab-scan.ts` as a typed adapter for scanning current-window, all-windows, current-group, and explicit tab ID scopes.
+  - Deterministic normalization of browser order by sorted window order and `tab.index`, plus explicit handling for missing URLs, pinned tabs, extension pages, and Chrome internal pages.
+  - Safe API error mapping that prefers `runtime.lastError` when present and rejects malformed tab data instead of returning invalid payloads.
+  - A validated `collector/scan-tabs` runtime message contract, background handler wiring, and client helper so the future UI can request scans without touching Chrome APIs directly.
+  - Manifest permission update to add `tabs` only, with the decision and permission documentation recorded in `docs/DECISIONS.md` and `docs/API_SCOPES.md`.
+- Verification:
+  - `pnpm test -- src/collector/tab-scan.test.ts src/background/message-router.test.ts src/messaging/client.test.ts src/background/runtime.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - Inspect `.output/chrome-mv3/manifest.json`.
+  - `git diff --check`.
+  - Diff review for adapter layering, message validation, and permission scope before checkpoint.
+- Notes:
+  - The generated manifest now contains only `sidePanel` and `tabs`; no `<all_urls>` or `tabGroups` permission was added.
+  - React components still have no direct `chrome.tabs` or `browser.tabs` calls.
+- Next:
+  - Continue with `P02-T03 - Normalize and deduplicate`.
+
+## 2026-06-22 - P02-T03 Normalize and deduplicate
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T03` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T02` checkpoint commit `772bb6d feat(collector): add browser tab scanning adapter`.
+- Tasks completed:
+  - `P02-T03 - Normalize and deduplicate`.
+- Added:
+  - `src/collector/normalize.ts` as a pure post-scan pipeline that produces parsed collector records, stable dedupe keys, filters, and summary statistics.
+  - Support for dedupe modes `none`, `exact-url`, `workspace-file`, and `workspace-file-and-internal-item` while always keeping the first visible occurrence.
+  - Filter support for file type, pinned state, window ID, tab group ID, search term, and unsupported item inclusion.
+  - Summary helpers for total, selected, duplicates removed, and unsupported counts without mutating scanned source data.
+- Verification:
+  - `pnpm test -- src/collector/normalize.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for pure-function behavior, stable ordering, and dedupe safety before checkpoint.
+- Notes:
+  - Non-Workspace URLs continue to dedupe by normalized URL in Workspace-file modes.
+  - Missing URL tabs stay explicit and unsupported instead of being coerced into fake URL values.
+- Next:
+  - Continue with `P02-T04 - Collector UI`.
+
+## 2026-06-22 - P02-T04 Collector UI
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T04` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T03` checkpoint commit `6e58b19 feat(collector): normalize filter and deduplicate tabs`.
+- Tasks completed:
+  - `P02-T04 - Collector UI`.
+- Added:
+  - A working Collect view in `entrypoints/sidepanel/App.tsx` driven by the `collector/scan-tabs` runtime message and the pure normalization/dedupe pipeline.
+  - Scan controls for current window, all windows, and current tab group; filter controls for search, file type, pinned state, window, tab group, unsupported items, and grouping mode.
+  - Selection controls for select visible, select all visible, invert visible, clear selection, plus selection counts and last scan metadata.
+  - Safe display of favicon fallback, title, URL/domain, file type, browser order, window context, group context, and unsupported badges.
+  - Integrated side panel tests for loading, scan error, filter behavior, dedupe behavior, selection actions, accessibility labels, and navigation regressions.
+- Verification:
+  - `pnpm test -- entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for UI layering, empty/error states, and stable ordering before checkpoint.
+- Notes:
+  - The side panel still does not poll or auto-scan continuously.
+  - React components continue to call the background only through the typed messaging client.
+- Next:
+  - Continue with `P02-T05 - Output formatter`.
+
+## 2026-06-22 - P02-T05 Output formatter
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T05` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T04` checkpoint commit `4a7ac74 feat(collector): add browser tab collector interface`.
+- Tasks completed:
+  - `P02-T05 - Output formatter`.
+- Added:
+  - `src/collector/output-formatter.ts` as a pure output layer for URL-only, title-only, title + URL, Markdown list, Markdown table, CSV, JSON, HTML anchors, and custom templates.
+  - Markdown, HTML, and CSV escaping helpers including spreadsheet-formula neutralization for risky CSV cells.
+  - Warning emission for unknown custom template tokens without evaluating arbitrary code.
+  - Preview controls in the Collect view for output format, newline mode, custom template entry, warning display, and read-only preview text.
+- Verification:
+  - `pnpm test -- src/collector/output-formatter.test.ts entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for pure formatter behavior, escaping, and preview-only UI scope before checkpoint.
+- Notes:
+  - Clipboard and file downloads remain intentionally deferred to `P02-T06`.
+  - The preview output preserves the current selected tab order from the deduplicated collector list.
+- Next:
+  - Continue with `P02-T06 - Clipboard and download`.
+
+## 2026-06-23 - P02-T06 Clipboard and download
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T06` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T05` checkpoint commit `f41893c feat(collector): add tab list output formatters`.
+- Tasks completed:
+  - `P02-T06 - Clipboard and download`.
+- Added:
+  - `src/collector/export.ts` with least-privilege copy and download helpers for preview output, plus filename and MIME utilities for `.txt`, `.md`, `.csv`, `.json`, and `.html`.
+  - `src/collector/export.test.ts` coverage for Clipboard API success and fallback, empty-output guards, filename sanitization, MIME selection, download cleanup, and download failure handling.
+  - Copy and download actions in `entrypoints/sidepanel/App.tsx` wired to the current preview output with accessible status feedback.
+  - A small collector helper text style in `entrypoints/sidepanel/style.css` for action feedback.
+  - Phase state updates for clipboard/download scope decisions and the least-privilege Blob download approach.
+- Verification:
+  - `pnpm test -- src/collector/export.test.ts`.
+  - `pnpm test -- src/collector/export.test.ts entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - Diff review for clipboard fallback behavior, filename sanitization, and download cleanup before checkpoint.
+- Notes:
+  - Phase 2 download export uses Blob/object URL downloads, so no `downloads` permission was added.
+  - The preview output remains read-only and does not auto-copy or auto-download.
+- Next:
+  - Continue with `P02-T07 - Saved sessions`.
+
+## 2026-06-23 - P02-T07 Saved sessions
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T07` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T06` checkpoint commit `c464578 feat(collector): copy and download collected tab lists`.
+- Tasks in progress:
+  - `P02-T07 - Saved sessions`.
+- Next:
+  - Implement persistent saved session storage, validation, import/export, and restore/open flows for selected tab lists.
+
+## 2026-06-23 - P02-T07 Saved sessions complete
+
+- Completed:
+  - `P02-T07 - Saved sessions`.
+- Added:
+  - Persistent saved-session storage on the IndexedDB foundation with schema validation, rename/duplicate/delete, archive import/export, and safe URL reopening helpers.
+  - Collect view controls for saving the current selection, listing saved sessions, restoring selection state, and copying/downloading session JSON.
+  - IndexedDB migration support for the new `savedSessions` store and tests for persistence, restore matching, import/export, and safe open behavior.
+- Verification:
+  - `pnpm test -- src/collector/sessions.test.ts entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Full Phase 2 quality gate passed with 14 test files and 112 tests.
+- Notes:
+  - The UI smoke test now exercises save, reload, and restore against an in-memory repository mock while the repository tests cover real IndexedDB persistence.
+- Next:
+  - Start `P03-T01 - Google Cloud setup guide`.

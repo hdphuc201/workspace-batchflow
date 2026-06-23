@@ -1,6 +1,6 @@
 const DATABASE_NAME = 'workspace-batchflow';
-const DATABASE_VERSION = 2;
-const MANAGED_STORES = ['jobs', 'jobEvents'] as const;
+const DATABASE_VERSION = 3;
+const MANAGED_STORES = ['jobs', 'jobEvents', 'savedSessions'] as const;
 
 export type ManagedStoreName = (typeof MANAGED_STORES)[number];
 
@@ -53,6 +53,12 @@ function applyMigrations(
 
     store.createIndex('jobId', 'jobId', {
       unique: false,
+    });
+  }
+
+  if (oldVersion < 3 && !db.objectStoreNames.contains('savedSessions')) {
+    db.createObjectStore('savedSessions', {
+      keyPath: 'id',
     });
   }
 
@@ -157,9 +163,27 @@ export function createIndexedDbStorage(
       );
     },
 
+    async get(storeName: ManagedStoreName, key: IDBValidKey) {
+      return withStore(storeName, 'readonly', async (store) =>
+        requestToPromise(store.get(key), 'TRANSACTION_FAILED'),
+      );
+    },
+
     async getAll(storeName: ManagedStoreName) {
       return withStore(storeName, 'readonly', async (store) =>
         requestToPromise(store.getAll(), 'TRANSACTION_FAILED'),
+      );
+    },
+
+    async delete(storeName: ManagedStoreName, key: IDBValidKey) {
+      return withStore(storeName, 'readwrite', async (store) =>
+        requestToPromise(store.delete(key), 'TRANSACTION_FAILED'),
+      );
+    },
+
+    async clear(storeName: ManagedStoreName) {
+      return withStore(storeName, 'readwrite', async (store) =>
+        requestToPromise(store.clear(), 'TRANSACTION_FAILED'),
       );
     },
 
