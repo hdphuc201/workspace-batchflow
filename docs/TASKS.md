@@ -4,7 +4,7 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, and `P04-T04` are `DONE`, `P04-T02` remains `BLOCKED` behind a documented MV3-compliant architecture decision, and `P04-T05` is the next `READY` main task.
+Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T04`, and `P04-T05` are `DONE`, `P04-T02` remains `BLOCKED` behind a documented MV3-compliant architecture decision, and `P04-T06` is the next `READY` main task.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -37,8 +37,8 @@ Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, and `P
 | P04-T02 | 4 | Google Picker integration | BLOCKED | P04-T01 | `docs/adr/ADR-0013-phase-4-picker-architecture.md` records that direct in-extension Picker remains blocked under current MV3 policy constraints; `src/explorer/file-selection.ts` adds the provider abstraction and unavailable/not-configured fallback needed so the rest of Phase 4 can continue safely |
 | P04-T03 | 4 | Sheets structure resolver | DONE | P04-T02 | `src/sheets/structure.ts` adds a metadata-only Sheets resolver with field masks, active `gid` parsing, named ranges, stable sheet identities, deep links, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P04-T04 | 4 | Docs tabs resolver | DONE | P04-T03 | `src/docs/tabs.ts` adds a metadata-first Docs tabs resolver with recursive tabs-tree validation, active-tab parsing, legacy fallback handling, and focused tests; `pnpm test -- src/docs/tabs.test.ts`, `pnpm run compile`, and `git diff --check` passed |
-| P04-T05 | 4 | Slides resolver | READY | P04-T04 | Docs tabs resolution is complete; the next task is the metadata-first Slides resolver |
-| P04-T06 | 4 | Explorer UI | TODO | P04-T05 | |
+| P04-T05 | 4 | Slides resolver | DONE | P04-T04 | `src/slides/structure.ts` adds a metadata-first Slides resolver with minimal `presentations.get` fields, active-slide parsing, lazy thumbnail strategy, deep-link formatting, and focused tests; `pnpm test -- src/slides/structure.test.ts`, `pnpm run compile`, `pnpm run build`, and `git diff --check` passed |
+| P04-T06 | 4 | Explorer UI | READY | P04-T05 | Slides structure resolution is complete; the next task is the Explorer UI that consumes browser tabs and structure resolvers |
 | P04-T07 | 4 | Selection persistence | TODO | P04-T06 | |
 | P05-T01 | 5 | Export domain model | TODO | P04-T07 | |
 | P05-T02 | 5 | Full file Drive export | TODO | P05-T01 | |

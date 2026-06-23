@@ -818,3 +818,27 @@
   - `P04-T05 - Slides resolver` is now the next ready task.
 - Next:
   - Start `P04-T05 - Slides resolver`.
+
+## 2026-06-23 - P04-T05 Slides resolver
+
+- Started from:
+  - Branch `phase/04-file-resolver-explorer`.
+  - `P04-T04` checkpoint commit `52a824e feat(docs): resolve document tab structure`.
+  - Docs tabs resolution and the existing Picker blocker checkpoint were already in place.
+- Tasks completed:
+  - `P04-T05 - Slides resolver`.
+- Added:
+  - `src/slides/structure.ts` with a metadata-first Slides resolver that requests `presentations.get` using a minimal fields mask.
+  - Stable slide object IDs, order preservation, active-slide parsing from the browser URL, notes-presence detection from metadata only, lazy thumbnail strategy, normalized deep links, and per-file batch isolation.
+  - `src/slides/structure.test.ts` covering multiple slides, ordering, stable object IDs, empty presentations, active and missing active slides, notes presence, permission failure, malformed responses, lazy thumbnail behavior, deep-link formatting, and metadata-only loading.
+- Verification:
+  - `pnpm test -- src/docs/tabs.test.ts src/slides/structure.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `git diff --check`.
+- Notes:
+  - The resolver avoids requesting page elements or thumbnail content during initial resolution.
+  - Deep links use the observed Slides URL format `.../edit#slide=id.{slideId}`.
+  - `P04-T06 - Explorer UI` is now the next ready task.
+- Next:
+  - Start `P04-T06 - Explorer UI`.

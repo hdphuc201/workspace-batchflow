@@ -4,7 +4,7 @@
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 remains on branch `phase/04-file-resolver-explorer`.
 
 ## Current task
 
@@ -13,6 +13,11 @@ None.
 Main task status: `None`.
 
 ## Completed this session
+
+- Completed `P04-T05 - Slides resolver`.
+- Added `src/slides/structure.ts` as a metadata-first Slides resolver built on the Phase 3 Google API client, with minimal `presentations.get` fields, active-slide parsing from the browser URL, stable slide IDs, ordering, notes-presence detection from metadata only, lazy thumbnail strategy, deep-link formatting, and per-file batch isolation.
+- Added `src/slides/structure.test.ts` with focused coverage for multiple slides, ordering, stable object IDs, empty presentations, active and missing active slides, notes presence, permission failure, malformed responses, lazy thumbnail behavior, deep-link formatting, and metadata-only loading.
+- Marked `P04-T05` as `DONE` and promoted `P04-T06 - Explorer UI` to the next `READY` task.
 
 - Completed `P04-T04 - Docs tabs resolver`.
 - Added `src/docs/tabs.ts` as a metadata-first Docs tabs resolver built on the Phase 3 Google API client, with recursive tabs-tree validation, `includeTabsContent=true` plus a minimal fields mask, active-tab parsing from the browser URL, legacy/no-tabs fallback handling, stable tab IDs, nested parent-child tabs, deep-link formatting, and per-file batch isolation.
@@ -251,7 +256,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P04-T04 - Docs tabs resolver` using the same metadata-first pattern: minimal `documents.get`, tabs tree parsing, URL-derived active tab detection, and no heavy content fetches by default while `P04-T02` remains blocked behind `ADR-0013`.
+Start `P04-T06 - Explorer UI` using the existing browser-tab collector and the file-selection abstraction, while keeping `P04-T02` blocked behind `ADR-0013`.
 
 ## Resume instructions
 
@@ -260,5 +265,5 @@ Start `P04-T04 - Docs tabs resolver` using the same metadata-first pattern: mini
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Start `P04-T04 - Docs tabs resolver` from branch `phase/04-file-resolver-explorer`.
+6. Start `P04-T06 - Explorer UI` from branch `phase/04-file-resolver-explorer`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.
