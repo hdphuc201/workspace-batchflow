@@ -10,11 +10,13 @@ Status: Phase 2 is complete on branch `phase/02-tab-collector`. `P02-T01 - URL p
 
 None.
 
-None.
-
 Main task status: `None`.
 
 ## Completed this session
+
+- Completed `P03-T01 - Google Cloud setup guide`.
+- Added `docs/GOOGLE_CLOUD_SETUP.md` with official Chrome and Google sources checked on 2026-06-23, separate development/production project guidance, extension-ID stability notes, Chrome Extension OAuth client guidance, least-privilege setup rules, manual verification steps, and troubleshooting.
+- Confirmed current official guidance still supports manifest `oauth2`, `chrome.identity`, extension-ID-bound OAuth clients, and `drive.file` as the recommended non-sensitive starting scope.
 
 - Confirmed Phase 1 remained complete and `P02-T01 - URL parser` was the exact next ready task.
 - Re-ran the baseline quality gate with `pnpm check` and `pnpm run build`; both passed before Phase 2 changes.
@@ -63,6 +65,15 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `git status --short --branch`: confirmed branch `phase/03-google-integration` with a clean worktree before starting edits.
+- `git log -10 --oneline`: confirmed Phase 2 tip `a0f33f5 Merge pull request #2 from hdphuc201/phase/02-tab-collector`.
+- `git branch --show-current`: confirmed the active branch is `phase/03-google-integration`.
+- Official OAuth research on 2026-06-23: reviewed Chrome `chrome.identity`, Chrome manifest `oauth2`, Chrome OAuth tutorial, Drive scope guidance, Docs/Sheets/Slides scope pages, and Google OAuth verification requirements.
+- `pnpm check`: passed before Phase 3 edits with 14 test files and 112 tests, and passed again after `P03-T01`.
+- `pnpm run build`: passed before Phase 3 edits and passed again after `P03-T01`.
+- `git diff --check`: passed after `P03-T01`.
+- Diff review: passed for `P03-T01`; the setup guide keeps OAuth instructions secret-safe, avoids unsupported client-secret flows, and does not introduce Phase 4 implementation.
 
 - `git status --short --branch`: confirmed a clean Phase 1 worktree before starting and a clean `phase/02-tab-collector` branch after correcting lineage.
 - `git log -10 --oneline`: confirmed `ef7578f docs(state): complete Phase 1 foundation` was the current tip before Phase 2 work began.
@@ -120,7 +131,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T01 - Google Cloud setup guide`.
+Start `P03-T02 - Scope matrix`.
 
 ## Resume instructions
 

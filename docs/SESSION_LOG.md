@@ -486,3 +486,25 @@
   - The UI smoke test now exercises save, reload, and restore against an in-memory repository mock while the repository tests cover real IndexedDB persistence.
 - Next:
   - Start `P03-T01 - Google Cloud setup guide`.
+
+## 2026-06-23 - P03-T01 Google Cloud setup guide
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T01` moved from `READY` to `IN_PROGRESS`.
+  - Phase 2 tip `a0f33f5 Merge pull request #2 from hdphuc201/phase/02-tab-collector` present in history.
+- Tasks completed:
+  - `P03-T01 - Google Cloud setup guide`.
+- Added:
+  - `docs/GOOGLE_CLOUD_SETUP.md` covering separate development and production Google Cloud projects, required Workspace APIs, OAuth consent screen setup, extension ID stability, Chrome Extension OAuth client rules, local configuration placeholders, manual verification steps, and troubleshooting.
+  - Official source references checked on 2026-06-23 for Chrome `chrome.identity`, manifest `oauth2`, Chrome's OAuth tutorial, Google Drive/Docs/Sheets/Slides scope pages, and Google OAuth verification requirements.
+- Verification:
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for secret-safe OAuth setup instructions, stable extension ID guidance, and no unsupported client-secret flow before checkpoint.
+- Notes:
+  - The guide intentionally keeps Google Picker in Phase 4 and does not instruct any backend or secret-based flow.
+  - Scope selection is documented as pending the dedicated matrix task so the setup guide does not overstate current permissions.
+- Next:
+  - Continue with `P03-T02 - Scope matrix`.

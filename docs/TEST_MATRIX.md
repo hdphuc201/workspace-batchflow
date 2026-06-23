@@ -63,3 +63,9 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Saved session repository | `pnpm test -- src/collector/sessions.test.ts` | PASSED | 7 tests passed for save, list, rename, duplicate, delete, persistence, archive import/export, restore matching, and safe URL opening |
 | Saved session UI wiring | `pnpm test -- src/collector/sessions.test.ts entrypoints/sidepanel/App.test.tsx` | PASSED | 20 tests passed across repository and side panel smoke coverage for save, reload, and restore |
 | Saved session build gate | `pnpm run compile`, `pnpm check`, `pnpm run build`, `git diff --check` | PASSED | Saved sessions, IndexedDB migration, and collector UI passed the full Phase 2 quality gate |
+
+## Phase 3
+
+| Area | Verification | Status | Evidence |
+|---|---|---|---|
+| Google Cloud setup guide | Official documentation review; `pnpm check`, `pnpm run build`, `git diff --check` | PASSED | `docs/GOOGLE_CLOUD_SETUP.md` records the 2026-06-23 Chrome and Google source set, keeps secrets out of repo guidance, and documents extension-ID-bound OAuth setup plus manual verification steps |
