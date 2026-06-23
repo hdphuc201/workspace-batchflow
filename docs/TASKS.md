@@ -4,7 +4,7 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 is complete and the next phase can begin. `P04-T01` is now `READY` and must be the next main task if work resumes.
+Phase 3 is complete and Phase 4 is now in progress. `P04-T01` is `DONE` and `P04-T02` is the next `READY` main task.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -33,8 +33,8 @@ Phase 3 is complete and the next phase can begin. `P04-T01` is now `READY` and m
 | P03-T04 | 3 | Google API base client | DONE | P03-T03 | Resilient Google API client, allowlisted host policy, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P04-T01 | 4 | Drive metadata adapter | READY | P03-T06 | Phase 3 Google OAuth and API client foundation is complete; manual OAuth verification passed; Phase 4 may start with the Drive metadata adapter |
-| P04-T02 | 4 | Google Picker integration | TODO | P04-T01 | |
+| P04-T01 | 4 | Drive metadata adapter | DONE | P03-T06 | `src/drive/metadata.ts` adds a typed background-only Drive metadata resolver with minimal `files.get` fields, runtime validation, shortcut/shared-drive handling, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P04-T02 | 4 | Google Picker integration | READY | P04-T01 | Official Google Picker and Chrome MV3 policy research is complete; the next step is the Phase 4 ADR and compliant integration or blocker checkpoint |
 | P04-T03 | 4 | Sheets structure resolver | TODO | P04-T02 | |
 | P04-T04 | 4 | Docs tabs resolver | TODO | P04-T03 | |
 | P04-T05 | 4 | Slides resolver | TODO | P04-T04 | |

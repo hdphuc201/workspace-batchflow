@@ -713,3 +713,32 @@
   - Phase 4 was not started in this turn.
 - Next:
   - Start `P04-T01 - Drive metadata adapter`.
+
+## 2026-06-23 - P04-T01 Drive metadata adapter
+
+- Started from:
+  - Branch `phase/04-file-resolver-explorer`.
+  - Phase 3 already `DONE`, manual OAuth verification already `PASSED`, and `P04-T01` marked `READY`.
+  - Baseline rerun passed with `pnpm check` and `pnpm run build` before Phase 4 edits.
+- Official research:
+  - Reviewed current official sources on 2026-06-23 for Drive `files.get`, Drive shortcuts, shared-drive support, `drive.file` behavior, Sheets `spreadsheets.get`, Docs tabs and `documents.get`, Slides `presentations.get`, Google Picker guidance, and Chrome MV3 remotely hosted code policy.
+  - Recorded the research baseline and resulting Phase 4 constraints in `docs/DECISIONS.md`.
+- Tasks completed:
+  - `P04-T01 - Drive metadata adapter`.
+- Added:
+  - `src/drive/metadata.ts` with a typed background-only Drive metadata resolver built on the Phase 3 Google API client.
+  - Minimal `files.get` field selection, runtime schema validation, MIME mapping for Sheets/Docs/Slides/unsupported files, `supportsAllDrives=true`, shared-drive detection, read-only capability mapping, shortcut target resolution, shortcut cycle/depth guards, and per-file batch isolation.
+  - Error mapping for auth required, authorization required for tab-discovered files under `drive.file`, insufficient scope, permission denied, not found, read-only, rate limited, quota exceeded, network errors, and invalid responses.
+  - `src/drive/metadata.test.ts` with focused adapter coverage and redacted logging assertions.
+- Verification:
+  - `pnpm test -- src/drive/metadata.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+- Notes:
+  - The resolver stays entirely in the background/domain layer and does not expose access tokens to UI payloads or storage.
+  - For tab-discovered files, a Drive `404` under `drive.file` is intentionally mapped to `authorization-required` instead of `not-found` so the later explorer UI can prompt for explicit user authorization rather than misreporting file existence.
+  - Google Picker integration remains the next task and still requires an ADR-backed, Chrome Web Store-compliant approach.
+- Next:
+  - Start `P04-T02 - Google Picker integration`.

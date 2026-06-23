@@ -78,3 +78,9 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Phase 3 automated quality gate | `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm run compile`, `pnpm run build`, `pnpm check`, `git diff --check`, inspect `.output/chrome-mv3/manifest.json` | PASSED | Full gate passed with 20 test files and 175 tests; the latest local build keeps `sidePanel`, `tabs`, and `identity`, includes only allowlisted Google API hosts, emits `oauth2` when a valid local client ID is present, and still includes no `<all_urls>` or `client_secret` |
 | Phase 3 manual OAuth verification | Run the manual checklist in `docs/GOOGLE_CLOUD_SETUP.md` against the development Chrome Extension client ID | PASSED | Connect, cancel, accept, disconnect, reconnect, reload side panel, restart, and privacy/logging checks all passed with no token leakage and no collector regression |
 | Phase 3 closeout | Update execution state, task board, session log, and handoff to Phase 4 | PASSED | Phase 3 marked complete, P04-T01 marked READY, and exact next action set to start the Drive metadata adapter |
+
+## Phase 4
+
+| Area | Verification | Status | Evidence |
+|---|---|---|---|
+| Drive metadata adapter | `pnpm test -- src/drive/metadata.test.ts`, `pnpm run compile`, `pnpm check`, `pnpm run build`, `git diff --check` | PASSED | 11 focused tests cover Sheets/Docs/Slides MIME mapping, unsupported MIME, minimal `files.get` fields, shared drives, read-only flags, shortcut success and target failure, shortcut cycle/depth guards, permission denied, not found, `drive.file` authorization-required mapping for tab-discovered files, malformed responses, partial batch failure, and redacted adapter logging; full repo gate passed with 21 test files and 186 tests |
