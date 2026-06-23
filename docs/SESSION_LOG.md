@@ -769,3 +769,29 @@
   - Phase 4 can continue from browser tabs and fixtures; `P04-T03` is now the next `READY` task.
 - Next:
   - Start `P04-T03 - Sheets structure resolver`.
+
+## 2026-06-23 - P04-T03 Sheets structure resolver
+
+- Started from:
+  - Branch `phase/04-file-resolver-explorer`.
+  - `P04-T02` checkpoint commit `f6dc43d docs(picker): checkpoint MV3 selection blocker`.
+  - Browser-tab collection, the Drive metadata resolver, and the file-selection abstraction were already available.
+- Tasks completed:
+  - `P04-T03 - Sheets structure resolver`.
+- Added:
+  - `src/sheets/structure.ts` with a metadata-only Sheets resolver built on `spreadsheets.get` and a minimal field mask.
+  - Active `gid` parsing through the existing Phase 2 URL parser instead of duplicating URL logic.
+  - Stable sheet identities, hidden flags, sheet order/index preservation, named range extraction, per-sheet deep links, read-only carry-through, and per-file batch isolation.
+  - `src/sheets/structure.test.ts` covering multiple sheets, hidden sheets, empty spreadsheets, active and invalid `gid` handling, named ranges, read-only state, permission failure, malformed responses, partial batch failure, deep-link formatting, and the guarantee that the resolver never requests grid data or ranges.
+- Verification:
+  - `pnpm test -- src/sheets/structure.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+- Notes:
+  - The resolver stays strictly metadata-only and does not request cell content.
+  - Deep links use the already-observed Sheets URL format `.../edit#gid=...`, keeping this task aligned with real URLs already handled by the tab collector.
+  - `P04-T02` remains blocked, but that no longer prevents the rest of Phase 4 from continuing.
+- Next:
+  - Start `P04-T04 - Docs tabs resolver`.

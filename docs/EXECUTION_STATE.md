@@ -14,6 +14,11 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P04-T03 - Sheets structure resolver`.
+- Added `src/sheets/structure.ts` as a metadata-only Sheets resolver on top of the Phase 3 Google API client, using a minimal `spreadsheets.get` field mask, active `gid` parsing from the Phase 2 URL parser, stable sheet selection IDs, named range extraction, per-sheet deep links, read-only carry-through, and per-file batch isolation.
+- Added `src/sheets/structure.test.ts` with focused coverage for multiple sheets, hidden sheets, order/index preservation, empty spreadsheets, active and invalid `gid` handling, named ranges, read-only state, permission failure, malformed responses, partial batch failure, deep-link formatting, and the guarantee that no grid data or ranges are requested.
+- Marked `P04-T03` as `DONE` and promoted `P04-T04 - Docs tabs resolver` to the next `READY` task.
+
 - Researched `P04-T02 - Google Picker integration` against the current official Google Picker and Chrome MV3 remotely hosted code documentation on 2026-06-23.
 - Added `docs/adr/ADR-0013-phase-4-picker-architecture.md` and concluded that a direct in-extension Google Picker implementation is currently blocked under Chrome MV3 policy and current repo constraints.
 - Added `src/explorer/file-selection.ts` plus `src/explorer/file-selection.test.ts` to define the `FileSelectionProvider` abstraction, unavailable/not-configured provider behavior, and canonical browser-first then picker-second merge policy without exposing tokens.
@@ -116,11 +121,12 @@ Main task status: `None`.
 
 - `pnpm test -- src/drive/metadata.test.ts`: passed with 11 focused tests for Drive metadata resolution, shortcut handling, error mapping, batch isolation, and redacted logging.
 - `pnpm test -- src/explorer/file-selection.test.ts`: passed with 4 focused tests for the unavailable/not-configured provider flow, static provider contract, browser-first dedupe ordering, and picker-supported-kind checks.
+- `pnpm test -- src/sheets/structure.test.ts`: passed with 5 focused tests for metadata-only sheet structure resolution, active `gid` handling, named ranges, deep links, error mapping, and no-grid-data requests.
 - `pnpm run compile`: passed after adding the Drive metadata resolver.
-- `pnpm check`: passed after the `P04-T01` and `P04-T02` checkpoints; 22 test files and 190 tests passed.
-- `pnpm run build`: passed after the `P04-T01` and `P04-T02` checkpoints.
-- `git diff --check`: passed after the `P04-T01` and `P04-T02` checkpoints.
-- Diff review: passed for `P04-T01` and the `P04-T02` blocker checkpoint; the Drive resolver stays in the background layer, the Picker work does not add remotely hosted code or broader scopes, and the new provider abstraction exposes only file references plus availability state.
+- `pnpm check`: passed after the `P04-T01`, `P04-T02`, and `P04-T03` checkpoints; 23 test files and 195 tests passed.
+- `pnpm run build`: passed after the `P04-T01`, `P04-T02`, and `P04-T03` checkpoints.
+- `git diff --check`: passed after the `P04-T01`, `P04-T02`, and `P04-T03` checkpoints.
+- Diff review: passed for `P04-T01`, the `P04-T02` blocker checkpoint, and `P04-T03`; the Sheets resolver stays metadata-only, does not request grid data or cell values, reuses the existing URL parser for `gid` detection, and returns stable per-sheet links for later explorer UI work.
 
 - `pnpm test -- src/auth/config.test.ts wxt.config.test.ts`: passed after the env-loading fix; config resolution and manifest generation now cover missing, valid, placeholder, invalid, and deterministic scope cases.
 
@@ -239,7 +245,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P04-T03 - Sheets structure resolver` using the new file-selection abstraction and the existing browser-tab flow while `P04-T02` remains blocked behind `ADR-0013`.
+Start `P04-T04 - Docs tabs resolver` using the same metadata-first pattern: minimal `documents.get`, tabs tree parsing, URL-derived active tab detection, and no heavy content fetches by default while `P04-T02` remains blocked behind `ADR-0013`.
 
 ## Resume instructions
 
@@ -248,5 +254,5 @@ Start `P04-T03 - Sheets structure resolver` using the new file-selection abstrac
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Start `P04-T03 - Sheets structure resolver` from branch `phase/04-file-resolver-explorer`.
+6. Start `P04-T04 - Docs tabs resolver` from branch `phase/04-file-resolver-explorer`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.
