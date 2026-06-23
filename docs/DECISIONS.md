@@ -74,3 +74,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: `P02-T02` must scan titles, URLs, pinned state, active state, and group IDs across the current window or all normal browser windows. `activeTab` is insufficient because it only exposes the active page temporarily and does not authorize full-window or multi-window scans.
 - Decision: Add the Chrome `tabs` permission in Phase 2 and keep host permissions empty. Do not add `tabGroups` yet because the current collector scope only needs `groupId` metadata already available on tab records.
 - Consequences: The extension can read tab metadata needed for local collection workflows without requesting `<all_urls>`. If future tasks require tab group titles, colors, or mutation APIs, they must justify `tabGroups` separately.
+
+## ADR-0010 - Use Clipboard API plus Blob downloads before requesting `downloads`
+
+- Date: 2026-06-22
+- Status: Accepted
+- Context: `P02-T06` must let the user copy and download locally generated tab lists, but the product still aims for least privilege in Phase 2.
+- Decision: Use `navigator.clipboard.writeText` with a local document fallback for copy, and use Blob/object URL downloads from the side panel instead of requesting the Chrome `downloads` permission.
+- Consequences: Phase 2 copy and download flows work without expanding manifest permissions beyond `sidePanel` and `tabs`. If a later phase needs download lifecycle management or privileged download APIs, it must justify `downloads` separately.

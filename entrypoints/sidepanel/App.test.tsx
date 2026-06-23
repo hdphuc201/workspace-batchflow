@@ -410,6 +410,26 @@ describe('side panel App', () => {
     );
   });
 
+  it('copies the preview output for the current selection', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    installBrowserRuntime();
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: 'Scan tabs' }));
+    await screen.findByText('Important Doc');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Select all visible' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Copy preview' }));
+
+    expect(writeText).toHaveBeenCalled();
+    expect(screen.getByText('Preview copied.')).toBeInTheDocument();
+  });
+
   it('changes placeholder content when navigation is clicked', async () => {
     render(<App />);
 

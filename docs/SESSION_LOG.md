@@ -427,3 +427,31 @@
   - The preview output preserves the current selected tab order from the deduplicated collector list.
 - Next:
   - Continue with `P02-T06 - Clipboard and download`.
+
+## 2026-06-23 - P02-T06 Clipboard and download
+
+- Started from:
+  - Branch `phase/02-tab-collector`.
+  - `P02-T06` moved from `READY` to `IN_PROGRESS`.
+  - `P02-T05` checkpoint commit `f41893c feat(collector): add tab list output formatters`.
+- Tasks completed:
+  - `P02-T06 - Clipboard and download`.
+- Added:
+  - `src/collector/export.ts` with least-privilege copy and download helpers for preview output, plus filename and MIME utilities for `.txt`, `.md`, `.csv`, `.json`, and `.html`.
+  - `src/collector/export.test.ts` coverage for Clipboard API success and fallback, empty-output guards, filename sanitization, MIME selection, download cleanup, and download failure handling.
+  - Copy and download actions in `entrypoints/sidepanel/App.tsx` wired to the current preview output with accessible status feedback.
+  - A small collector helper text style in `entrypoints/sidepanel/style.css` for action feedback.
+  - Phase state updates for clipboard/download scope decisions and the least-privilege Blob download approach.
+- Verification:
+  - `pnpm test -- src/collector/export.test.ts`.
+  - `pnpm test -- src/collector/export.test.ts entrypoints/sidepanel/App.test.tsx`.
+  - `pnpm run compile`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+  - Diff review for clipboard fallback behavior, filename sanitization, and download cleanup before checkpoint.
+- Notes:
+  - Phase 2 download export uses Blob/object URL downloads, so no `downloads` permission was added.
+  - The preview output remains read-only and does not auto-copy or auto-download.
+- Next:
+  - Continue with `P02-T07 - Saved sessions`.

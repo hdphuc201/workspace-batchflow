@@ -4,15 +4,15 @@
 
 Phase 2 - URL collection and normalization.
 
-Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, and `P02-T05 - Output formatter` are complete. `P02-T06 - Clipboard and download` is ready to start.
+Status: Phase 2 is active on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, and `P02-T05 - Output formatter` are complete. `P02-T06 - Clipboard and download` is complete.
 
 ## Current task
 
 None.
 
-None.
+`P02-T07 - Saved sessions`
 
-No main task is currently `IN_PROGRESS`.
+Main task status: `READY`.
 
 ## Completed this session
 
@@ -38,6 +38,9 @@ No main task is currently `IN_PROGRESS`.
 - Added a pure formatter module covering URL, title, Markdown, CSV, JSON, HTML, and custom-template outputs plus newline selection, character counts, and warning emission for unknown template tokens.
 - Added preview wiring to the Collect view so the current selection renders through the formatter without introducing clipboard or download side effects yet.
 - Added formatter coverage for Markdown escaping, HTML escaping, CSV injection neutralization, JSON validity, custom template warnings, Unicode-safe handling, and empty selections.
+- Added Clipboard API copy fallback helpers and Blob/object URL download helpers for preview output, with filename/MIME utilities and focused tests.
+- Wired the side panel preview actions to copy or download the current selection output with accessible success/error feedback.
+- Updated phase state docs to mark `P02-T06` complete and prepare `P02-T07` as the next task.
 
 ## Environment
 
@@ -113,7 +116,7 @@ No main task is currently `IN_PROGRESS`.
 
 ## Exact next action
 
-Start `P02-T06 - Clipboard and download` by connecting copy/download actions to the generated preview output with safe MIME and filename handling.
+Start `P02-T07 - Saved sessions` by designing the persistent session storage flow for selected tab lists.
 
 ## Resume instructions
 
@@ -122,5 +125,5 @@ Start `P02-T06 - Clipboard and download` by connecting copy/download actions to 
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read the Phase 2 section in `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`.
-6. Start `P02-T06 - Clipboard and download` from branch `phase/02-tab-collector`.
+6. Continue `P02-T07 - Saved sessions` from branch `phase/02-tab-collector`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each Phase 2 task with verification plus a local commit before moving on.

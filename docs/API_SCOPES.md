@@ -20,6 +20,7 @@ Implemented now:
 
 Not added yet:
 
+- `downloads`: deferred because Phase 2 download export uses Blob/object URL downloads from the side panel without privileged download APIs.
 - `tabGroups`: deferred because current Phase 2 collection only needs `groupId` from tab metadata and does not read or mutate tab group objects.
 - Host permissions such as `<all_urls>`: not required for tab collection and must remain absent.
 

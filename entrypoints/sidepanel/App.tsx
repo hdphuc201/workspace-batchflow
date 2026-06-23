@@ -23,6 +23,11 @@ import {
   type OutputNewline,
 } from '../../src/collector/output-formatter';
 import {
+  copyTextToClipboard,
+  downloadTextFile,
+  getFileKindForOutputFormat,
+} from '../../src/collector/export';
+import {
   sendCollectorScanTabs,
   sendCorePing,
 } from '../../src/messaging/client';
@@ -374,6 +379,9 @@ function CollectorWorkspaceTabsView() {
   const [customTemplate, setCustomTemplate] = useState(
     '{index}. {title} - {url}',
   );
+  const [previewActionMessage, setPreviewActionMessage] = useState<
+    string | null
+  >(null);
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -443,6 +451,7 @@ function CollectorWorkspaceTabsView() {
       setSelectedRecordIds(new Set());
       setWindowFilter('all');
       setGroupFilter('all');
+      setPreviewActionMessage(null);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Tab scan failed.',
@@ -513,6 +522,38 @@ function CollectorWorkspaceTabsView() {
 
       return next;
     });
+  }
+
+  async function handleCopyPreview() {
+    try {
+      await copyTextToClipboard({
+        text: previewResult.output,
+        document,
+        navigatorClipboard: globalThis.navigator?.clipboard,
+      });
+      setPreviewActionMessage('Preview copied.');
+    } catch (error) {
+      setPreviewActionMessage(
+        error instanceof Error ? error.message : 'Copy failed.',
+      );
+    }
+  }
+
+  function handleDownloadPreview() {
+    try {
+      const result = downloadTextFile({
+        text: previewResult.output,
+        fileKind: getFileKindForOutputFormat(outputFormat),
+        scopeLabel: SCAN_SCOPE_LABELS[scanScope],
+        filenameStyle: 'scope-date',
+        document,
+      });
+      setPreviewActionMessage(`Downloaded ${result.filename}.`);
+    } catch (error) {
+      setPreviewActionMessage(
+        error instanceof Error ? error.message : 'Download failed.',
+      );
+    }
   }
 
   return (
@@ -793,6 +834,29 @@ function CollectorWorkspaceTabsView() {
               </span>
             ))}
           </div>
+        ) : null}
+
+        <div className="collector-button-row">
+          <button
+            type="button"
+            onClick={() => void handleCopyPreview()}
+            disabled={previewResult.output.length === 0}
+          >
+            Copy preview
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadPreview}
+            disabled={previewResult.output.length === 0}
+          >
+            Download preview
+          </button>
+        </div>
+
+        {previewActionMessage ? (
+          <p className="collector-helper-text" role="status">
+            {previewActionMessage}
+          </p>
         ) : null}
 
         <label className="collector-field">

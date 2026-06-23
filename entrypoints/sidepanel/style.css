@@ -363,6 +363,12 @@ button:focus-visible {
   gap: 8px;
 }
 
+.collector-helper-text {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
 .collector-alert {
   color: var(--color-danger);
 }
