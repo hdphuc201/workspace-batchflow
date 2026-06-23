@@ -7,6 +7,7 @@ const GOOGLE_CLIENT_ID_PATTERN =
   /^[a-zA-Z0-9-]+\.apps\.googleusercontent\.com$/;
 
 export type GoogleOAuthEnv = {
+  WXT_GOOGLE_OAUTH_CLIENT_ID?: string;
   WBF_GOOGLE_OAUTH_CLIENT_ID?: string;
   WBF_GOOGLE_OAUTH_CLIENT_ID_DEV?: string;
   WBF_GOOGLE_OAUTH_CLIENT_ID_PROD?: string;
@@ -16,7 +17,21 @@ export type GoogleOAuthEnv = {
 export type GoogleOAuthBuildConfig = {
   clientId: string | null;
   scopes: readonly string[];
-  source: 'override' | 'development' | 'production' | 'missing' | 'invalid';
+  source:
+    | 'configured'
+    | 'legacy-override'
+    | 'legacy-development'
+    | 'legacy-production'
+    | 'development'
+    | 'production'
+    | 'override'
+    | 'missing'
+    | 'invalid';
+};
+
+export type GoogleOAuthManifestConfig = {
+  client_id: string;
+  scopes: readonly string[];
 };
 
 function normalizeEnvValue(value: string | undefined): string | null {
@@ -40,15 +55,44 @@ function isGoogleClientId(value: string): boolean {
 export function resolveGoogleOAuthBuildConfig(
   env: GoogleOAuthEnv,
 ): GoogleOAuthBuildConfig {
-  const override = normalizeEnvValue(env.WBF_GOOGLE_OAUTH_CLIENT_ID);
-  const environment = env.WBF_GOOGLE_OAUTH_ENV?.trim() === 'production';
-  const selectedSource = environment ? 'production' : 'development';
-  const selectedValue = environment
+  const primaryClientId = normalizeEnvValue(env.WXT_GOOGLE_OAUTH_CLIENT_ID);
+
+  if (primaryClientId) {
+    return isGoogleClientId(primaryClientId)
+      ? {
+          clientId: primaryClientId,
+          scopes: GOOGLE_OAUTH_SCOPES,
+          source: 'configured',
+        }
+      : {
+          clientId: null,
+          scopes: GOOGLE_OAUTH_SCOPES,
+          source: 'invalid',
+        };
+  }
+
+  const legacyOverride = normalizeEnvValue(env.WBF_GOOGLE_OAUTH_CLIENT_ID);
+
+  if (legacyOverride) {
+    return isGoogleClientId(legacyOverride)
+      ? {
+          clientId: legacyOverride,
+          scopes: GOOGLE_OAUTH_SCOPES,
+          source: 'legacy-override',
+        }
+      : {
+          clientId: null,
+          scopes: GOOGLE_OAUTH_SCOPES,
+          source: 'invalid',
+        };
+  }
+
+  const useLegacyProduction = env.WBF_GOOGLE_OAUTH_ENV?.trim() === 'production';
+  const legacySelectedClientId = useLegacyProduction
     ? normalizeEnvValue(env.WBF_GOOGLE_OAUTH_CLIENT_ID_PROD)
     : normalizeEnvValue(env.WBF_GOOGLE_OAUTH_CLIENT_ID_DEV);
-  const clientId = override ?? selectedValue;
 
-  if (!clientId) {
+  if (!legacySelectedClientId) {
     return {
       clientId: null,
       scopes: GOOGLE_OAUTH_SCOPES,
@@ -56,17 +100,38 @@ export function resolveGoogleOAuthBuildConfig(
     };
   }
 
-  if (!isGoogleClientId(clientId)) {
-    return {
-      clientId: null,
-      scopes: GOOGLE_OAUTH_SCOPES,
-      source: 'invalid',
-    };
+  return isGoogleClientId(legacySelectedClientId)
+    ? {
+        clientId: legacySelectedClientId,
+        scopes: GOOGLE_OAUTH_SCOPES,
+        source: useLegacyProduction
+          ? 'legacy-production'
+          : 'legacy-development',
+      }
+    : {
+        clientId: null,
+        scopes: GOOGLE_OAUTH_SCOPES,
+        source: 'invalid',
+      };
+}
+
+export function resolveGoogleOAuthManifestConfig(
+  env: GoogleOAuthEnv,
+): GoogleOAuthManifestConfig | null {
+  const config = resolveGoogleOAuthBuildConfig(env);
+
+  if (config.source === 'invalid') {
+    throw new Error(
+      'Invalid Google OAuth client ID. Use WXT_GOOGLE_OAUTH_CLIENT_ID with a *.apps.googleusercontent.com value, or leave OAuth env vars empty for mock/unconfigured builds.',
+    );
+  }
+
+  if (!config.clientId) {
+    return null;
   }
 
   return {
-    clientId,
-    scopes: GOOGLE_OAUTH_SCOPES,
-    source: override ? 'override' : selectedSource,
+    client_id: config.clientId,
+    scopes: [...config.scopes],
   };
 }

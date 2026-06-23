@@ -14,11 +14,16 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Fixed the Phase 3 manifest OAuth configuration bug.
+- Moved manifest OAuth resolution into `manifest: () => ({ ... })` so WXT reads `.env*` before `oauth2` is generated.
+- Standardized the preferred local OAuth variable to `WXT_GOOGLE_OAUTH_CLIENT_ID` while keeping legacy `WBF_*` fallback support for local migration.
+- Added coverage for OAuth config resolution, invalid/placeholder handling, and generated manifest behavior so `oauth2` is now tested directly.
+
 - Completed the Phase 3 review and quality gate.
 - Confirmed the implementation remains within Phase 3 scope: no Google Picker, no Drive metadata adapter, no Sheets/Docs/Slides readers, no backend, no `<all_urls>`, no client secret, and no persistent access-token storage.
 - Re-ran `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm run compile`, `pnpm run build`, `pnpm check`, and `git diff --check`; all passed after stabilizing the full side panel suite with real-timer cleanup in `App.test.tsx`.
 - Rebuilt the extension and reviewed `.output/chrome-mv3/manifest.json`; the generated MV3 manifest still contains only `sidePanel`, `tabs`, and `identity` permissions plus the allowlisted Google API host permissions, with no `<all_urls>`, `oauth2`, or `client_secret` in the unconfigured build.
-- Confirmed local manual OAuth verification is still pending because `.env.local` is absent, no development OAuth client ID is configured, and the unconfigured build intentionally omits `oauth2`.
+- Manual OAuth verification is still pending. The manifest bug is fixed, but the consent flow still needs to be rerun with the local development client ID after rebuilding the extension.
 
 - Completed `P03-T06 - Auth UI`.
 - Added a Google connection panel in Settings that resolves auth state from the background layer, supports connect/retry/disconnect flows, explains least-privilege scope and privacy behavior, and exposes development setup help without calling `chrome.identity` from React.
@@ -94,6 +99,8 @@ Main task status: `None`.
 
 ## Verification
 
+- `pnpm test -- src/auth/config.test.ts wxt.config.test.ts`: passed after the env-loading fix; config resolution and manifest generation now cover missing, valid, placeholder, invalid, and deterministic scope cases.
+
 - `pnpm format:check`: passed during the Phase 3 quality gate.
 - `pnpm lint`: passed during the Phase 3 quality gate.
 - `pnpm typecheck`: passed during the Phase 3 quality gate.
@@ -103,7 +110,7 @@ Main task status: `None`.
 - `pnpm check`: passed during the Phase 3 quality gate; 18 test files and 160 tests passed.
 - `git diff --check`: passed during the Phase 3 quality gate.
 - `rg -n "host_permissions|all_urls|oauth2|client_secret|identity" .output\\chrome-mv3\\manifest.json`: confirmed `identity` plus only the allowlisted Google API host permissions are present, with no `<all_urls>`, `oauth2`, or `client_secret` in the unconfigured build.
-- `Test-Path .env.local`: returned `False`, so manual OAuth verification remains blocked on local configuration.
+- Local `.env.local` content is user-managed and was not inspected directly; manual OAuth verification remains pending until the extension is rebuilt locally with the developer's client ID after the manifest env-loading fix.
 - `rg -n "client_secret|refresh_token|access_token|Bearer [A-Za-z0-9._-]+" src entrypoints docs .env.example`: reviewed matching lines and confirmed hits are limited to documentation, redaction logic, and test fixtures; no real secrets or tokens are committed.
 - Diff review: passed for the Phase 3 closeout; the implementation stays within scope, does not leak access tokens to UI or storage, and does not start Phase 4 work.
 
@@ -211,7 +218,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Create a local `.env.local` with a valid development OAuth client ID for the current extension ID, rebuild the extension, and run the manual OAuth checklist in `docs/GOOGLE_CLOUD_SETUP.md`.
+Rebuild the extension with the local `WXT_GOOGLE_OAUTH_CLIENT_ID`, confirm the generated manifest now contains `oauth2`, and then rerun the manual OAuth checklist in `docs/GOOGLE_CLOUD_SETUP.md`.
 
 ## Resume instructions
 
@@ -220,5 +227,5 @@ Create a local `.env.local` with a valid development OAuth client ID for the cur
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Configure `.env.local` with a valid development OAuth client ID for the current extension ID without committing the file.
-7. Rebuild the extension, run the manual OAuth checklist, and only then decide whether Phase 3 can be marked fully `DONE` and `P04-T01` can move to `READY`.
+6. Ensure `.env.local` sets `WXT_GOOGLE_OAUTH_CLIENT_ID` for the current extension ID without committing the file.
+7. Rebuild the extension, confirm `manifest.oauth2` exists, run the manual OAuth checklist, and only then decide whether Phase 3 can be marked fully `DONE` and `P04-T01` can move to `READY`.

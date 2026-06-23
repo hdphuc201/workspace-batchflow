@@ -403,9 +403,9 @@ export function GoogleAuthSettings({ runtime }: GoogleAuthSettingsProps) {
             <div className="auth-panel__setup-hint">
               <p>Read `docs/GOOGLE_CLOUD_SETUP.md` in the repository.</p>
               <p>
-                Configure `WBF_GOOGLE_OAUTH_CLIENT_ID_DEV` or
-                `WBF_GOOGLE_OAUTH_CLIENT_ID`, then rebuild the extension before
-                testing a real consent flow.
+                Configure `WXT_GOOGLE_OAUTH_CLIENT_ID`, then rebuild the
+                extension before testing a real consent flow. Legacy `WBF_*`
+                OAuth variables are still accepted locally during migration.
               </p>
             </div>
           ) : null}

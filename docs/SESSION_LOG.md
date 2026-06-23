@@ -670,3 +670,26 @@
   - Phase 4 was not started, and `P04-T01` remains blocked from `READY` until manual OAuth verification succeeds.
 - Next:
   - Create a local `.env.local` with a valid development OAuth client ID for the current extension ID, rebuild, and run the manual OAuth checklist from `docs/GOOGLE_CLOUD_SETUP.md`.
+
+## 2026-06-23 - Phase 3 OAuth manifest env-loading fix
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - Phase 3 checkpoint commit `e536f07 docs(state): checkpoint Phase 3 manual auth verification`.
+  - User reported that `.env.local` exists locally, but the generated manifest still omits `oauth2`.
+- Root cause:
+  - `wxt.config.ts` resolved OAuth config at module top-level from `process.env` before WXT finished loading `.env*`.
+  - The old `WBF_*` variable names were inconsistent with WXT conventions, but they were not the primary reason `oauth2` was missing.
+- Updated:
+  - `wxt.config.ts` now uses `manifest: () => ({ ... })` and resolves OAuth config inside the manifest function.
+  - `src/auth/config.ts` now prefers `WXT_GOOGLE_OAUTH_CLIENT_ID`, trims whitespace, ignores placeholders, rejects invalid configured IDs clearly, and keeps legacy `WBF_*` variables as migration fallbacks.
+  - `.env.example`, `docs/GOOGLE_CLOUD_SETUP.md`, and dev UI guidance now point to `WXT_GOOGLE_OAUTH_CLIENT_ID`.
+  - Added focused tests for config resolution and generated manifest behavior.
+- Verification:
+  - `pnpm test -- src/auth/config.test.ts wxt.config.test.ts`.
+  - Full quality gate rerun after code and doc updates.
+- Notes:
+  - This fixes manifest generation, not manual OAuth verification itself.
+  - Phase 4 remains untouched.
+- Next:
+  - Rebuild with the local client ID, confirm `manifest.oauth2` is present, and then rerun the manual OAuth checklist.

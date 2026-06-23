@@ -129,12 +129,17 @@ Planned local configuration for Phase 3 implementation:
 
 - `.env.example`: placeholder values only
 - `.env.local`: local developer override, gitignored
-- `wxt.config.ts`: reads environment values and writes `manifest.oauth2.client_id`
+- `wxt.config.ts`: reads environment values inside `manifest: () => ({ ... })` after WXT loads `.env*`, then writes `manifest.oauth2.client_id`
 
-Use clear placeholder names such as:
+Use the WXT-prefixed variable:
 
-- `WBF_GOOGLE_OAUTH_CLIENT_ID_DEV`
-- `WBF_GOOGLE_OAUTH_CLIENT_ID_PROD`
+- `WXT_GOOGLE_OAUTH_CLIENT_ID`
+
+Migration note:
+
+- Phase 3 now standardizes on `WXT_GOOGLE_OAUTH_CLIENT_ID`.
+- Legacy `WBF_GOOGLE_OAUTH_CLIENT_ID`, `WBF_GOOGLE_OAUTH_CLIENT_ID_DEV`, `WBF_GOOGLE_OAUTH_CLIENT_ID_PROD`, and `WBF_GOOGLE_OAUTH_ENV` are still accepted as temporary local fallbacks so existing `.env.local` files do not break immediately.
+- Remove the legacy variables after local migration so future builds rely on one deterministic client ID input.
 
 Important:
 
@@ -166,6 +171,7 @@ Use this checklist after Phase 3 implementation is built with a real development
 
 - Confirm the extension has the `identity` permission.
 - Confirm `manifest.oauth2.client_id` is populated.
+- Confirm `wxt.config.ts` is reading `WXT_GOOGLE_OAUTH_CLIENT_ID` from the current `.env.local` and rebuilding after config changes.
 - Confirm the requested scopes are declared in Google Cloud and in the current build configuration.
 
 ### Invalid client
