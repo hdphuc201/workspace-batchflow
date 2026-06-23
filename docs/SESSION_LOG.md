@@ -742,3 +742,30 @@
   - Google Picker integration remains the next task and still requires an ADR-backed, Chrome Web Store-compliant approach.
 - Next:
   - Start `P04-T02 - Google Picker integration`.
+
+## 2026-06-23 - P04-T02 Google Picker integration
+
+- Started from:
+  - Branch `phase/04-file-resolver-explorer`.
+  - `P04-T01` checkpoint commit `235893f feat(drive): add Workspace file metadata resolver`.
+  - Official research baseline for Picker, `drive.file`, and MV3 policy already recorded in `docs/DECISIONS.md`.
+- Tasks completed:
+  - Researched and checkpointed `P04-T02 - Google Picker integration`.
+  - Added the reusable file-selection provider abstraction needed so Phase 4 can continue safely without a direct Picker implementation.
+- Added:
+  - `docs/adr/ADR-0013-phase-4-picker-architecture.md` comparing the official web Picker flow, the overview's desktop/mobile flow, and a companion-web architecture against Chrome MV3 policy and current repo constraints.
+  - `src/explorer/file-selection.ts` with `FileSelectionProvider`, unavailable/not-configured provider helpers, static-provider test support, picker-file-to-Drive-reference conversion, and browser-first then picker-second dedupe/merge behavior.
+  - `src/explorer/file-selection.test.ts` covering unavailable/not-configured states, static provider success, merge ordering, and supported kind checks.
+- Verification:
+  - `pnpm test -- src/explorer/file-selection.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+- Notes:
+  - The official web Picker sample still depends on client-side Picker JavaScript and `setOAuthToken(...)`, which is not acceptable to run inside MV3 extension pages under current Chrome remotely hosted code policy.
+  - A companion web page may be viable later, but the repository does not yet contain the required hosted origin, OAuth/API-key configuration, or extension handoff design.
+  - `P04-T02` is therefore `BLOCKED`, not `DONE`.
+  - Phase 4 can continue from browser tabs and fixtures; `P04-T03` is now the next `READY` task.
+- Next:
+  - Start `P04-T03 - Sheets structure resolver`.

@@ -14,6 +14,11 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Researched `P04-T02 - Google Picker integration` against the current official Google Picker and Chrome MV3 remotely hosted code documentation on 2026-06-23.
+- Added `docs/adr/ADR-0013-phase-4-picker-architecture.md` and concluded that a direct in-extension Google Picker implementation is currently blocked under Chrome MV3 policy and current repo constraints.
+- Added `src/explorer/file-selection.ts` plus `src/explorer/file-selection.test.ts` to define the `FileSelectionProvider` abstraction, unavailable/not-configured provider behavior, and canonical browser-first then picker-second merge policy without exposing tokens.
+- Marked `P04-T02` as `BLOCKED` and promoted `P04-T03 - Sheets structure resolver` to the next `READY` task so Phase 4 can continue safely from browser tabs and fixtures.
+
 - Completed `P04-T01 - Drive metadata adapter`.
 - Added `src/drive/metadata.ts` as a typed background-only Drive metadata resolver built on the Phase 3 Google API client, with minimal `files.get` fields, runtime schema validation, MIME mapping, shared-drive support, shortcut target resolution, cycle/depth guards, read-only detection, per-file error mapping, batch isolation, and redacted adapter logging.
 - Added `src/drive/metadata.test.ts` with focused coverage for Sheets/Docs/Slides MIME mapping, unsupported MIME, minimal field requests, shared drives, read-only flags, shortcut success, shortcut target missing, shortcut cycle/depth failures, permission denied, not found, `drive.file` authorization-required mapping for tab-discovered files, malformed responses, network/rate/quota errors, partial batch failure, and redacted logging.
@@ -110,11 +115,12 @@ Main task status: `None`.
 ## Verification
 
 - `pnpm test -- src/drive/metadata.test.ts`: passed with 11 focused tests for Drive metadata resolution, shortcut handling, error mapping, batch isolation, and redacted logging.
+- `pnpm test -- src/explorer/file-selection.test.ts`: passed with 4 focused tests for the unavailable/not-configured provider flow, static provider contract, browser-first dedupe ordering, and picker-supported-kind checks.
 - `pnpm run compile`: passed after adding the Drive metadata resolver.
-- `pnpm check`: passed after `P04-T01`; 21 test files and 186 tests passed.
-- `pnpm run build`: passed after `P04-T01`.
-- `git diff --check`: passed after `P04-T01`.
-- Diff review: passed for `P04-T01`; the resolver stays in the background layer, requests only the documented minimal metadata fields, uses `supportsAllDrives=true`, keeps access tokens out of outputs, and does not log file names, links, or tokens by default.
+- `pnpm check`: passed after the `P04-T01` and `P04-T02` checkpoints; 22 test files and 190 tests passed.
+- `pnpm run build`: passed after the `P04-T01` and `P04-T02` checkpoints.
+- `git diff --check`: passed after the `P04-T01` and `P04-T02` checkpoints.
+- Diff review: passed for `P04-T01` and the `P04-T02` blocker checkpoint; the Drive resolver stays in the background layer, the Picker work does not add remotely hosted code or broader scopes, and the new provider abstraction exposes only file references plus availability state.
 
 - `pnpm test -- src/auth/config.test.ts wxt.config.test.ts`: passed after the env-loading fix; config resolution and manifest generation now cover missing, valid, placeholder, invalid, and deterministic scope cases.
 
@@ -217,6 +223,7 @@ Main task status: `None`.
 - `ADR-0007`: validated runtime message envelopes.
 - `ADR-0008`: versioned storage adapters with managed extension stores.
 - `ADR-0012`: Phase 3 uses only `drive.file` and defers broader Google OAuth scopes.
+- `ADR-0013`: Google Picker remains blocked pending a compliant companion-web architecture decision.
 - No additional Phase 1 review ADR was required.
 
 ## Known failures
@@ -232,7 +239,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P04-T02 - Google Picker integration` by writing the required ADR from the 2026-06-23 official Google Picker and Chrome MV3 policy research, then either implement a compliant file-selection provider or checkpoint the exact blocker without violating remotely hosted code policy.
+Start `P04-T03 - Sheets structure resolver` using the new file-selection abstraction and the existing browser-tab flow while `P04-T02` remains blocked behind `ADR-0013`.
 
 ## Resume instructions
 
@@ -241,5 +248,5 @@ Start `P04-T02 - Google Picker integration` by writing the required ADR from the
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Start `P04-T02 - Google Picker integration` from branch `phase/04-file-resolver-explorer`.
+6. Start `P04-T03 - Sheets structure resolver` from branch `phase/04-file-resolver-explorer`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

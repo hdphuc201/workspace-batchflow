@@ -4,7 +4,7 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 is complete and Phase 4 is now in progress. `P04-T01` is `DONE` and `P04-T02` is the next `READY` main task.
+Phase 3 is complete and Phase 4 is now in progress. `P04-T01` is `DONE`, `P04-T02` is `BLOCKED` behind a documented MV3-compliant architecture decision, and `P04-T03` is the next `READY` main task.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -34,8 +34,8 @@ Phase 3 is complete and Phase 4 is now in progress. `P04-T01` is `DONE` and `P04
 | P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P04-T01 | 4 | Drive metadata adapter | DONE | P03-T06 | `src/drive/metadata.ts` adds a typed background-only Drive metadata resolver with minimal `files.get` fields, runtime validation, shortcut/shared-drive handling, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P04-T02 | 4 | Google Picker integration | READY | P04-T01 | Official Google Picker and Chrome MV3 policy research is complete; the next step is the Phase 4 ADR and compliant integration or blocker checkpoint |
-| P04-T03 | 4 | Sheets structure resolver | TODO | P04-T02 | |
+| P04-T02 | 4 | Google Picker integration | BLOCKED | P04-T01 | `docs/adr/ADR-0013-phase-4-picker-architecture.md` records that direct in-extension Picker remains blocked under current MV3 policy constraints; `src/explorer/file-selection.ts` adds the provider abstraction and unavailable/not-configured fallback needed so the rest of Phase 4 can continue safely |
+| P04-T03 | 4 | Sheets structure resolver | READY | P04-T02 | Picker is blocked but Phase 4 may continue from browser tabs and fixtures using the ADR-backed file-selection abstraction |
 | P04-T04 | 4 | Docs tabs resolver | TODO | P04-T03 | |
 | P04-T05 | 4 | Slides resolver | TODO | P04-T04 | |
 | P04-T06 | 4 | Explorer UI | TODO | P04-T05 | |
