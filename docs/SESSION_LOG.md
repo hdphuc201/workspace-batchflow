@@ -531,3 +531,32 @@
   - Auth UI and auth service must therefore work without user email/profile data and must support future scope expansion only when justified.
 - Next:
   - Continue with `P03-T03 - Auth service`.
+
+## 2026-06-23 - P03-T03 Auth service
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T03` moved from `READY` to `IN_PROGRESS`.
+  - `P03-T02` checkpoint commit `77d0683 docs(auth): define least-privilege OAuth scope matrix`.
+- Tasks completed:
+  - `P03-T03 - Auth service`.
+- Added:
+  - `src/auth/config.ts` to resolve dev/prod/override OAuth client IDs from environment variables while allowing unconfigured builds for CI and mock mode.
+  - `src/auth/identity.ts`, `src/auth/model.ts`, and `src/auth/service.ts` to isolate Chrome identity calls behind a mockable adapter and background-only Google auth service.
+  - Runtime message contract and client support for `auth/status`, `auth/connect`, `auth/disconnect`, and `auth/retry`.
+  - Background router and runtime wiring for auth requests without exposing access tokens to the side panel.
+  - `.env.example`, `entrypoints/background.ts`, and `wxt.config.ts` updates for secret-safe OAuth configuration and manifest generation.
+  - Auth-focused tests covering interactive success, non-interactive status, cancellation, denial, token invalidation, disconnect, retry, missing config, worker restart resilience, and token-safe runtime payloads.
+- Verification:
+  - `pnpm test -- src/auth/service.test.ts src/messaging/client.test.ts src/background/message-router.test.ts src/background/runtime.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - Inspect `.output/chrome-mv3/manifest.json`.
+  - `git diff --check`.
+  - Diff review for background-only token handling, mockable identity boundaries, and no token leakage in runtime responses before checkpoint.
+- Notes:
+  - Unconfigured builds intentionally omit `manifest.oauth2` so CI and mock-mode verification can pass without real credentials.
+  - The service currently supports auth state and token retrieval only; Google API HTTP behavior remains deferred to `P03-T04`.
+- Next:
+  - Continue with `P03-T04 - Google API base client`.

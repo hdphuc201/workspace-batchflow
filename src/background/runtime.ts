@@ -1,7 +1,11 @@
+import { createChromeIdentityAdapter } from '../auth/identity';
+import { createGoogleAuthService } from '../auth/service';
+
 import { createLogger } from './logger';
 import { handleInstalled, handleStartup } from './handlers';
 import { createBackgroundMessageRouter } from './message-router';
 import type {
+  BackgroundAuthDependencies,
   Logger,
   RuntimeApi,
   SidePanelApi,
@@ -15,7 +19,7 @@ type BackgroundBindings = {
   tabs?: TabsApi;
   windows?: WindowsApi;
   logger?: Logger;
-};
+} & BackgroundAuthDependencies;
 
 type BackgroundListeners = {
   onInstalled: (
@@ -52,6 +56,13 @@ export function createBackgroundListeners(
     sidePanel: bindings.sidePanel,
     tabs: bindings.tabs,
     windows: bindings.windows,
+    authService: bindings.identity
+      ? createGoogleAuthService({
+          config: bindings.authConfig,
+          identity: createChromeIdentityAdapter(bindings.identity),
+          logger,
+        })
+      : undefined,
   };
   const routeMessage = createBackgroundMessageRouter(dependencies);
 

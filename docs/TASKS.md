@@ -27,8 +27,8 @@ Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after t
 | P02-T07 | 2 | Saved sessions | DONE | P02-T06 | Persistent saved sessions, import/export JSON, and restore/open flows are complete |
 | P03-T01 | 3 | Google Cloud setup guide | DONE | P02-T07 | `docs/GOOGLE_CLOUD_SETUP.md`; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T02 | 3 | Scope matrix | DONE | P03-T01 | `docs/API_SCOPES.md`; `docs/adr/ADR-0012-phase-3-oauth-scope-strategy.md`; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P03-T03 | 3 | Auth service | READY | P03-T02 | |
-| P03-T04 | 3 | Google API base client | TODO | P03-T03 | |
+| P03-T03 | 3 | Auth service | DONE | P03-T02 | Auth config, identity adapter, auth service, runtime auth messages, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P03-T04 | 3 | Google API base client | READY | P03-T03 | |
 | P03-T05 | 3 | Mock server/fixtures | TODO | P03-T04 | |
 | P03-T06 | 3 | Auth UI | TODO | P03-T05 | |
 | P04-T01 | 4 | Drive metadata adapter | TODO | P03-T06 | |

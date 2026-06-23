@@ -1,5 +1,15 @@
 import { defineConfig } from 'wxt';
 
+import { resolveGoogleOAuthBuildConfig } from './src/auth/config';
+
+const googleOAuth = resolveGoogleOAuthBuildConfig(process.env);
+
+if (googleOAuth.source === 'invalid') {
+  throw new Error(
+    'Invalid Google OAuth client ID. Use a *.apps.googleusercontent.com value or leave it empty for mock/unconfigured builds.',
+  );
+}
+
 export default defineConfig({
   manifest: {
     name: 'Workspace BatchFlow',
@@ -9,7 +19,15 @@ export default defineConfig({
     action: {
       default_title: 'Workspace BatchFlow',
     },
-    permissions: ['sidePanel', 'tabs'],
+    permissions: ['sidePanel', 'tabs', 'identity'],
+    ...(googleOAuth.clientId
+      ? {
+          oauth2: {
+            client_id: googleOAuth.clientId,
+            scopes: [...googleOAuth.scopes],
+          },
+        }
+      : {}),
   },
   modules: ['@wxt-dev/module-react'],
 });

@@ -175,6 +175,78 @@ describe('background message router', () => {
     });
   });
 
+  it('routes auth status messages through the auth handler without returning tokens', async () => {
+    const router = createBackgroundMessageRouter({
+      logger: createLoggerSpy(),
+      runtime: createRuntime(),
+      handlers: {
+        'auth/status': async () => ({
+          configured: true,
+          status: 'connected',
+          scopes: ['https://www.googleapis.com/auth/drive.file'],
+          grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+          canConnect: false,
+          canDisconnect: true,
+          canRetry: false,
+          error: null,
+        }),
+      },
+    });
+
+    const response = await router({
+      requestId: 'request-8',
+      type: 'auth/status',
+      payload: {},
+    });
+
+    expect(response).toEqual({
+      requestId: 'request-8',
+      ok: true,
+      type: 'auth/status',
+      payload: {
+        configured: true,
+        status: 'connected',
+        scopes: ['https://www.googleapis.com/auth/drive.file'],
+        grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+        canConnect: false,
+        canDisconnect: true,
+        canRetry: false,
+        error: null,
+      },
+    });
+    expect(JSON.stringify(response)).not.toContain('token');
+  });
+
+  it('serializes auth connect failures with stable error codes', async () => {
+    const router = createBackgroundMessageRouter({
+      logger: createLoggerSpy(),
+      runtime: createRuntime(),
+      handlers: {
+        'auth/connect': () => {
+          throw new MessageRequestError(
+            'OAUTH_NOT_CONFIGURED',
+            'Google OAuth is not configured for this build.',
+          );
+        },
+      },
+    });
+
+    await expect(
+      router({
+        requestId: 'request-9',
+        type: 'auth/connect',
+        payload: {},
+      }),
+    ).resolves.toEqual({
+      requestId: 'request-9',
+      ok: false,
+      error: {
+        code: 'OAUTH_NOT_CONFIGURED',
+        message: 'Google OAuth is not configured for this build.',
+      },
+    });
+  });
+
   it('serializes collector scan failures without leaking raw API errors', async () => {
     const logger = createLoggerSpy();
     const router = createBackgroundMessageRouter({

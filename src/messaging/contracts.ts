@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { authSnapshotSchema } from '../auth/model';
 import { tabScanResultSchema, tabScanScopeSchema } from '../collector/tab-scan';
 
 const SECRET_PATTERN =
@@ -10,6 +11,22 @@ export const MESSAGE_ERROR_CODES = [
   'UNSUPPORTED_MESSAGE',
   'TIMEOUT',
   'INTERNAL_ERROR',
+  'AUTH_REQUIRED',
+  'AUTH_DENIED',
+  'AUTH_CANCELLED',
+  'TOKEN_EXPIRED',
+  'OAUTH_NOT_CONFIGURED',
+  'OAUTH_CLIENT_MISMATCH',
+  'INSUFFICIENT_SCOPE',
+  'NETWORK_ERROR',
+  'UNKNOWN',
+  'FILE_NOT_FOUND',
+  'RATE_LIMITED',
+  'QUOTA_EXCEEDED',
+  'REQUEST_TIMEOUT',
+  'INVALID_RESPONSE',
+  'GOOGLE_API_ERROR',
+  'CANCELLED',
 ] as const;
 
 export const messageErrorCodeSchema = z.enum(MESSAGE_ERROR_CODES);
@@ -38,6 +55,40 @@ export const collectorScanTabsRequestSchema = z
   })
   .strict();
 
+const authEmptyPayloadSchema = z.object({}).strict();
+
+export const authStatusRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('auth/status'),
+    payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
+export const authConnectRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('auth/connect'),
+    payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
+export const authDisconnectRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('auth/disconnect'),
+    payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
+export const authRetryRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('auth/retry'),
+    payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
 export const corePingResponsePayloadSchema = z
   .object({
     status: z.literal('ok'),
@@ -46,6 +97,7 @@ export const corePingResponsePayloadSchema = z
   .strict();
 
 export const collectorScanTabsResponsePayloadSchema = tabScanResultSchema;
+export const authSnapshotResponsePayloadSchema = authSnapshotSchema;
 
 export const runtimeMessageErrorSchema = z
   .object({
@@ -72,6 +124,42 @@ export const collectorScanTabsSuccessResponseSchema = z
   })
   .strict();
 
+export const authStatusSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('auth/status'),
+    payload: authSnapshotResponsePayloadSchema,
+  })
+  .strict();
+
+export const authConnectSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('auth/connect'),
+    payload: authSnapshotResponsePayloadSchema,
+  })
+  .strict();
+
+export const authDisconnectSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('auth/disconnect'),
+    payload: authSnapshotResponsePayloadSchema,
+  })
+  .strict();
+
+export const authRetrySuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('auth/retry'),
+    payload: authSnapshotResponsePayloadSchema,
+  })
+  .strict();
+
 export const runtimeMessageFailureResponseSchema = z
   .object({
     requestId: z.string().min(1),
@@ -83,31 +171,78 @@ export const runtimeMessageFailureResponseSchema = z
 export const runtimeMessageResponseSchema = z.union([
   corePingSuccessResponseSchema,
   collectorScanTabsSuccessResponseSchema,
+  authStatusSuccessResponseSchema,
+  authConnectSuccessResponseSchema,
+  authDisconnectSuccessResponseSchema,
+  authRetrySuccessResponseSchema,
   runtimeMessageFailureResponseSchema,
 ]);
 
-export type MessageErrorCode = z.infer<typeof messageErrorCodeSchema>;
 export type CorePingRequest = z.infer<typeof corePingRequestSchema>;
 export type CollectorScanTabsRequest = z.infer<
   typeof collectorScanTabsRequestSchema
 >;
+export type AuthStatusRequest = z.infer<typeof authStatusRequestSchema>;
+export type AuthConnectRequest = z.infer<typeof authConnectRequestSchema>;
+export type AuthDisconnectRequest = z.infer<typeof authDisconnectRequestSchema>;
+export type AuthRetryRequest = z.infer<typeof authRetryRequestSchema>;
+
+export type RuntimeMessageRequest =
+  | CorePingRequest
+  | CollectorScanTabsRequest
+  | AuthStatusRequest
+  | AuthConnectRequest
+  | AuthDisconnectRequest
+  | AuthRetryRequest;
+
 export type CorePingResponsePayload = z.infer<
   typeof corePingResponsePayloadSchema
 >;
 export type CollectorScanTabsResponsePayload = z.infer<
   typeof collectorScanTabsResponsePayloadSchema
 >;
-export type RuntimeMessageRequest = CorePingRequest | CollectorScanTabsRequest;
-export type RuntimeMessageError = z.infer<typeof runtimeMessageErrorSchema>;
+export type AuthSnapshotResponsePayload = z.infer<
+  typeof authSnapshotResponsePayloadSchema
+>;
+
+export type RuntimeSuccessPayloadByType = {
+  'core/ping': CorePingResponsePayload;
+  'collector/scan-tabs': CollectorScanTabsResponsePayload;
+  'auth/status': AuthSnapshotResponsePayload;
+  'auth/connect': AuthSnapshotResponsePayload;
+  'auth/disconnect': AuthSnapshotResponsePayload;
+  'auth/retry': AuthSnapshotResponsePayload;
+};
+
+export type RuntimeMessageSuccessResponse =
+  | z.infer<typeof corePingSuccessResponseSchema>
+  | z.infer<typeof collectorScanTabsSuccessResponseSchema>
+  | z.infer<typeof authStatusSuccessResponseSchema>
+  | z.infer<typeof authConnectSuccessResponseSchema>
+  | z.infer<typeof authDisconnectSuccessResponseSchema>
+  | z.infer<typeof authRetrySuccessResponseSchema>;
+
 export type CorePingSuccessResponse = z.infer<
   typeof corePingSuccessResponseSchema
 >;
 export type CollectorScanTabsSuccessResponse = z.infer<
   typeof collectorScanTabsSuccessResponseSchema
 >;
-export type RuntimeMessageSuccessResponse =
-  | CorePingSuccessResponse
-  | CollectorScanTabsSuccessResponse;
+export type AuthStatusSuccessResponse = z.infer<
+  typeof authStatusSuccessResponseSchema
+>;
+export type AuthConnectSuccessResponse = z.infer<
+  typeof authConnectSuccessResponseSchema
+>;
+export type AuthDisconnectSuccessResponse = z.infer<
+  typeof authDisconnectSuccessResponseSchema
+>;
+export type AuthRetrySuccessResponse = z.infer<
+  typeof authRetrySuccessResponseSchema
+>;
+
+export type MessageErrorCode = z.infer<typeof messageErrorCodeSchema>;
+export type RuntimeMessageError = z.infer<typeof runtimeMessageErrorSchema>;
 export type RuntimeMessageFailureResponse = z.infer<
   typeof runtimeMessageFailureResponseSchema
 >;
@@ -115,9 +250,10 @@ export type RuntimeMessageResponse = z.infer<
   typeof runtimeMessageResponseSchema
 >;
 
-type RuntimeSuccessPayloadByType = {
-  'core/ping': CorePingResponsePayload;
-  'collector/scan-tabs': CollectorScanTabsResponsePayload;
+export type MessageParseError = {
+  code: MessageErrorCode;
+  message: string;
+  requestId: string;
 };
 
 export class MessageRequestError extends Error {
@@ -129,12 +265,6 @@ export class MessageRequestError extends Error {
     this.code = code;
   }
 }
-
-type MessageParseError = {
-  code: 'INVALID_PAYLOAD' | 'UNSUPPORTED_MESSAGE';
-  message: string;
-  requestId: string;
-};
 
 function fallbackRequestId() {
   return 'invalid-request';
@@ -191,24 +321,30 @@ export function parseRuntimeMessageRequest(
     };
   }
 
-  if (envelope.data.type !== 'core/ping') {
-    if (envelope.data.type !== 'collector/scan-tabs') {
-      return {
-        success: false,
-        error: {
-          code: 'UNSUPPORTED_MESSAGE',
-          message: 'Unsupported runtime message.',
-          requestId: envelope.data.requestId,
-        },
-      };
-    }
+  const schemaByType = {
+    'core/ping': corePingRequestSchema,
+    'collector/scan-tabs': collectorScanTabsRequestSchema,
+    'auth/status': authStatusRequestSchema,
+    'auth/connect': authConnectRequestSchema,
+    'auth/disconnect': authDisconnectRequestSchema,
+    'auth/retry': authRetryRequestSchema,
+  } as const;
+
+  const requestSchema =
+    schemaByType[envelope.data.type as keyof typeof schemaByType];
+
+  if (!requestSchema) {
+    return {
+      success: false,
+      error: {
+        code: 'UNSUPPORTED_MESSAGE',
+        message: 'Unsupported runtime message.',
+        requestId: envelope.data.requestId,
+      },
+    };
   }
 
-  const schema =
-    envelope.data.type === 'core/ping'
-      ? corePingRequestSchema
-      : collectorScanTabsRequestSchema;
-  const request = schema.safeParse(envelope.data);
+  const request = requestSchema.safeParse(envelope.data);
 
   if (!request.success) {
     return {
@@ -249,9 +385,8 @@ export function createSuccessResponse<T extends RuntimeMessageRequest>(
     requestId: request.requestId,
     ok: true,
     type: request.type,
-    payload: payload as CorePingResponsePayload &
-      CollectorScanTabsResponsePayload,
-  };
+    payload: payload as RuntimeSuccessPayloadByType[T['type']],
+  } as RuntimeMessageSuccessResponse;
 }
 
 export function createErrorResponse(
@@ -284,6 +419,46 @@ export function createCollectorScanTabsRequest(
     requestId,
     type: 'collector/scan-tabs',
     payload,
+  };
+}
+
+export function createAuthStatusRequest(
+  requestId = createRequestId(),
+): AuthStatusRequest {
+  return {
+    requestId,
+    type: 'auth/status',
+    payload: {},
+  };
+}
+
+export function createAuthConnectRequest(
+  requestId = createRequestId(),
+): AuthConnectRequest {
+  return {
+    requestId,
+    type: 'auth/connect',
+    payload: {},
+  };
+}
+
+export function createAuthDisconnectRequest(
+  requestId = createRequestId(),
+): AuthDisconnectRequest {
+  return {
+    requestId,
+    type: 'auth/disconnect',
+    payload: {},
+  };
+}
+
+export function createAuthRetryRequest(
+  requestId = createRequestId(),
+): AuthRetryRequest {
+  return {
+    requestId,
+    type: 'auth/retry',
+    payload: {},
   };
 }
 

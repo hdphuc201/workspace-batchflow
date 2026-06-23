@@ -14,6 +14,11 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P03-T03 - Auth service`.
+- Added build-time Google OAuth config resolution, Chrome identity adapter abstractions, a background-only Google auth service, and typed runtime auth messaging for `auth/status`, `auth/connect`, `auth/disconnect`, and `auth/retry`.
+- Updated the extension manifest pipeline to add the `identity` permission and emit `oauth2` only when a valid client ID is configured, so CI and mock builds can stay unconfigured without embedding secrets.
+- Added auth service, messaging client, router, and background runtime coverage for connected/disconnected/not-configured states, consent cancellation/denial, token invalidation, worker restart resilience, and token-safe message payloads.
+
 - Completed `P03-T02 - Scope matrix`.
 - Rewrote `docs/API_SCOPES.md` into a least-privilege scope matrix with official source citations, Phase 3 request rationale, verification impact, and explicit deferrals for sensitive or restricted scopes.
 - Added `ADR-0012` to lock Phase 3 to `drive.file` only and defer email/profile or broad Drive access until a later phase proves the need.
@@ -69,6 +74,14 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `pnpm test -- src/auth/service.test.ts src/messaging/client.test.ts src/background/message-router.test.ts src/background/runtime.test.ts`: passed with 36 focused tests for auth service and runtime message behavior.
+- `pnpm run compile`: passed after `P03-T03`.
+- `pnpm check`: passed after `P03-T03`; 15 test files and 126 tests passed.
+- `pnpm run build`: passed after `P03-T03`.
+- Generated manifest review after `P03-T03`: `permissions` contains `sidePanel`, `tabs`, and `identity`; `oauth2` is omitted when no valid client ID is configured; no client secret is present.
+- `git diff --check`: passed after `P03-T03`.
+- Diff review: passed for `P03-T03`; auth logic stays in the background layer behind an identity adapter, access tokens stay out of runtime responses, and builds remain functional without real OAuth credentials.
 
 - `pnpm check`: passed after `P03-T02`; 14 test files and 112 tests passed.
 - `pnpm run build`: passed after `P03-T02`.
@@ -130,6 +143,8 @@ Main task status: `None`.
 
 ## Known failures
 
+- Without a valid local OAuth client ID in the environment, the generated manifest intentionally omits `oauth2`, and manual OAuth verification remains pending until the user configures development credentials.
+
 - `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
 - Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
@@ -141,7 +156,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T03 - Auth service`.
+Start `P03-T04 - Google API base client`.
 
 ## Resume instructions
 
