@@ -4,7 +4,7 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 implementation is complete through `P03-T06`, but the phase remains open until manual OAuth verification runs with a real local development client ID. `P04-T01` must stay blocked from promotion to `READY` until that manual verification passes.
+Phase 3 is complete and the next phase can begin. `P04-T01` is now `READY` and must be the next main task if work resumes.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -33,7 +33,7 @@ Phase 3 implementation is complete through `P03-T06`, but the phase remains open
 | P03-T04 | 3 | Google API base client | DONE | P03-T03 | Resilient Google API client, allowlisted host policy, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P04-T01 | 4 | Drive metadata adapter | TODO | P03-T06 | |
+| P04-T01 | 4 | Drive metadata adapter | READY | P03-T06 | Phase 3 Google OAuth and API client foundation is complete; manual OAuth verification passed; Phase 4 may start with the Drive metadata adapter |
 | P04-T02 | 4 | Google Picker integration | TODO | P04-T01 | |
 | P04-T03 | 4 | Sheets structure resolver | TODO | P04-T02 | |
 | P04-T04 | 4 | Docs tabs resolver | TODO | P04-T03 | |

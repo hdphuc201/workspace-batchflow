@@ -693,3 +693,23 @@
   - Phase 4 remains untouched.
 - Next:
   - Rebuild with the local client ID, confirm `manifest.oauth2` is present, and then rerun the manual OAuth checklist.
+
+## 2026-06-23 - Phase 3 closeout
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - Manual OAuth verification already completed successfully on the local development Chrome Extension client.
+  - `4a15098 fix(auth): load OAuth configuration into WXT manifest`.
+- Tasks completed:
+  - Marked Phase 3 `DONE`.
+  - Marked `P03-T01` through `P03-T06` as `DONE`.
+  - Marked `P04-T01 - Drive metadata adapter` as `READY`.
+  - Moved the current phase to Phase 4 with no current task.
+- Verification:
+  - Phase 3 manual OAuth checklist passed: connect, cancel, accept, disconnect, reconnect, reload side panel, restart browser, and tab collector coexistence checks all passed.
+  - Final manifest review confirmed `oauth2` is present, the client ID suffix is valid, the scope count is one, `identity` remains present, and no `client_secret` or `<all_urls>` entries exist.
+- Notes:
+  - The OAuth configuration fix remains in place and is now backed by tests and a successful real consent-flow verification.
+  - Phase 4 was not started in this turn.
+- Next:
+  - Start `P04-T01 - Drive metadata adapter`.

@@ -2,9 +2,9 @@
 
 ## Current phase
 
-Phase 3 - Google Cloud setup and authentication readiness.
+Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 2 is complete on branch `phase/02-tab-collector`. `P02-T01 - URL parser`, `P02-T02 - Scan tabs adapter`, `P02-T03 - Normalize and deduplicate`, `P02-T04 - Collector UI`, `P02-T05 - Output formatter`, `P02-T06 - Clipboard and download`, and `P02-T07 - Saved sessions` are complete.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete.
 
 ## Current task
 
@@ -13,6 +13,10 @@ None.
 Main task status: `None`.
 
 ## Completed this session
+
+- Completed Phase 3 and marked manual OAuth verification `PASSED`.
+- Confirmed the generated manifest now includes `oauth2` with `identity`, the Phase 3 `drive.file` scope, no `client_secret`, and no `<all_urls>`.
+- Prepared Phase 4 handoff by marking `P04-T01 - Drive metadata adapter` as `READY` and setting the exact next action to start that task.
 
 - Fixed the Phase 3 manifest OAuth configuration bug.
 - Moved manifest OAuth resolution into `manifest: () => ({ ... })` so WXT reads `.env*` before `oauth2` is generated.
@@ -104,13 +108,13 @@ Main task status: `None`.
 - `pnpm format:check`: passed during the Phase 3 quality gate.
 - `pnpm lint`: passed during the Phase 3 quality gate.
 - `pnpm typecheck`: passed during the Phase 3 quality gate.
-- `pnpm test`: passed during the Phase 3 quality gate; 18 test files and 160 tests passed.
+- `pnpm test`: passed during the Phase 3 quality gate; 20 test files and 175 tests passed.
 - `pnpm run compile`: passed during the Phase 3 quality gate.
 - `pnpm run build`: passed during the Phase 3 quality gate.
-- `pnpm check`: passed during the Phase 3 quality gate; 18 test files and 160 tests passed.
+- `pnpm check`: passed during the Phase 3 quality gate; 20 test files and 175 tests passed.
 - `git diff --check`: passed during the Phase 3 quality gate.
-- `rg -n "host_permissions|all_urls|oauth2|client_secret|identity" .output\\chrome-mv3\\manifest.json`: confirmed `identity` plus only the allowlisted Google API host permissions are present, with no `<all_urls>`, `oauth2`, or `client_secret` in the unconfigured build.
-- Local `.env.local` content is user-managed and was not inspected directly; manual OAuth verification remains pending until the extension is rebuilt locally with the developer's client ID after the manifest env-loading fix.
+- Generated manifest review after the final rebuild: `oauth2` configured `yes`, valid client ID suffix `yes`, scope count `1`, `identity` present `yes`, `client_secret` `no`, `<all_urls>` `no`.
+- Manual OAuth verification checklist passed locally against the development Chrome Extension client ID.
 - `rg -n "client_secret|refresh_token|access_token|Bearer [A-Za-z0-9._-]+" src entrypoints docs .env.example`: reviewed matching lines and confirmed hits are limited to documentation, redaction logic, and test fixtures; no real secrets or tokens are committed.
 - Diff review: passed for the Phase 3 closeout; the implementation stays within scope, does not leak access tokens to UI or storage, and does not start Phase 4 work.
 
@@ -204,9 +208,6 @@ Main task status: `None`.
 
 ## Known failures
 
-- Without a valid local OAuth client ID in the environment, the generated manifest intentionally omits `oauth2`, and manual OAuth verification remains pending until the user configures development credentials.
-- Phase 3 implementation is complete, but Phase 3 cannot be marked fully `DONE` until the manual OAuth checklist in `docs/GOOGLE_CLOUD_SETUP.md` is run against a real development client ID and extension ID.
-
 - `pnpm install` emitted a pnpm 10 warning that dependency build scripts for `esbuild` and `spawn-sync` were ignored. Compile and build still passed.
 - WXT dev mode auto-opened a browser during smoke; the WXT process was stopped and no repo WXT process remained.
 - Prettier ignores `docs/` and the master plan to avoid formatting churn in Phase 0 documentation; source/config files are still checked.
@@ -218,7 +219,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Rebuild the extension with the local `WXT_GOOGLE_OAUTH_CLIENT_ID`, confirm the generated manifest now contains `oauth2`, and then rerun the manual OAuth checklist in `docs/GOOGLE_CLOUD_SETUP.md`.
+Start `P04-T01 - Drive metadata adapter`.
 
 ## Resume instructions
 
@@ -227,5 +228,5 @@ Rebuild the extension with the local `WXT_GOOGLE_OAUTH_CLIENT_ID`, confirm the g
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Ensure `.env.local` sets `WXT_GOOGLE_OAUTH_CLIENT_ID` for the current extension ID without committing the file.
-7. Rebuild the extension, confirm `manifest.oauth2` exists, run the manual OAuth checklist, and only then decide whether Phase 3 can be marked fully `DONE` and `P04-T01` can move to `READY`.
+6. Start `P04-T01 - Drive metadata adapter` from branch `phase/03-google-integration`.
+7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.
