@@ -508,3 +508,26 @@
   - Scope selection is documented as pending the dedicated matrix task so the setup guide does not overstate current permissions.
 - Next:
   - Continue with `P03-T02 - Scope matrix`.
+
+## 2026-06-23 - P03-T02 Scope matrix
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T02` moved from `READY` to `IN_PROGRESS`.
+  - `P03-T01` checkpoint commit `9900281 docs(auth): add Google Cloud OAuth setup guide`.
+- Tasks completed:
+  - `P03-T02 - Scope matrix`.
+- Added:
+  - Replaced `docs/API_SCOPES.md` with a detailed least-privilege scope matrix covering Chrome permissions, `drive.file`, Drive metadata scopes, Docs/Sheets/Slides scopes, identity scopes, verification impact, and deferred review triggers.
+  - Added `docs/adr/ADR-0012-phase-3-oauth-scope-strategy.md` to lock Phase 3 to `drive.file` only and defer `identity.email`, OIDC scopes, and broad Drive or Workspace content scopes.
+  - Appended the ADR summary to `docs/DECISIONS.md`.
+- Verification:
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for least-privilege scope claims, verification impact wording, and explicit `drive.file` limitations before checkpoint.
+- Notes:
+  - The scope matrix intentionally does not claim that an open browser tab alone grants API access under `drive.file`.
+  - Auth UI and auth service must therefore work without user email/profile data and must support future scope expansion only when justified.
+- Next:
+  - Continue with `P03-T03 - Auth service`.

@@ -14,6 +14,10 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P03-T02 - Scope matrix`.
+- Rewrote `docs/API_SCOPES.md` into a least-privilege scope matrix with official source citations, Phase 3 request rationale, verification impact, and explicit deferrals for sensitive or restricted scopes.
+- Added `ADR-0012` to lock Phase 3 to `drive.file` only and defer email/profile or broad Drive access until a later phase proves the need.
+
 - Completed `P03-T01 - Google Cloud setup guide`.
 - Added `docs/GOOGLE_CLOUD_SETUP.md` with official Chrome and Google sources checked on 2026-06-23, separate development/production project guidance, extension-ID stability notes, Chrome Extension OAuth client guidance, least-privilege setup rules, manual verification steps, and troubleshooting.
 - Confirmed current official guidance still supports manifest `oauth2`, `chrome.identity`, extension-ID-bound OAuth clients, and `drive.file` as the recommended non-sensitive starting scope.
@@ -66,6 +70,11 @@ Main task status: `None`.
 
 ## Verification
 
+- `pnpm check`: passed after `P03-T02`; 14 test files and 112 tests passed.
+- `pnpm run build`: passed after `P03-T02`.
+- `git diff --check`: passed after `P03-T02`.
+- Diff review: passed for `P03-T02`; scope claims stay within official Chrome and Google documentation, avoid unjustified broad Drive access, and explicitly document the remaining `drive.file` limitation for tab-discovered files.
+
 - `git status --short --branch`: confirmed branch `phase/03-google-integration` with a clean worktree before starting edits.
 - `git log -10 --oneline`: confirmed Phase 2 tip `a0f33f5 Merge pull request #2 from hdphuc201/phase/02-tab-collector`.
 - `git branch --show-current`: confirmed the active branch is `phase/03-google-integration`.
@@ -116,6 +125,7 @@ Main task status: `None`.
 
 - `ADR-0007`: validated runtime message envelopes.
 - `ADR-0008`: versioned storage adapters with managed extension stores.
+- `ADR-0012`: Phase 3 uses only `drive.file` and defers broader Google OAuth scopes.
 - No additional Phase 1 review ADR was required.
 
 ## Known failures
@@ -131,7 +141,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T02 - Scope matrix`.
+Start `P03-T03 - Auth service`.
 
 ## Resume instructions
 

@@ -69,3 +69,4 @@ After Phase 1 scaffold, expected quality commands include format check, lint, ty
 | Area | Verification | Status | Evidence |
 |---|---|---|---|
 | Google Cloud setup guide | Official documentation review; `pnpm check`, `pnpm run build`, `git diff --check` | PASSED | `docs/GOOGLE_CLOUD_SETUP.md` records the 2026-06-23 Chrome and Google source set, keeps secrets out of repo guidance, and documents extension-ID-bound OAuth setup plus manual verification steps |
+| OAuth scope matrix | Official documentation review; `pnpm check`, `pnpm run build`, `git diff --check` | PASSED | `docs/API_SCOPES.md` and `docs/adr/ADR-0012-phase-3-oauth-scope-strategy.md` keep Phase 3 on `drive.file` only, defer `identity.email`, and document verification impact plus `drive.file` limitations |
