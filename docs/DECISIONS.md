@@ -99,3 +99,11 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Decision: Request only `https://www.googleapis.com/auth/drive.file` in Phase 3, and defer `identity.email`, OIDC scopes, Docs/Sheets/Slides sensitive scopes, and Drive restricted scopes until a later phase proves they are necessary.
 - Consequences: Phase 3 auth UI cannot depend on user email or profile data, manifest scopes stay narrow, and Phase 4 must explicitly validate whether `drive.file` is sufficient for tab-discovered file access before requesting broader scopes.
 - ADR: `docs/adr/ADR-0012-phase-3-oauth-scope-strategy.md`
+
+## Testing decision - Keep Google API mocks local and dependency-free
+
+- Date: 2026-06-23
+- Status: Accepted
+- Context: Phase 3 needs deterministic auth and Google API fixtures for background/service tests, but the current architecture already injects `fetch` and identity adapters directly.
+- Decision: Use in-repo fixture and mock helpers instead of adding MSW in Phase 3.
+- Consequences: Tests stay dependency-light, background requests remain easy to simulate in Vitest, and later phases can reuse the same fixtures without introducing browser-service-worker mocking complexity unless new requirements justify it.

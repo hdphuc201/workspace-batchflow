@@ -586,3 +586,29 @@
   - No Drive metadata, Sheets, Docs, or Slides business adapters were added in this task.
 - Next:
   - Continue with `P03-T05 - Mock server and fixtures`.
+
+## 2026-06-23 - P03-T05 Mock server and fixtures
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T05` moved from `READY` to implementation after `P03-T04`.
+  - `P03-T04` checkpoint commit `81cb9fb feat(google): add resilient Google API client`.
+- Tasks completed:
+  - `P03-T05 - Mock server and fixtures`.
+- Added:
+  - `src/google/fixtures.ts` with representative auth, Drive, Sheets, Docs, and Slides fixtures plus lightweight validation schemas.
+  - `src/google/mock.ts` with deterministic identity and fetch mock helpers for auth and Google API scenarios, including rate limits and binary export responses.
+  - `src/google/mock.test.ts` coverage for fixture parsing, auth scenario switching, binary responses, handler reset behavior, and cross-instance state isolation.
+  - A decision-log entry documenting why Phase 3 keeps Google mocks local and dependency-free instead of adding MSW.
+- Verification:
+  - `pnpm test -- src/google/mock.test.ts src/google/client.test.ts src/auth/service.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `git diff --check`.
+  - Diff review for deterministic fixture data, no real content or tokens, resettable mock state, and no added network-mocking dependency before checkpoint.
+- Notes:
+  - The new fixtures are representative and phase-safe; they do not implement any Phase 4 business adapter.
+  - The mock harness is ready to be reused by the upcoming auth UI tests and later Google adapter tests.
+- Next:
+  - Continue with `P03-T06 - Auth UI`.

@@ -14,6 +14,10 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P03-T05 - Mock server and fixtures`.
+- Added representative auth, Drive, Sheets, Docs, and Slides fixtures plus dependency-free identity and fetch mock helpers for deterministic Phase 3 and later Google tests.
+- Recorded the testing decision to keep Google mocks local and dependency-free instead of adding MSW in Phase 3.
+
 - Completed `P03-T04 - Google API base client`.
 - Added an allowlisted Google API HTTP client with typed endpoints, bounded retry/backoff, timeout and external cancellation handling, one-time 401 token refresh, redacted logging, and JSON/binary/empty-response foundations.
 - Updated manifest generation to emit only the specific Google API host permissions required for Drive, Docs, Sheets, and Slides endpoints, with no `<all_urls>` and no client secret.
@@ -79,6 +83,13 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `pnpm test -- src/google/mock.test.ts src/google/client.test.ts src/auth/service.test.ts`: passed with 33 focused tests for fixtures, mock harness behavior, auth mocks, and Google API client integration with the new helpers.
+- `pnpm run compile`: passed after `P03-T05`.
+- `pnpm check`: passed after `P03-T05`; 17 test files and 149 tests passed.
+- `pnpm run build`: passed after `P03-T05`.
+- `git diff --check`: passed after `P03-T05`.
+- Diff review: passed for `P03-T05`; fixtures contain no real user content or tokens, mock state resets cleanly, and the harness stays local without introducing network interception dependencies.
 
 - `pnpm test -- src/google/client.test.ts`: passed with 17 focused tests for the Google API client foundation.
 - `pnpm run compile`: passed after `P03-T04`.
@@ -169,7 +180,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T05 - Mock server and fixtures`.
+Start `P03-T06 - Auth UI`.
 
 ## Resume instructions
 
