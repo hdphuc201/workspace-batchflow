@@ -1,6 +1,7 @@
 import { defineConfig } from 'wxt';
 
 import { resolveGoogleOAuthBuildConfig } from './src/auth/config';
+import { GOOGLE_API_HOST_PERMISSIONS } from './src/google/client';
 
 const googleOAuth = resolveGoogleOAuthBuildConfig(process.env);
 
@@ -19,6 +20,7 @@ export default defineConfig({
     action: {
       default_title: 'Workspace BatchFlow',
     },
+    host_permissions: [...GOOGLE_API_HOST_PERMISSIONS],
     permissions: ['sidePanel', 'tabs', 'identity'],
     ...(googleOAuth.clientId
       ? {

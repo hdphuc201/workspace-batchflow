@@ -14,6 +14,11 @@ Main task status: `None`.
 
 ## Completed this session
 
+- Completed `P03-T04 - Google API base client`.
+- Added an allowlisted Google API HTTP client with typed endpoints, bounded retry/backoff, timeout and external cancellation handling, one-time 401 token refresh, redacted logging, and JSON/binary/empty-response foundations.
+- Updated manifest generation to emit only the specific Google API host permissions required for Drive, Docs, Sheets, and Slides endpoints, with no `<all_urls>` and no client secret.
+- Added focused Google API client coverage for JSON, binary, empty responses, timeout, cancellation, 401 refresh, repeated 401 stop, 403 insufficient scope, 404, 429 `Retry-After`, 500 retry, malformed JSON, network failure, redacted logging, and non-allowlisted host rejection.
+
 - Completed `P03-T03 - Auth service`.
 - Added build-time Google OAuth config resolution, Chrome identity adapter abstractions, a background-only Google auth service, and typed runtime auth messaging for `auth/status`, `auth/connect`, `auth/disconnect`, and `auth/retry`.
 - Updated the extension manifest pipeline to add the `identity` permission and emit `oauth2` only when a valid client ID is configured, so CI and mock builds can stay unconfigured without embedding secrets.
@@ -74,6 +79,14 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `pnpm test -- src/google/client.test.ts`: passed with 17 focused tests for the Google API client foundation.
+- `pnpm run compile`: passed after `P03-T04`.
+- `pnpm check`: passed after `P03-T04`; 16 test files and 143 tests passed.
+- `pnpm run build`: passed after `P03-T04`.
+- Generated manifest review after `P03-T04`: `host_permissions` contains only `https://www.googleapis.com/*`, `https://drive.googleapis.com/*`, `https://docs.googleapis.com/*`, `https://sheets.googleapis.com/*`, and `https://slides.googleapis.com/*`; `permissions` contains `sidePanel`, `tabs`, and `identity`; no `<all_urls>`, `oauth2`, or `client_secret` entries are present in the unconfigured build.
+- `git diff --check`: passed after `P03-T04`.
+- Diff review: passed for `P03-T04`; the client only accepts allowlisted Google hosts, avoids arbitrary URL fetches, keeps retry bounded, and does not log authorization headers or document bodies.
 
 - `pnpm test -- src/auth/service.test.ts src/messaging/client.test.ts src/background/message-router.test.ts src/background/runtime.test.ts`: passed with 36 focused tests for auth service and runtime message behavior.
 - `pnpm run compile`: passed after `P03-T03`.
@@ -156,7 +169,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P03-T04 - Google API base client`.
+Start `P03-T05 - Mock server and fixtures`.
 
 ## Resume instructions
 

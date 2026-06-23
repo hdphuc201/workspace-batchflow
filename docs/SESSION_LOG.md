@@ -560,3 +560,29 @@
   - The service currently supports auth state and token retrieval only; Google API HTTP behavior remains deferred to `P03-T04`.
 - Next:
   - Continue with `P03-T04 - Google API base client`.
+
+## 2026-06-23 - P03-T04 Google API base client
+
+- Started from:
+  - Branch `phase/03-google-integration`.
+  - `P03-T04` moved from `READY` to `IN_PROGRESS`.
+  - `P03-T03` checkpoint commit `e6b18ab feat(auth): add Google OAuth service`.
+- Tasks completed:
+  - `P03-T04 - Google API base client`.
+- Added:
+  - `src/google/client.ts` as a background-only Google API foundation with typed endpoint objects, host allowlisting, bearer token injection, timeout and cancellation handling, bounded exponential backoff with jitter, `Retry-After` support, one-time 401 refresh, and safe error mapping.
+  - `src/google/client.test.ts` coverage for JSON, binary, empty response, timeout, cancel, 401 refresh, repeated 401 failure, 403 insufficient scope, 404, 429 retry, 500 retry, non-idempotent no-retry, network failure, malformed JSON, log redaction, and host allowlist rejection.
+  - `wxt.config.ts` host permission generation limited to `www.googleapis.com`, `drive.googleapis.com`, `docs.googleapis.com`, `sheets.googleapis.com`, and `slides.googleapis.com`.
+- Verification:
+  - `pnpm test -- src/google/client.test.ts`.
+  - `pnpm run compile`.
+  - `pnpm check`.
+  - `pnpm run build`.
+  - `rg -n "host_permissions|all_urls|oauth2|client_secret|identity" .output\\chrome-mv3\\manifest.json`.
+  - `git diff --check`.
+  - Diff review for allowlisted hosts only, bounded retry logic, 401 refresh limit, safe cancellation, and redacted logging before checkpoint.
+- Notes:
+  - The generated manifest now includes only the required Google API host permissions and still omits `oauth2` when no valid client ID is configured locally.
+  - No Drive metadata, Sheets, Docs, or Slides business adapters were added in this task.
+- Next:
+  - Continue with `P03-T05 - Mock server and fixtures`.
