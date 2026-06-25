@@ -1,0 +1,611 @@
+import { z } from 'zod';
+
+export const PUBLIC_WORKSPACE_KINDS = [
+  'google-docs',
+  'google-sheets',
+  'google-slides',
+] as const;
+
+export type PublicWorkspaceKind = (typeof PUBLIC_WORKSPACE_KINDS)[number];
+
+export type PublicWorkspaceResolutionStatus =
+  | 'public-file'
+  | 'file-not-public'
+  | 'file-not-found'
+  | 'bridge-unavailable'
+  | 'unsupported-url';
+
+export type PublicWorkspaceResolution = {
+  message: string | null;
+  mode: 'public';
+  status: PublicWorkspaceResolutionStatus;
+};
+
+export type PublicWorkspaceFileSummary = {
+  fileId: string;
+  isReadOnly: boolean;
+  kind: PublicWorkspaceKind;
+  title: string;
+  webViewLink: string;
+};
+
+export type PublicWorkspaceResolveSuccess = {
+  file: PublicWorkspaceFileSummary;
+  ok: true;
+  resolution: PublicWorkspaceResolution;
+  structure: unknown;
+};
+
+export type PublicWorkspaceResolveFailure = {
+  error: {
+    code: PublicWorkspaceResolutionStatus;
+    message: string;
+  };
+  ok: false;
+  resolution: PublicWorkspaceResolution;
+};
+
+export type PublicWorkspaceResolveResult =
+  | PublicWorkspaceResolveSuccess
+  | PublicWorkspaceResolveFailure;
+
+export type PublicWorkspaceResolveInput = {
+  apiKey?: string;
+  fileId: string;
+  kind: PublicWorkspaceKind;
+  sourceUrl?: string;
+};
+
+const docsTabApiSchema: z.ZodType<DocsTabApiNode> = z.lazy(() =>
+  z
+    .object({
+      childTabs: z.array(docsTabApiSchema).optional(),
+      tabId: z.string().min(1),
+      title: z.string().min(1).optional(),
+    })
+    .passthrough(),
+);
+
+const docsDocumentApiSchema = z
+  .object({
+    documentId: z.string().min(1),
+    tabs: z.array(docsTabApiSchema).optional(),
+    title: z.string().min(1).optional(),
+  })
+  .passthrough();
+
+const sheetGridPropertiesSchema = z
+  .object({
+    columnCount: z.number().int().nonnegative().optional(),
+    rowCount: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+
+const sheetPropertiesSchema = z
+  .object({
+    gridProperties: sheetGridPropertiesSchema.optional(),
+    hidden: z.boolean().optional(),
+    index: z.number().int().nonnegative(),
+    sheetId: z.number().int().nonnegative(),
+    sheetType: z.string().min(1).optional(),
+    title: z.string().min(1),
+  })
+  .strict();
+
+const spreadsheetApiSchema = z
+  .object({
+    namedRanges: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1),
+            namedRangeId: z.string().min(1),
+            range: z
+              .object({
+                sheetId: z.number().int().nonnegative().optional(),
+              })
+              .strict()
+              .optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    properties: z
+      .object({
+        title: z.string().min(1),
+      })
+      .strict(),
+    sheets: z
+      .array(
+        z
+          .object({
+            properties: sheetPropertiesSchema,
+          })
+          .strict(),
+      )
+      .optional(),
+    spreadsheetId: z.string().min(1),
+  })
+  .strict();
+
+const slidesApiSchema = z
+  .object({
+    presentationId: z.string().min(1),
+    slides: z
+      .array(
+        z
+          .object({
+            notesPage: z
+              .object({
+                objectId: z.string().min(1).optional(),
+              })
+              .passthrough()
+              .optional(),
+            objectId: z.string().min(1),
+            slideProperties: z
+              .object({
+                notesPageId: z.string().min(1).optional(),
+              })
+              .passthrough()
+              .optional(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+    title: z.string().min(1).optional(),
+  })
+  .passthrough();
+
+type DocsTabApiNode = {
+  childTabs?: readonly DocsTabApiNode[] | undefined;
+  tabId: string;
+  title?: string | undefined;
+};
+
+type PublicDocsTabNode = {
+  children: PublicDocsTabNode[];
+  depth: number;
+  id: string;
+  index: number;
+  isActive: boolean;
+  isLegacyFallback: boolean;
+  parentId: string | null;
+  tabId: string;
+  title: string;
+  webViewLink: string;
+};
+
+function createResolution(
+  status: PublicWorkspaceResolutionStatus,
+  message: string | null,
+): PublicWorkspaceResolution {
+  return {
+    message,
+    mode: 'public',
+    status,
+  };
+}
+
+function buildPublicUrl(
+  apiKey: string,
+  host:
+    | 'docs.googleapis.com'
+    | 'sheets.googleapis.com'
+    | 'slides.googleapis.com',
+  path: string,
+  query: Record<string, string>,
+) {
+  const url = new URL(`https://${host}${path}`);
+  for (const [key, value] of Object.entries(query)) {
+    url.searchParams.set(key, value);
+  }
+  url.searchParams.set('key', apiKey);
+  return url;
+}
+
+function normalizeTitle(title: string | undefined, fallback: string) {
+  const trimmed = title?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : fallback;
+}
+
+function createDocsWebViewLink(documentId: string, tabId?: string) {
+  const baseUrl = `https://docs.google.com/document/d/${encodeURIComponent(
+    documentId,
+  )}/edit`;
+  return tabId ? `${baseUrl}?tab=${encodeURIComponent(tabId)}` : baseUrl;
+}
+
+function createSheetWebViewLink(spreadsheetId: string, sheetId: number) {
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+    spreadsheetId,
+  )}/edit#gid=${encodeURIComponent(String(sheetId))}`;
+}
+
+function createPresentationWebViewLink(
+  presentationId: string,
+  slideId?: string,
+) {
+  const baseUrl = `https://docs.google.com/presentation/d/${encodeURIComponent(
+    presentationId,
+  )}/edit`;
+  return slideId
+    ? `${baseUrl}#slide=id.${encodeURIComponent(slideId)}`
+    : baseUrl;
+}
+
+function parseActiveTabId(sourceUrl?: string): string | null {
+  if (!sourceUrl) {
+    return null;
+  }
+
+  try {
+    const url = new URL(sourceUrl);
+    const tab = url.searchParams.get('tab');
+    return tab && tab.trim().length > 0 ? tab : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseActiveSheetId(sourceUrl?: string): number | null {
+  if (!sourceUrl) {
+    return null;
+  }
+
+  try {
+    const url = new URL(sourceUrl);
+    const hash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
+    const params = new URLSearchParams(hash);
+    const gid = params.get('gid') ?? url.searchParams.get('gid');
+    if (!gid) {
+      return null;
+    }
+
+    const activeSheetId = Number(gid);
+    return Number.isInteger(activeSheetId) && activeSheetId >= 0
+      ? activeSheetId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseActiveSlideId(sourceUrl?: string): string | null {
+  if (!sourceUrl) {
+    return null;
+  }
+
+  try {
+    const url = new URL(sourceUrl);
+    const hash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
+    const params = new URLSearchParams(hash);
+    const slide = params.get('slide');
+    if (!slide || !slide.startsWith('id.')) {
+      return null;
+    }
+    return slide.slice(3);
+  } catch {
+    return null;
+  }
+}
+
+function createDocsNode(
+  node: DocsTabApiNode,
+  options: {
+    activeTabId: string | null;
+    documentId: string;
+    isLegacyFallback: boolean;
+    parentId: string | null;
+    siblingIndex: number;
+    depth: number;
+  },
+): PublicDocsTabNode {
+  const tabId = node.tabId.trim();
+  const title = normalizeTitle(node.title, 'Untitled tab');
+  const children = (node.childTabs ?? []).map((child, index) =>
+    createDocsNode(child, {
+      ...options,
+      parentId: `tab:${tabId}`,
+      siblingIndex: index,
+      depth: options.depth + 1,
+    }),
+  );
+
+  return {
+    children,
+    depth: options.depth,
+    id: `tab:${tabId}`,
+    index: options.siblingIndex,
+    isActive: options.activeTabId === tabId,
+    isLegacyFallback: options.isLegacyFallback,
+    parentId: options.parentId,
+    tabId,
+    title,
+    webViewLink: createDocsWebViewLink(options.documentId, tabId),
+  };
+}
+
+function createDocsStructure(
+  data: z.infer<typeof docsDocumentApiSchema>,
+  sourceUrl?: string,
+) {
+  const activeTabId = parseActiveTabId(sourceUrl);
+  const tabs = (data.tabs ?? [])
+    .map((tab, index) =>
+      createDocsNode(tab, {
+        activeTabId,
+        depth: 0,
+        documentId: data.documentId,
+        isLegacyFallback: false,
+        parentId: null,
+        siblingIndex: index,
+      }),
+    )
+    .filter((tab) => tab.tabId.trim().length > 0);
+
+  const title = normalizeTitle(data.title, 'Untitled document');
+  return {
+    activeTabId,
+    documentId: data.documentId,
+    isLegacyFallback: tabs.length === 0,
+    isReadOnly: true,
+    tabs:
+      tabs.length > 0
+        ? tabs
+        : [
+            {
+              children: [],
+              depth: 0,
+              id: `document:${data.documentId}`,
+              index: 0,
+              isActive: activeTabId === null,
+              isLegacyFallback: true,
+              parentId: null,
+              tabId: data.documentId,
+              title,
+              webViewLink: createDocsWebViewLink(data.documentId),
+            },
+          ],
+    title,
+    webViewLink: createDocsWebViewLink(data.documentId),
+  };
+}
+
+function createSheetsStructure(
+  data: z.infer<typeof spreadsheetApiSchema>,
+  sourceUrl?: string,
+) {
+  const activeSheetId = parseActiveSheetId(sourceUrl);
+  const sheets = [...(data.sheets ?? [])]
+    .sort((left, right) => left.properties.index - right.properties.index)
+    .map(({ properties }) => ({
+      columnCount: properties.gridProperties?.columnCount ?? null,
+      id: `sheet:${properties.sheetId}`,
+      index: properties.index,
+      isActive: activeSheetId === properties.sheetId,
+      isHidden: properties.hidden ?? false,
+      rowCount: properties.gridProperties?.rowCount ?? null,
+      sheetId: properties.sheetId,
+      sheetType: properties.sheetType ?? 'GRID',
+      title: properties.title,
+      webViewLink: createSheetWebViewLink(
+        data.spreadsheetId,
+        properties.sheetId,
+      ),
+    }));
+
+  return {
+    activeSheetId,
+    isReadOnly: true,
+    namedRanges: (data.namedRanges ?? []).map((namedRange) => ({
+      name: namedRange.name,
+      namedRangeId: namedRange.namedRangeId,
+      sheetId: namedRange.range?.sheetId ?? null,
+    })),
+    sheets,
+    spreadsheetId: data.spreadsheetId,
+    title: data.properties.title,
+  };
+}
+
+function createSlideItem(
+  slide: NonNullable<z.infer<typeof slidesApiSchema>['slides']>[number],
+  options: {
+    activeSlideId: string | null;
+    index: number;
+    presentationId: string;
+  },
+) {
+  const objectId = slide.objectId.trim();
+  const slideNumber = options.index + 1;
+  return {
+    hasNotes: Boolean(slide.notesPage || slide.slideProperties?.notesPageId),
+    id: `slide:${objectId}`,
+    index: options.index,
+    isActive: options.activeSlideId === objectId,
+    number: slideNumber,
+    objectId,
+    slideProperties: slide.slideProperties
+      ? {
+          notesPageId: slide.slideProperties.notesPageId,
+        }
+      : null,
+    thumbnailStatus: 'lazy' as const,
+    title: `Slide ${slideNumber}`,
+    webViewLink: createPresentationWebViewLink(
+      options.presentationId,
+      objectId,
+    ),
+  };
+}
+
+function createSlidesStructure(
+  data: z.infer<typeof slidesApiSchema>,
+  sourceUrl?: string,
+) {
+  const activeSlideId = parseActiveSlideId(sourceUrl);
+  const slides = (data.slides ?? []).map((slide, index) =>
+    createSlideItem(slide, {
+      activeSlideId,
+      index,
+      presentationId: data.presentationId,
+    }),
+  );
+
+  return {
+    activeSlideId,
+    isReadOnly: true,
+    presentationId: data.presentationId,
+    slides,
+    title: normalizeTitle(data.title, 'Untitled presentation'),
+    webViewLink: createPresentationWebViewLink(data.presentationId),
+  };
+}
+
+async function fetchPublicJson<T>(url: URL): Promise<T> {
+  const response = await fetch(url.toString(), {
+    headers: {
+      accept: 'application/json',
+    },
+  });
+
+  const payload = (await response.json()) as T;
+  if (!response.ok) {
+    throw new Error(
+      `Public Google API request failed with status ${response.status}.`,
+    );
+  }
+
+  return payload;
+}
+
+export async function resolvePublicWorkspaceFile(
+  input: PublicWorkspaceResolveInput,
+): Promise<PublicWorkspaceResolveResult> {
+  if (!input.apiKey?.trim()) {
+    return {
+      ok: false,
+      error: {
+        code: 'bridge-unavailable',
+        message: 'Public Workspace resolver is not configured.',
+      },
+      resolution: createResolution(
+        'bridge-unavailable',
+        'Public Workspace resolver is not configured.',
+      ),
+    };
+  }
+
+  try {
+    switch (input.kind) {
+      case 'google-docs': {
+        const payload = await fetchPublicJson<
+          z.infer<typeof docsDocumentApiSchema>
+        >(
+          buildPublicUrl(
+            input.apiKey,
+            'docs.googleapis.com',
+            `/v1/documents/${encodeURIComponent(input.fileId)}`,
+            {
+              fields: 'documentId,tabs,title',
+              includeTabsContent: 'true',
+            },
+          ),
+        );
+        const parsed = docsDocumentApiSchema.parse(payload);
+        return {
+          file: {
+            fileId: parsed.documentId,
+            isReadOnly: true,
+            kind: 'google-docs',
+            title: normalizeTitle(parsed.title, 'Untitled document'),
+            webViewLink: createDocsWebViewLink(parsed.documentId),
+          },
+          ok: true,
+          resolution: createResolution('public-file', null),
+          structure: createDocsStructure(parsed, input.sourceUrl),
+        };
+      }
+      case 'google-sheets': {
+        const payload = await fetchPublicJson<
+          z.infer<typeof spreadsheetApiSchema>
+        >(
+          buildPublicUrl(
+            input.apiKey,
+            'sheets.googleapis.com',
+            `/v4/spreadsheets/${encodeURIComponent(input.fileId)}`,
+            {
+              fields:
+                'spreadsheetId,properties(title),sheets(properties(sheetId,title,index,hidden,sheetType,gridProperties(rowCount,columnCount))),namedRanges(namedRangeId,name,range(sheetId))',
+            },
+          ),
+        );
+        const parsed = spreadsheetApiSchema.parse(payload);
+        return {
+          file: {
+            fileId: parsed.spreadsheetId,
+            isReadOnly: true,
+            kind: 'google-sheets',
+            title: parsed.properties.title,
+            webViewLink: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+              parsed.spreadsheetId,
+            )}/edit`,
+          },
+          ok: true,
+          resolution: createResolution('public-file', null),
+          structure: createSheetsStructure(parsed, input.sourceUrl),
+        };
+      }
+      case 'google-slides': {
+        const payload = await fetchPublicJson<z.infer<typeof slidesApiSchema>>(
+          buildPublicUrl(
+            input.apiKey,
+            'slides.googleapis.com',
+            `/v1/presentations/${encodeURIComponent(input.fileId)}`,
+            {
+              fields:
+                'presentationId,title,slides(objectId,slideProperties,notesPage)',
+            },
+          ),
+        );
+        const parsed = slidesApiSchema.parse(payload);
+        return {
+          file: {
+            fileId: parsed.presentationId,
+            isReadOnly: true,
+            kind: 'google-slides',
+            title: normalizeTitle(parsed.title, 'Untitled presentation'),
+            webViewLink: createPresentationWebViewLink(parsed.presentationId),
+          },
+          ok: true,
+          resolution: createResolution('public-file', null),
+          structure: createSlidesStructure(parsed, input.sourceUrl),
+        };
+      }
+      default:
+        return {
+          ok: false,
+          error: {
+            code: 'unsupported-url',
+            message: 'Unsupported Workspace URL.',
+          },
+          resolution: createResolution(
+            'unsupported-url',
+            'Unsupported Workspace URL.',
+          ),
+        };
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Public file is not accessible.';
+    const status = /404/.test(message) ? 'file-not-found' : 'file-not-public';
+    return {
+      ok: false,
+      error: {
+        code: status,
+        message,
+      },
+      resolution: createResolution(status, message),
+    };
+  }
+}

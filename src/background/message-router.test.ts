@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageRequestError } from '../messaging/contracts';
 
@@ -21,6 +21,10 @@ function createRuntime(): Pick<RuntimeApi, 'getManifest'> {
 }
 
 describe('background message router', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('returns a health response for valid ping messages', async () => {
     const logger = createLoggerSpy();
     const router = createBackgroundMessageRouter({
@@ -215,6 +219,91 @@ describe('background message router', () => {
       },
     });
     expect(JSON.stringify(response)).not.toContain('token');
+  });
+
+  it('resolves browser-tab Workspace files through the public bridge when OAuth is unavailable', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe(
+        'https://bridge.example/api/public/workspace/resolve',
+      );
+
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          file: {
+            fileId: 'doc-1',
+            isReadOnly: true,
+            kind: 'google-docs',
+            title: 'Public Doc',
+            webViewLink: 'https://docs.google.com/document/d/doc-1/edit',
+          },
+          resolution: {
+            mode: 'public',
+            status: 'public-file',
+            message: null,
+          },
+          structure: {
+            activeTabId: 'tab-root-1',
+            documentId: 'doc-1',
+            isLegacyFallback: false,
+            isReadOnly: true,
+            tabs: [],
+            title: 'Public Doc',
+            webViewLink: 'https://docs.google.com/document/d/doc-1/edit',
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: {
+        publicUrl: 'https://bridge.example',
+      },
+      runtime: {
+        getManifest: () => ({ version: '0.0.0' }),
+        id: 'ext-123',
+        lastError: null,
+      },
+    });
+
+    const response = await router({
+      requestId: 'request-public-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'doc-1',
+        source: 'browser-tab',
+        sourceUrl: 'https://docs.google.com/document/d/doc-1/edit',
+      },
+    });
+
+    expect(response).toMatchObject({
+      requestId: 'request-public-1',
+      ok: true,
+      type: 'explorer/resolve-file',
+      payload: {
+        drive: {
+          ok: true,
+          metadata: {
+            fileId: 'doc-1',
+            kind: 'google-docs',
+            isReadOnly: true,
+          },
+        },
+        resolution: {
+          mode: 'public',
+          status: 'public-file',
+          message: null,
+        },
+        structure: {
+          ok: true,
+          kind: 'google-docs',
+        },
+      },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('serializes auth connect failures with stable error codes', async () => {

@@ -10,7 +10,12 @@ Accepted as the implementation path for `P04-T02`, with deployment and manual ve
 
 ## Context
 
-Phase 4 needs a user-driven file-selection flow that can authorize individual Google Docs, Sheets, and Slides files for `drive.file` access.
+Phase 4 needs two distinct capabilities:
+
+- browser-tab resolution for Docs, Sheets, and Slides files the signed-in user can already view;
+- a user-driven file-selection flow for additional Drive files that are not already discoverable from browser tabs.
+
+Manual testing on 2026-06-25 confirmed that `drive.file` alone does not satisfy the browser-tab requirement. Picker-selected files can resolve under `drive.file`, but tab-discovered Workspace files often cannot.
 
 The current repository and user constraints require all of the following:
 
@@ -99,11 +104,21 @@ Do not implement Google Picker directly inside the MV3 extension UI in `P04-T02`
 
 Instead:
 
+- Treat browser-tab resolution and Picker as separate authorization paths.
+- Use product-specific read-only extension scopes for authenticated browser-tab resolution:
+  - `documents.readonly`
+  - `spreadsheets.readonly`
+  - `presentations.readonly`
+- Keep `drive.file` for Picker-selected files and app-scoped Drive access.
+- Use the hosted bridge for two narrow responsibilities only:
+  - Picker flow orchestration;
+  - optional public Workspace resolution for validated canonical Docs, Sheets, and Slides file IDs.
 - Keep the extension-side `FileSelectionProvider` abstraction and typed background messaging.
 - Use a hosted companion bridge as the only approved Phase 4 architecture for Picker.
 - Keep all authorization-code exchange and secrets on the hosted bridge, not in the extension.
 - Allow the Explorer UI to show a configured Picker state only when `WXT_PICKER_BRIDGE_PUBLIC_URL` is configured.
 - Keep browser-tab collection functional when the bridge is not configured.
+- Do not present Picker as the only solution for every scanned browser-tab file.
 - Do not mark `P04-T02` `DONE` until deployed verification proves the selected architecture can resolve picked files safely and without leaking secrets.
 - For deployed environments, require shared durable session storage rather than process memory.
 - Keep bridge CORS and host access on exact allowlists only; no wildcard origin or host permission is permitted.
@@ -111,7 +126,11 @@ Instead:
 
 ## Consequences
 
-- `P04-T02` is no longer blocked on repository implementation alone.
-- `P04-T02` is now blocked on deployment, credentials, and manual verification.
-- The current repository state is `IMPLEMENTATION_COMPLETE — DEPLOYMENT_AND_MANUAL_VERIFICATION_PENDING`.
+- `P04-T02` is no longer just a Picker deployment task; it now includes a reopened authorization model for browser-tab files.
+- The repository must keep three resolver layers aligned:
+  - authenticated browser-tab resolution with sensitive read-only Workspace scopes;
+  - typed public fallback through the hosted bridge;
+  - Picker for additional Drive files.
+- `P04-T02` remains blocked on deployment, credentials, and manual verification.
+- The current repository state is `IMPLEMENTATION_UPDATED — DEPLOYMENT_AND_MANUAL_VERIFICATION_PENDING`.
 - If deployed verification shows that Picker-granted file access does not transfer to the extension's existing `drive.file` token path, the project must either proxy picked-file metadata through the bridge or redesign the OAuth/client boundary before `P04-T02` can be marked `DONE`.

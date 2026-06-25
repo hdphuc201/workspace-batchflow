@@ -127,4 +127,75 @@ describe('picker bridge client', () => {
       },
     });
   });
+
+  it('resolves public Workspace files through the hosted bridge', async () => {
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        expect(String(input)).toBe(
+          'https://bridge.example/api/public/workspace/resolve',
+        );
+        expect(init?.headers).toMatchObject({
+          origin: 'chrome-extension://extension-123',
+        });
+
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            file: {
+              fileId: 'sheet-1',
+              isReadOnly: true,
+              kind: 'google-sheets',
+              title: 'Public sheet',
+              webViewLink:
+                'https://docs.google.com/spreadsheets/d/sheet-1/edit',
+            },
+            resolution: {
+              mode: 'public',
+              status: 'public-file',
+              message: null,
+            },
+            structure: {
+              spreadsheetId: 'sheet-1',
+              title: 'Public sheet',
+              sheets: [],
+              namedRanges: [],
+              isReadOnly: true,
+              activeSheetId: null,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    );
+
+    const client = createPickerBridgeClient({
+      bridgeUrl: 'https://bridge.example',
+      extensionId: 'extension-123',
+      fetchImpl: fetchImpl as typeof fetch,
+      logger: {
+        debug: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+      },
+    });
+
+    await expect(
+      client.resolvePublicWorkspaceFile({
+        fileId: 'sheet-1',
+        kind: 'google-sheets',
+        sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-1/edit',
+      }),
+    ).resolves.toMatchObject({
+      ok: true,
+      resolution: {
+        mode: 'public',
+        status: 'public-file',
+      },
+      file: {
+        fileId: 'sheet-1',
+        kind: 'google-sheets',
+      },
+    });
+  });
 });

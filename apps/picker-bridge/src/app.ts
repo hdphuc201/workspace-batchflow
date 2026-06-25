@@ -17,6 +17,7 @@ import {
   createUpstashRedisRateLimiter,
   createUpstashRedisSessionStore,
 } from './store';
+import { type PublicWorkspaceKind, resolvePublicWorkspaceFile } from './public';
 
 type PickerBridgeEnv = {
   NODE_ENV?: string;
@@ -24,6 +25,7 @@ type PickerBridgeEnv = {
   PICKER_PUBLIC_ORIGIN?: string;
   PICKER_SESSION_NAMESPACE?: string;
   PICKER_SESSION_SECRET?: string;
+  GOOGLE_PUBLIC_API_KEY?: string;
   PICKER_WEB_OAUTH_CLIENT_ID?: string;
   PICKER_WEB_OAUTH_CLIENT_SECRET?: string;
   UPSTASH_REDIS_REST_TOKEN?: string;
@@ -34,6 +36,7 @@ type PickerBridgeConfig = {
   allowedExtensionIds: readonly string[];
   isDevelopment: boolean;
   namespace: string;
+  googlePublicApiKey?: string;
   publicOrigin: string;
   sessionSecret: string;
   webOAuthClientId: string;
@@ -71,6 +74,7 @@ const JSON_BODY_LIMIT_BYTES = 4096;
 const CREATE_RATE_LIMIT = { limit: 12, windowMs: 60_000 };
 const STATUS_RATE_LIMIT = { limit: 90, windowMs: 60_000 };
 const CONSUME_RATE_LIMIT = { limit: 30, windowMs: 60_000 };
+const PUBLIC_RESOLVE_RATE_LIMIT = { limit: 90, windowMs: 60_000 };
 const CALLBACK_HTML_HEADERS = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
@@ -219,6 +223,7 @@ function resolvePickerBridgeConfig(env: PickerBridgeEnv): PickerBridgeConfig {
       env.PICKER_ALLOWED_EXTENSION_IDS,
     ),
     isDevelopment,
+    googlePublicApiKey: env.GOOGLE_PUBLIC_API_KEY?.trim() || undefined,
     namespace:
       env.PICKER_SESSION_NAMESPACE?.trim() || 'workspace-batchflow-picker',
     publicOrigin,
@@ -343,6 +348,41 @@ function normalizeCreateSessionInput(
   return {
     extensionId: originExtensionId,
     requestedMimeTypes,
+  };
+}
+
+function normalizePublicResolveInput(value: unknown): {
+  fileId: string;
+  kind: PublicWorkspaceKind;
+  sourceUrl?: string;
+} | null {
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  const payload = value as Record<string, unknown>;
+  const fileId =
+    typeof payload.fileId === 'string' ? payload.fileId.trim() : '';
+  const kind = payload.kind;
+  const sourceUrl =
+    typeof payload.sourceUrl === 'string' ? payload.sourceUrl.trim() : '';
+
+  if (!fileId || !kind) {
+    return null;
+  }
+
+  if (
+    kind !== 'google-docs' &&
+    kind !== 'google-sheets' &&
+    kind !== 'google-slides'
+  ) {
+    return null;
+  }
+
+  return {
+    fileId,
+    kind,
+    sourceUrl: sourceUrl || undefined,
   };
 }
 
@@ -788,6 +828,53 @@ export function createPickerBridgeApp(
     return jsonResponse(200, consumed.value);
   }
 
+  async function handlePublicResolve(context: RequestContext) {
+    const origin = context.request.headers.get('origin');
+    if (!isAuthorizedExtensionOrigin(origin, config)) {
+      return jsonResponse(403, {
+        error: {
+          code: 'unauthorized-extension',
+          message: 'Extension origin is not allowlisted.',
+        },
+      });
+    }
+
+    const rateLimited = await requireRateLimit(
+      context.request,
+      'resolve-public',
+      PUBLIC_RESOLVE_RATE_LIMIT.limit,
+      PUBLIC_RESOLVE_RATE_LIMIT.windowMs,
+    );
+    if (rateLimited) {
+      return rateLimited;
+    }
+
+    const body = await requireJsonBody(
+      context.request,
+      normalizePublicResolveInput,
+    );
+    if (body instanceof Response) {
+      return body;
+    }
+    if (!body) {
+      return jsonResponse(400, {
+        error: {
+          code: 'invalid-request',
+          message: 'Expected a Workspace file ID and kind.',
+        },
+      });
+    }
+
+    const result = await resolvePublicWorkspaceFile({
+      apiKey: config.googlePublicApiKey,
+      fileId: body.fileId,
+      kind: body.kind,
+      sourceUrl: body.sourceUrl,
+    });
+
+    return jsonResponse(result.ok ? 200 : 404, result);
+  }
+
   async function handlePickerStart(context: RequestContext) {
     const sessionId = context.url.searchParams.get('session');
     if (!sessionId) {
@@ -895,6 +982,11 @@ export function createPickerBridgeApp(
             context,
             decodeURIComponent(url.pathname.split('/')[4] ?? ''),
           );
+        } else if (
+          request.method === 'POST' &&
+          url.pathname === '/api/public/workspace/resolve'
+        ) {
+          response = await handlePublicResolve(context);
         } else if (
           request.method === 'GET' &&
           url.pathname === '/picker/start'

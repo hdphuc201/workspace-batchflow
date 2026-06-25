@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createPickerBridgeApp } from './app';
 import {
@@ -91,6 +91,10 @@ async function createSession(app: ReturnType<typeof createPickerBridgeApp>) {
 }
 
 describe('picker bridge app routes', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('returns a redacted health response', async () => {
     const app = createPickerBridgeApp({
       env: BASE_ENV,
@@ -133,6 +137,68 @@ describe('picker bridge app routes', () => {
       }),
     );
     expect(invalidBody.status).toBe(415);
+  });
+
+  it('resolves public Workspace files without exposing the server API key', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      expect(url).toContain(
+        'https://docs.googleapis.com/v1/documents/doc-public',
+      );
+      expect(url).toContain('key=public-api-key-123');
+
+      return new Response(
+        JSON.stringify({
+          documentId: 'doc-public',
+          title: 'Public Doc',
+          tabs: [
+            {
+              tabId: 'tab-1',
+              title: 'Overview',
+              childTabs: [],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const app = createPickerBridgeApp({
+      env: {
+        ...BASE_ENV,
+        GOOGLE_PUBLIC_API_KEY: 'public-api-key-123',
+      },
+    });
+
+    const response = await app.handle(
+      new Request('https://picker.example.com/api/public/workspace/resolve', {
+        method: 'POST',
+        headers: {
+          origin: 'chrome-extension://ext-123',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          fileId: 'doc-public',
+          kind: 'google-docs',
+          sourceUrl: 'https://docs.google.com/document/d/doc-public/edit',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload).toMatchObject({
+      ok: true,
+      resolution: {
+        status: 'public-file',
+      },
+      file: {
+        fileId: 'doc-public',
+        kind: 'google-docs',
+      },
+    });
+    expect(JSON.stringify(payload)).not.toContain('public-api-key-123');
   });
 
   it('builds a valid start redirect and completes callback/status/consume flow', async () => {

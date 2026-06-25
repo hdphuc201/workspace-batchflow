@@ -65,6 +65,7 @@ PICKER_WEB_OAUTH_CLIENT_SECRET=
 PICKER_SESSION_SECRET=
 PICKER_ALLOWED_EXTENSION_IDS=
 PICKER_PUBLIC_ORIGIN=
+GOOGLE_PUBLIC_API_KEY=
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 ```
@@ -74,6 +75,7 @@ Notes:
 - `PICKER_ALLOWED_EXTENSION_IDS` is a comma-separated allowlist of exact extension IDs.
 - `PICKER_PUBLIC_ORIGIN` must be the stable bridge origin, for example `https://picker.example.com`.
 - `PICKER_SESSION_SECRET` is used to sign session binding tokens and OAuth `state`.
+- `GOOGLE_PUBLIC_API_KEY` is optional and enables the bridge's narrow public Workspace fallback route for validated Docs, Sheets, and Slides file IDs only.
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are the Redis REST credentials used by the bridge.
 - Do not use any `PUBLIC_` prefix for secrets.
 
