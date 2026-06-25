@@ -13,6 +13,15 @@
   - `pnpm exec vitest run --pool threads --maxWorkers 1 apps/picker-bridge/src/app.test.ts apps/picker-bridge/src/flow.test.ts apps/picker-bridge/src/store.test.ts src/picker-bridge/client.test.ts src/picker-bridge/config.test.ts wxt.config.test.ts`
 - `P04-T02` remains blocked on real deployment credentials and manual proof that Picker-selected files can be resolved and their structures loaded end to end.
 
+## 2026-06-25 - P04-T02 production build split checkpoint
+
+- Split the bridge package TypeScript configuration into:
+  - `tsconfig.json` for development and test type checking
+  - `tsconfig.build.json` for production build compilation
+- Updated `apps/picker-bridge/package.json` so `build` uses the production config and no longer compiles Vitest-only test files.
+- Added a local bridge compiler wrapper that resolves TypeScript from either the app root or the monorepo root, keeping the package build runnable in Vercel and in the repository checkout.
+- Confirmed the production Vercel packaging build no longer reports `Cannot find module 'vitest'` and completes with `server.ts` as the root entrypoint.
+
 ## 2026-06-25 - Phase 4 quality gate pass
 
 - Completed the Phase 4 quality gate after Explorer UI and persistence were committed.

@@ -7,9 +7,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node scripts/run-tsc.mjs",
+    "build": "node scripts/run-tsc.mjs tsconfig.build.json",
     "start": "node server.ts",
-    "typecheck": "node scripts/run-tsc.mjs"
+    "typecheck": "node scripts/run-tsc.mjs tsconfig.json"
   },
   "devDependencies": {
     "@types/node": "26.0.0",

@@ -31,6 +31,11 @@ Use `apps/picker-bridge` as the Vercel Root Directory.
 
 The app is intentionally self-contained under that directory so deployment does not depend on importing source files from outside the root.
 
+The bridge package uses:
+
+- `tsconfig.json` for local development and test type checking
+- `tsconfig.build.json` for production build compilation
+
 ## 3. Redis/KV provisioning
 
 Use Upstash Redis through the Vercel Marketplace integration.

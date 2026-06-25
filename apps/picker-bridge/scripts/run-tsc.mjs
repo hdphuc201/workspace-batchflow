@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(scriptDir, '..');
+const tsconfigPath = process.argv[2] ?? 'tsconfig.build.json';
 
 const candidates = [
   resolve(projectRoot, 'node_modules', 'typescript', 'bin', 'tsc'),
@@ -22,7 +23,7 @@ if (!compiler) {
 
 const result = spawnSync(
   process.execPath,
-  [compiler, '--project', 'tsconfig.json', '--noEmit'],
+  [compiler, '--project', tsconfigPath, '--noEmit'],
   {
     cwd: projectRoot,
     stdio: 'inherit',
