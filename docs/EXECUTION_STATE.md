@@ -1,5 +1,14 @@
 # Execution State
 
+## Current State
+
+- Phase: Phase 4 - File resolver and internal structure explorer
+- Task: `P04-T02 - Google Picker integration`
+- Status: `BLOCKED`
+- Latest completed: `P04-T07 - Selection persistence`
+- Blocker: Browser-tab resolution needs deployed proof under the reopened auth model, plus real bridge deployment and credentials
+- Exact next action: Deploy the bridge with real credentials, reconnect the extension with the added read-only scopes, and manually verify `Open Workspace browser tab -> Scan browser tabs -> Resolve file -> Internal items appear`
+
 ## Current phase
 
 Phase 4 - File resolver and internal structure explorer.

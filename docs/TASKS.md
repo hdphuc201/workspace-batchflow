@@ -2,6 +2,12 @@
 
 Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
+## Current Task Summary
+
+| ID | Title | Status | Note |
+|---|---|---|---|
+| P04-T02 | Google Picker integration | BLOCKED | Deploy bridge, reconnect with added read-only scopes, and complete manual browser-tab proof |
+
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
 Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T04`, `P04-T05`, `P04-T06`, and `P04-T07` are `DONE`. `P04-T02` now has a deployable hosted bridge app in the repository, but it remains `BLOCKED` on deployment credentials and manual verification.
