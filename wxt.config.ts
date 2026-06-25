@@ -2,10 +2,12 @@ import { defineConfig } from 'wxt';
 
 import { resolveGoogleOAuthManifestConfig } from './src/auth/config';
 import { GOOGLE_API_HOST_PERMISSIONS } from './src/google/client';
+import { resolvePickerBridgeBuildConfig } from './src/picker-bridge/config';
 
 export default defineConfig({
   manifest: () => {
     const googleOAuth = resolveGoogleOAuthManifestConfig(process.env);
+    const pickerBridge = resolvePickerBridgeBuildConfig(process.env);
 
     return {
       name: 'Workspace BatchFlow',
@@ -15,7 +17,10 @@ export default defineConfig({
       action: {
         default_title: 'Workspace BatchFlow',
       },
-      host_permissions: [...GOOGLE_API_HOST_PERMISSIONS],
+      host_permissions: [
+        ...GOOGLE_API_HOST_PERMISSIONS,
+        ...(pickerBridge.hostPermission ? [pickerBridge.hostPermission] : []),
+      ],
       permissions: ['sidePanel', 'tabs', 'identity'],
       ...(googleOAuth
         ? {

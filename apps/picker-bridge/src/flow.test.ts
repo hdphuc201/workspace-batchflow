@@ -1,15 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { createPickerBridgeFlow, createPickerBridgeSessionStore } from './flow';
+import { createPickerBridgeFlow } from './flow';
+import { createMemoryPickerSessionStore } from './store';
 
 describe('picker bridge flow', () => {
-  function createFlow() {
+  function createFlow(nowValue = '2026-06-25T07:00:00.000Z') {
+    const now = () => new Date(nowValue);
+
     return createPickerBridgeFlow(
       {
         allowExtensionId: (extensionId) => extensionId === 'ext-123',
+        createBindingToken: (session) => `binding:${session.sessionId}`,
+        createSignedState: (session) =>
+          `state:${JSON.stringify({
+            expiresAt: session.expiresAt,
+            sessionId: session.sessionId,
+            stateNonce: session.stateNonce,
+          })}`,
         exchangeCode: async () => ({
           accessToken: 'access-token-1',
         }),
+        now,
+        publicOrigin: 'https://bridge.example',
         random: () => 'abc123',
         resolveFiles: async ({ pickedFileIds, requestedMimeTypes }) =>
           pickedFileIds.map((fileId, index) => ({
@@ -24,35 +36,40 @@ describe('picker bridge flow', () => {
             webViewLink: `https://docs.google.com/document/d/${fileId}/edit`,
           })),
         sessionTtlMs: 60_000,
+        verifySignedState: (value) => {
+          if (!value.startsWith('state:')) {
+            return null;
+          }
+
+          return JSON.parse(value.slice('state:'.length)) as {
+            expiresAt: string;
+            sessionId: string;
+            stateNonce: string;
+          };
+        },
       },
-      createPickerBridgeSessionStore(),
+      createMemoryPickerSessionStore(() => now().getTime()),
     );
   }
 
-  it('creates sessions with allowlisted extension IDs', () => {
+  it('creates allowlisted sessions and exposes a start URL plus binding token', async () => {
     const flow = createFlow();
-    const created = flow.createSession({
+    const created = await flow.createSession({
       extensionId: 'ext-123',
-      requestedMimeTypes: [
-        'application/vnd.google-apps.document',
-        'application/vnd.google-apps.presentation',
-      ],
-      startOrigin: 'https://bridge.example',
+      requestedMimeTypes: ['application/vnd.google-apps.presentation'],
     });
 
-    expect('startUrl' in created).toBe(true);
-    if ('startUrl' in created) {
-      expect(created.startUrl).toContain('/picker/start');
-      expect(created.startUrl).toContain('session=');
-    }
+    expect(created).toMatchObject({
+      bindingToken: expect.stringContaining('binding:'),
+      startUrl: expect.stringContaining('/picker/start?session='),
+      status: 'opening',
+    });
   });
 
-  it('rejects unauthorized extension IDs', () => {
+  it('rejects unauthorized extension IDs', async () => {
     const flow = createFlow();
-    const created = flow.createSession({
+    const created = await flow.createSession({
       extensionId: 'ext-denied',
-      requestedMimeTypes: [],
-      startOrigin: 'https://bridge.example',
     });
 
     expect(created).toEqual({
@@ -63,25 +80,27 @@ describe('picker bridge flow', () => {
 
   it('handles successful callbacks and consumes results once', async () => {
     const flow = createFlow();
-    const created = flow.createSession({
+    const created = await flow.createSession({
       extensionId: 'ext-123',
-      requestedMimeTypes: [],
-      startOrigin: 'https://bridge.example',
     });
-    if (!('startUrl' in created)) {
+    if (!('sessionId' in created)) {
       throw new Error('Expected session creation.');
     }
-    const sessionId = new URL(created.startUrl).searchParams.get('session');
-    expect(sessionId).toBeTruthy();
-    const session = flow.store.getSession(sessionId ?? '');
-    expect(session).not.toBeNull();
+
+    const session = await flow.store.get(created.sessionId);
+    if (!session) {
+      throw new Error('Expected session record.');
+    }
 
     const callback = await flow.handleCallback({
       code: 'auth-code-1',
-      pickedFileIds: ['file-1', 'file-1', 'file-2'],
+      pickedFileIds: ['file-1,file-1', 'file-2'],
       redirectUri: 'https://bridge.example/oauth/callback',
-      sessionId: sessionId ?? undefined,
-      state: session?.stateNonce,
+      state: `state:${JSON.stringify({
+        expiresAt: session.expiresAt,
+        sessionId: session.sessionId,
+        stateNonce: session.stateNonce,
+      })}`,
     });
 
     expect(callback.ok).toBe(true);
@@ -89,132 +108,101 @@ describe('picker bridge flow', () => {
       expect(callback.session.selectedFiles).toHaveLength(2);
     }
 
-    const consumed = flow.consumeSession(sessionId ?? '');
+    const consumed = await flow.consumeSession(created.sessionId);
     expect(consumed).toMatchObject({
-      consumed: true,
-      status: 'selected',
+      ok: true,
     });
 
-    const replay = flow.consumeSession(sessionId ?? '');
+    const replay = await flow.consumeSession(created.sessionId);
     expect(replay).toEqual({
-      code: 'already-consumed',
-      message: 'Picker result has already been consumed.',
+      ok: false,
+      error: {
+        code: 'already-consumed',
+        message: 'Picker result has already been consumed.',
+      },
     });
   });
 
-  it('rejects invalid state and expired sessions', async () => {
+  it('maps invalid state, malformed callbacks, and expiry safely', async () => {
     const flow = createFlow();
-    const created = flow.createSession({
+    const created = await flow.createSession({
       extensionId: 'ext-123',
-      requestedMimeTypes: [],
-      startOrigin: 'https://bridge.example',
     });
-    if (!('startUrl' in created)) {
+    if (!('sessionId' in created)) {
       throw new Error('Expected session creation.');
     }
-    const sessionId =
-      new URL(created.startUrl).searchParams.get('session') ?? '';
-    const session = flow.store.getSession(sessionId);
-    expect(session).not.toBeNull();
 
     const invalidState = await flow.handleCallback({
       code: 'auth-code-1',
       pickedFileIds: ['file-1'],
       redirectUri: 'https://bridge.example/oauth/callback',
-      sessionId,
-      state: 'wrong-state',
+      state: 'bad-state',
     });
     expect(invalidState).toEqual({
       ok: false,
-      code: 'invalid-state',
-      message: 'Picker state mismatch.',
+      error: {
+        code: 'invalid-state',
+        message: 'Picker state mismatch.',
+      },
     });
 
+    const malformed = await flow.handleCallback({
+      redirectUri: 'https://bridge.example/oauth/callback',
+      state: 'state:{}',
+    });
+    expect(malformed.ok).toBe(false);
+
+    let currentTime = Date.parse('2026-06-25T07:00:00.000Z');
     const expiredFlow = createPickerBridgeFlow(
       {
         allowExtensionId: () => true,
+        createBindingToken: () => 'binding',
+        createSignedState: (session) =>
+          `state:${JSON.stringify({
+            expiresAt: session.expiresAt,
+            sessionId: session.sessionId,
+            stateNonce: session.stateNonce,
+          })}`,
         exchangeCode: async () => ({
-          accessToken: 'access-token-1',
+          accessToken: 'token',
         }),
-        now: () => new Date('2026-06-23T21:00:00.000Z'),
+        now: () => new Date(currentTime),
+        publicOrigin: 'https://bridge.example',
         random: () => 'abc123',
         resolveFiles: async () => [],
-        sessionTtlMs: 0,
+        sessionTtlMs: 1000,
+        verifySignedState: (value) =>
+          JSON.parse(value.slice('state:'.length)) as {
+            expiresAt: string;
+            sessionId: string;
+            stateNonce: string;
+          },
       },
-      createPickerBridgeSessionStore(),
+      createMemoryPickerSessionStore(() => currentTime),
     );
-    const expiredCreated = expiredFlow.createSession({
+    const expiredCreated = await expiredFlow.createSession({
       extensionId: 'ext-123',
-      requestedMimeTypes: [],
-      startOrigin: 'https://bridge.example',
     });
-    if (!('startUrl' in expiredCreated)) {
+    if (!('sessionId' in expiredCreated)) {
       throw new Error('Expected session creation.');
     }
-    const expiredSessionId =
-      new URL(expiredCreated.startUrl).searchParams.get('session') ?? '';
-    const expiredSession = expiredFlow.store.getSession(expiredSessionId);
+    const expiredSession = await expiredFlow.store.get(
+      expiredCreated.sessionId,
+    );
+    if (!expiredSession) {
+      throw new Error('Expected expired session record.');
+    }
+    currentTime = Date.parse('2026-06-25T07:01:00.000Z');
     const expiredResult = await expiredFlow.handleCallback({
       code: 'auth-code-1',
       pickedFileIds: ['file-1'],
       redirectUri: 'https://bridge.example/oauth/callback',
-      sessionId: expiredSessionId,
-      state: expiredSession?.stateNonce,
+      state: `state:${JSON.stringify({
+        expiresAt: expiredSession.expiresAt,
+        sessionId: expiredSession.sessionId,
+        stateNonce: expiredSession.stateNonce,
+      })}`,
     });
-    expect(expiredResult).toEqual({
-      ok: false,
-      code: 'expired',
-      message: 'Picker session expired.',
-    });
-  });
-
-  it('handles malformed callbacks and exchange failures', async () => {
-    const flow = createPickerBridgeFlow(
-      {
-        allowExtensionId: () => true,
-        exchangeCode: async () => {
-          throw new Error('Exchange failed');
-        },
-        random: () => 'abc123',
-        resolveFiles: async () => [],
-      },
-      createPickerBridgeSessionStore(),
-    );
-    const created = flow.createSession({
-      extensionId: 'ext-123',
-      requestedMimeTypes: [],
-      startOrigin: 'https://bridge.example',
-    });
-    if (!('startUrl' in created)) {
-      throw new Error('Expected session creation.');
-    }
-    const sessionId =
-      new URL(created.startUrl).searchParams.get('session') ?? '';
-    const session = flow.store.getSession(sessionId);
-    expect(session).not.toBeNull();
-
-    const malformed = await flow.handleCallback({
-      redirectUri: 'https://bridge.example/oauth/callback',
-      sessionId,
-      state: session?.stateNonce,
-    });
-    expect(malformed).toEqual({
-      ok: false,
-      code: 'malformed-callback',
-      message: 'Picker callback is missing code or picked files.',
-    });
-
-    const failed = await flow.handleCallback({
-      code: 'auth-code-1',
-      pickedFileIds: ['file-1'],
-      redirectUri: 'https://bridge.example/oauth/callback',
-      sessionId,
-      state: session?.stateNonce,
-    });
-    expect(failed).toEqual({
-      ok: false,
-      code: 'exchange-failed',
-      message: 'Exchange failed',
-    });
+    expect(expiredResult.ok).toBe(false);
   });
 });

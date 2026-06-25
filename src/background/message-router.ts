@@ -52,7 +52,7 @@ type BackgroundAuthService = {
 
 type MessageRouterDependencies = {
   logger: Logger;
-  runtime: Pick<RuntimeApi, 'getManifest' | 'lastError'>;
+  runtime: Pick<RuntimeApi, 'getManifest' | 'id' | 'lastError'>;
   tabs?: TabsApi;
   windows?: WindowsApi;
   authService?: BackgroundAuthService;
@@ -202,13 +202,14 @@ function createDefaultAuthRetryHandler(
 function createDefaultPickerSelectFilesHandler(
   dependencies: Pick<
     MessageRouterDependencies,
-    'logger' | 'pickerBridgeConfig' | 'tabs'
+    'logger' | 'pickerBridgeConfig' | 'runtime' | 'tabs'
   >,
 ) {
   return async (): Promise<FileSelectionResult> => {
     const bridgeUrl = dependencies.pickerBridgeConfig?.publicUrl?.trim();
+    const extensionId = dependencies.runtime.id?.trim();
 
-    if (!bridgeUrl) {
+    if (!bridgeUrl || !extensionId) {
       throw new MessageRequestError(
         'OAUTH_NOT_CONFIGURED',
         'Picker bridge is not configured for this build.',
@@ -217,6 +218,7 @@ function createDefaultPickerSelectFilesHandler(
 
     const pickerBridgeClient = createPickerBridgeClient({
       bridgeUrl,
+      extensionId,
       logger: dependencies.logger,
     });
     const session = await pickerBridgeClient.createSession();
@@ -228,19 +230,16 @@ function createDefaultPickerSelectFilesHandler(
       });
     }
 
-    const selection = await pickerBridgeClient.waitForSelection(
-      session.sessionId,
-      {
-        timeoutMs: 120000,
-        pollIntervalMs: 1000,
-      },
-    );
+    const selection = await pickerBridgeClient.waitForSelection(session, {
+      timeoutMs: 120000,
+      pollIntervalMs: 1000,
+    });
 
     switch (selection.status) {
       case 'selected':
         return {
           error: null,
-          files: [...(selection.files ?? [])],
+          files: [...('files' in selection ? selection.files : [])],
           ok: true,
         };
       case 'cancelled':

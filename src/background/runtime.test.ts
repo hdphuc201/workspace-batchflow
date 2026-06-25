@@ -55,6 +55,7 @@ function createBindings() {
 
   const runtime: RuntimeApi = {
     getManifest: () => ({ version: '0.0.0' }),
+    id: 'ext-123',
     onInstalled: installed.event,
     onStartup: startup.event,
     onMessage: message.event,

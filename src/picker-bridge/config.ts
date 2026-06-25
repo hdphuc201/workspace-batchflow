@@ -1,4 +1,4 @@
-const URL_PATTERN = /^https:\/\/.+/i;
+const PLACEHOLDER_HOSTS = new Set(['example.com', 'your-picker-host.example']);
 
 export type PickerBridgeEnv = {
   WXT_PICKER_BRIDGE_PUBLIC_URL?: string;
@@ -6,17 +6,53 @@ export type PickerBridgeEnv = {
 };
 
 export type PickerBridgeBuildConfig = {
-  publicUrl: string | null;
   configured: boolean;
+  hostPermission: string | null;
+  publicUrl: string | null;
 };
 
-function normalizeUrl(value: string | undefined): string | null {
+function normalizeUrl(value: string | undefined) {
   const trimmed = value?.trim();
   if (!trimmed) {
     return null;
   }
 
-  return URL_PATTERN.test(trimmed) ? trimmed.replace(/\/+$/, '') : null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.username || parsed.password) {
+    return null;
+  }
+
+  const isLocalhost = ['localhost', '127.0.0.1'].includes(parsed.hostname);
+  if (
+    parsed.protocol !== 'https:' &&
+    !(isLocalhost && parsed.protocol === 'http:')
+  ) {
+    return null;
+  }
+
+  if (
+    PLACEHOLDER_HOSTS.has(parsed.hostname) ||
+    parsed.hostname.includes('YOUR_')
+  ) {
+    return null;
+  }
+
+  return parsed.toString().replace(/\/+$/, '');
+}
+
+function toHostPermission(publicUrl: string | null) {
+  if (!publicUrl) {
+    return null;
+  }
+
+  const parsed = new URL(publicUrl);
+  return `${parsed.origin}/*`;
 }
 
 export function resolvePickerBridgeBuildConfig(
@@ -28,6 +64,7 @@ export function resolvePickerBridgeBuildConfig(
 
   return {
     configured: Boolean(publicUrl),
+    hostPermission: toHostPermission(publicUrl),
     publicUrl,
   };
 }

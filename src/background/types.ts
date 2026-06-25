@@ -32,6 +32,7 @@ export type RuntimeEvent<Listener extends (...args: never[]) => unknown> = {
 
 export type RuntimeApi = {
   getManifest: () => { version: string };
+  id?: string;
   lastError?: { message?: string } | null;
   onInstalled: RuntimeEvent<(details: OnInstalledDetails) => void>;
   onStartup?: RuntimeEvent<() => void>;

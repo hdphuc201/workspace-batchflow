@@ -1,5 +1,18 @@
 # Session Log
 
+## 2026-06-25 - P04-T02 deployable hosted bridge checkpoint
+
+- Replaced the hosted Picker scaffold with a deployable Node.js bridge app under `apps/picker-bridge`, using `server.ts` plus route handling in `src/app.ts`.
+- Added required HTTP routes for health, session create/status/consume, browser start, and OAuth callback.
+- Added a `PickerSessionStore` abstraction with Upstash Redis REST support for deployed environments and memory storage only for tests or explicit local development.
+- Added signed session binding and signed OAuth `state` handling so polling and consume do not trust extension IDs from JSON payloads alone.
+- Added server-side Google OAuth code exchange plus allowlisted Drive metadata resolution for selected Docs, Sheets, and Slides files only.
+- Updated the extension bridge client and manifest generation so the extension polls status without file payloads, consumes results once only, and adds only the exact configured bridge host permission.
+- Verified focused bridge and manifest coverage with:
+  - `pnpm exec tsc --noEmit --pretty false`
+  - `pnpm exec vitest run --pool threads --maxWorkers 1 apps/picker-bridge/src/app.test.ts apps/picker-bridge/src/flow.test.ts apps/picker-bridge/src/store.test.ts src/picker-bridge/client.test.ts src/picker-bridge/config.test.ts wxt.config.test.ts`
+- `P04-T02` remains blocked on real deployment credentials and manual proof that Picker-selected files can be resolved and their structures loaded end to end.
+
 ## 2026-06-25 - Phase 4 quality gate pass
 
 - Completed the Phase 4 quality gate after Explorer UI and persistence were committed.
@@ -891,3 +904,18 @@
   - If deployed verification shows that Picker-granted file access does not transfer to the extension's own `drive.file` token path, the bridge will need to proxy picked-file metadata or the architecture must be revised before Phase 4 can be marked complete.
 - Next:
   - Deploy the hosted bridge and run the `P04-T02` manual verification matrix.
+# Session Log
+
+## 2026-06-25 - P04-T02 deployable bridge implementation
+
+- Converted `apps/picker-bridge` from a pure scaffold into a deployable Node.js bridge app for Vercel using `apps/picker-bridge/server.ts` plus `apps/picker-bridge/src/app.ts`.
+- Added required HTTP routes for health, session create/status/consume, browser start, and OAuth callback.
+- Replaced production session storage assumptions with a `PickerSessionStore` abstraction and implemented:
+  - Upstash Redis REST storage for deployed environments with TTL-backed session persistence and scripted atomic consume/rate-limit operations.
+  - Memory storage only for unit tests and explicit local development.
+- Added signed session binding tokens and signed OAuth `state` values so session polling and consume do not trust extension IDs from JSON payloads alone.
+- Added server-side Google OAuth code exchange and allowlisted Drive metadata resolution for selected Docs, Sheets, and Slides files only.
+- Kept the current data plane on Path A semantics: bridge returns selected file IDs and minimal metadata, without returning tokens or creating a generic Google API proxy.
+- Updated the extension bridge client to create sessions with the exact extension origin, poll status without file payloads, and consume results once only after the bridge reports `selected`.
+- Updated picker bridge build config and `wxt.config.ts` so `WXT_PICKER_BRIDGE_PUBLIC_URL` adds only the exact configured host permission and never `<all_urls>` or wildcard HTTPS hosts.
+- Added focused coverage for bridge routes, store adapters, rate limiting, one-time consume, signed state handling, manifest host permission generation, and token/code-free responses.

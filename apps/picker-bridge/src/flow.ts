@@ -1,333 +1,344 @@
-import type { PickerSelectedFile } from '../../../src/explorer/file-selection';
+import { randomUUID } from 'node:crypto';
 
-export const PICKER_BRIDGE_SESSION_STATUSES = [
-  'opening',
-  'awaiting-selection',
-  'selected',
-  'cancelled',
-  'expired',
-  'failed',
-] as const;
-
-export type PickerBridgeSessionStatus =
-  (typeof PICKER_BRIDGE_SESSION_STATUSES)[number];
-
-export type PickerBridgeSessionRecord = {
-  consumed: boolean;
-  createdAt: string;
-  expiresAt: string;
-  extensionId: string;
-  requestedMimeTypes: readonly string[];
-  selectedFiles: readonly PickerSelectedFile[];
-  sessionId: string;
-  state: PickerBridgeSessionStatus;
-  stateNonce: string;
-};
-
-export type PickerBridgeCreateSessionInput = {
-  extensionId: string;
-  requestedMimeTypes: readonly string[];
-  startOrigin: string;
-};
-
-export type PickerBridgeCreateSessionResult = {
-  expiresAt: string;
-  sessionId: string;
-  startUrl: string;
-  state: PickerBridgeSessionStatus;
-};
-
-export type PickerBridgeCallbackResult =
-  | {
-      ok: true;
-      session: PickerBridgeSessionRecord;
-    }
-  | {
-      ok: false;
-      code:
-        | 'invalid-state'
-        | 'expired'
-        | 'exchange-failed'
-        | 'malformed-callback'
-        | 'unauthorized-extension';
-      message: string;
-    };
+import {
+  PICKER_ALLOWED_MIME_TYPES,
+  type PickerAllowedMimeType,
+  type PickerBridgeCallbackResult,
+  type PickerBridgeCreateSessionInput,
+  type PickerBridgeCreateSessionResult,
+  type PickerBridgeFlowError,
+  type PickerBridgeSessionRecord,
+  type PickerBridgeSessionStatusResponse,
+  type PickerSelectedFile,
+  type PickerSessionStore,
+} from './contracts';
+import { createMemoryPickerSessionStore } from './store';
 
 export type PickerBridgeFlowDependencies = {
   allowExtensionId: (extensionId: string) => boolean;
-  exchangeCode: (input: {
-    code: string;
-    redirectUri: string;
-    state: string;
-  }) => Promise<{
+  createBindingToken: (session: PickerBridgeSessionRecord) => string;
+  createSignedState: (session: PickerBridgeSessionRecord) => string;
+  exchangeCode: (input: { code: string; redirectUri: string }) => Promise<{
     accessToken: string;
   }>;
   now?: () => Date;
+  publicOrigin: string;
   random?: () => string;
   resolveFiles: (input: {
     accessToken: string;
-    requestedMimeTypes: readonly string[];
     pickedFileIds: readonly string[];
+    requestedMimeTypes: readonly PickerAllowedMimeType[];
   }) => Promise<readonly PickerSelectedFile[]>;
   sessionTtlMs?: number;
+  verifySignedState: (value: string) => {
+    expiresAt: string;
+    sessionId: string;
+    stateNonce: string;
+  } | null;
 };
 
-export type PickerBridgeSessionStore = {
-  createSession: (session: PickerBridgeSessionRecord) => void;
-  getSession: (sessionId: string) => PickerBridgeSessionRecord | null;
-  saveSession: (session: PickerBridgeSessionRecord) => void;
-};
-
-const DEFAULT_MIME_TYPES = [
-  'application/vnd.google-apps.document',
-  'application/vnd.google-apps.presentation',
-  'application/vnd.google-apps.spreadsheet',
-] as const;
-
-function randomToken(random: () => string, length = 32) {
-  const raw = random().replace(/[^a-zA-Z0-9]/g, '');
-  return `${raw}${random().replace(/[^a-zA-Z0-9]/g, '')}`.slice(0, length);
-}
-
-function createDefaultSessionId(now: Date, random: () => string) {
-  return `picker-${now.getTime()}-${randomToken(random, 18)}`;
-}
-
-function createDefaultState(now: Date, random: () => string) {
-  return `state-${now.getTime()}-${randomToken(random, 24)}`;
-}
-
-function normalizeMimeTypes(mimeTypes: readonly string[]) {
-  return [...new Set(mimeTypes.filter(Boolean))];
-}
-
-function isTerminalState(state: PickerBridgeSessionStatus) {
-  return (
-    state === 'selected' ||
-    state === 'cancelled' ||
-    state === 'expired' ||
-    state === 'failed'
+function randomToken(random: () => string, length = 24) {
+  const token = `${random()}${random()}${random()}`.replace(
+    /[^a-zA-Z0-9]/g,
+    '',
   );
+  return token.slice(0, length);
 }
 
-export function createPickerBridgeSessionStore() {
-  const sessions = new Map<string, PickerBridgeSessionRecord>();
+function createSessionId(now: Date, random: () => string) {
+  return `pbs_${now.getTime()}_${randomToken(random, 18)}`;
+}
 
+function createStateNonce(now: Date, random: () => string) {
+  return `pst_${now.getTime()}_${randomToken(random, 24)}`;
+}
+
+function createFlowError(
+  code: PickerBridgeFlowError['code'],
+  message: string,
+): PickerBridgeFlowError {
+  return { code, message };
+}
+
+function normalizeRequestedMimeTypes(
+  requestedMimeTypes: readonly string[] | undefined,
+): readonly PickerAllowedMimeType[] {
+  const normalized = [...new Set(requestedMimeTypes ?? [])].filter(
+    (mimeType): mimeType is PickerAllowedMimeType =>
+      PICKER_ALLOWED_MIME_TYPES.includes(mimeType as PickerAllowedMimeType),
+  );
+
+  return normalized.length > 0 ? normalized : PICKER_ALLOWED_MIME_TYPES;
+}
+
+function toStatusResponse(
+  session: PickerBridgeSessionRecord,
+): PickerBridgeSessionStatusResponse {
   return {
-    createSession(session: PickerBridgeSessionRecord) {
-      sessions.set(session.sessionId, session);
-    },
-    getSession(sessionId: string) {
-      return sessions.get(sessionId) ?? null;
-    },
-    saveSession(session: PickerBridgeSessionRecord) {
-      sessions.set(session.sessionId, session);
-    },
-  } satisfies PickerBridgeSessionStore;
+    consumed: session.consumed,
+    error:
+      session.state === 'cancelled'
+        ? {
+            code: 'cancelled',
+            message: 'Picker selection was cancelled.',
+          }
+        : session.state === 'expired'
+          ? {
+              code: 'expired',
+              message: 'Picker session expired.',
+            }
+          : session.state === 'failed'
+            ? {
+                code: 'failed',
+                message: 'Picker selection failed.',
+              }
+            : null,
+    expiresAt: session.expiresAt,
+    selectedCount: session.selectedFiles.length,
+    sessionId: session.sessionId,
+    status: session.state,
+  };
+}
+
+function parsePickedFileIds(values: readonly string[]) {
+  const ids = values
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  return [...new Set(ids)];
 }
 
 export function createPickerBridgeFlow(
   dependencies: PickerBridgeFlowDependencies,
-  store: PickerBridgeSessionStore = createPickerBridgeSessionStore(),
+  store: PickerSessionStore = createMemoryPickerSessionStore(),
 ) {
   const now = dependencies.now ?? (() => new Date());
-  const random = dependencies.random ?? (() => crypto.randomUUID());
+  const random = dependencies.random ?? (() => randomUUID());
   const sessionTtlMs = dependencies.sessionTtlMs ?? 10 * 60 * 1000;
 
-  function createSession(
-    input: PickerBridgeCreateSessionInput,
-  ): PickerBridgeCreateSessionResult | { code: string; message: string } {
-    if (!dependencies.allowExtensionId(input.extensionId)) {
-      return {
-        code: 'unauthorized-extension',
-        message: 'Extension ID is not allowlisted.',
-      };
-    }
-
-    const createdAt = now();
-    const sessionId = createDefaultSessionId(createdAt, random);
-    const stateNonce = createDefaultState(createdAt, random);
-    const expiresAt = new Date(
-      createdAt.getTime() + sessionTtlMs,
-    ).toISOString();
-    const requestedMimeTypes = normalizeMimeTypes(
-      input.requestedMimeTypes.length > 0
-        ? input.requestedMimeTypes
-        : DEFAULT_MIME_TYPES,
-    );
-    const session: PickerBridgeSessionRecord = {
-      consumed: false,
-      createdAt: createdAt.toISOString(),
-      expiresAt,
-      extensionId: input.extensionId,
-      requestedMimeTypes,
-      selectedFiles: [],
-      sessionId,
-      state: 'opening',
-      stateNonce,
-    };
-
-    store.createSession(session);
-
-    return {
-      expiresAt,
-      sessionId,
-      startUrl:
-        new URL('/picker/start', input.startOrigin).toString() +
-        `?session=${encodeURIComponent(sessionId)}`,
-      state: session.state,
-    };
-  }
-
-  async function handleCallback(input: {
-    code?: string;
-    error?: string;
-    pickedFileIds?: readonly string[];
-    redirectUri: string;
-    scope?: string;
-    sessionId?: string;
-    state?: string;
-  }): Promise<PickerBridgeCallbackResult> {
-    if (!input.sessionId || !input.state) {
-      return {
-        ok: false,
-        code: 'malformed-callback',
-        message: 'Missing callback state.',
-      };
-    }
-
-    const session = store.getSession(input.sessionId);
-    if (!session) {
-      return {
-        ok: false,
-        code: 'malformed-callback',
-        message: 'Unknown picker session.',
-      };
-    }
-
-    if (session.expiresAt <= now().toISOString()) {
-      session.state = 'expired';
-      store.saveSession(session);
-      return {
-        ok: false,
-        code: 'expired',
-        message: 'Picker session expired.',
-      };
-    }
-
-    if (session.stateNonce !== input.state) {
-      return {
-        ok: false,
-        code: 'invalid-state',
-        message: 'Picker state mismatch.',
-      };
-    }
-
-    if (input.error) {
-      session.state = 'cancelled';
-      store.saveSession(session);
-      return {
-        ok: false,
-        code: 'malformed-callback',
-        message: input.error,
-      };
-    }
-
-    if (
-      !input.code ||
-      !input.pickedFileIds ||
-      input.pickedFileIds.length === 0
-    ) {
-      return {
-        ok: false,
-        code: 'malformed-callback',
-        message: 'Picker callback is missing code or picked files.',
-      };
-    }
-
-    try {
-      const token = await dependencies.exchangeCode({
-        code: input.code,
-        redirectUri: input.redirectUri,
-        state: input.state,
-      });
-      const files = await dependencies.resolveFiles({
-        accessToken: token.accessToken,
-        pickedFileIds: [...new Set(input.pickedFileIds)],
-        requestedMimeTypes: session.requestedMimeTypes,
-      });
-
-      session.state = 'selected';
-      session.selectedFiles = files;
-      store.saveSession(session);
-
-      return {
-        ok: true,
-        session,
-      };
-    } catch (error) {
-      session.state = 'failed';
-      store.saveSession(session);
-      return {
-        ok: false,
-        code: 'exchange-failed',
-        message:
-          error instanceof Error ? error.message : 'Picker exchange failed.',
-      };
-    }
-  }
-
-  function getSessionStatus(sessionId: string) {
-    const session = store.getSession(sessionId);
-    if (!session) {
-      return null;
-    }
-
-    if (
-      !isTerminalState(session.state) &&
-      session.expiresAt <= now().toISOString()
-    ) {
-      session.state = 'expired';
-      store.saveSession(session);
-    }
-
-    return {
-      consumed: session.consumed,
-      expiresAt: session.expiresAt,
-      files: session.selectedFiles,
-      sessionId: session.sessionId,
-      status: session.state,
-    };
-  }
-
-  function consumeSession(sessionId: string) {
-    const session = store.getSession(sessionId);
-    if (!session) {
-      return null;
-    }
-
-    if (session.consumed) {
-      return {
-        code: 'already-consumed',
-        message: 'Picker result has already been consumed.',
-      } as const;
-    }
-
-    session.consumed = true;
-    store.saveSession(session);
-    return {
-      consumed: true,
-      files: session.selectedFiles,
-      sessionId: session.sessionId,
-      status: session.state,
-    };
-  }
-
   return {
-    consumeSession,
-    createSession,
-    getSessionStatus,
-    handleCallback,
     store,
+
+    async createSession(
+      input: PickerBridgeCreateSessionInput,
+    ): Promise<PickerBridgeCreateSessionResult | PickerBridgeFlowError> {
+      if (!dependencies.allowExtensionId(input.extensionId)) {
+        return createFlowError(
+          'unauthorized-extension',
+          'Extension ID is not allowlisted.',
+        );
+      }
+
+      const createdAt = now();
+      const session: PickerBridgeSessionRecord = {
+        consumed: false,
+        createdAt: createdAt.toISOString(),
+        expiresAt: new Date(createdAt.getTime() + sessionTtlMs).toISOString(),
+        extensionId: input.extensionId,
+        requestedMimeTypes: normalizeRequestedMimeTypes(
+          input.requestedMimeTypes,
+        ),
+        selectedFiles: [],
+        sessionId: createSessionId(createdAt, random),
+        state: 'opening',
+        stateNonce: createStateNonce(createdAt, random),
+      };
+
+      await store.create(session);
+
+      return {
+        bindingToken: dependencies.createBindingToken(session),
+        expiresAt: session.expiresAt,
+        sessionId: session.sessionId,
+        startUrl: `${dependencies.publicOrigin}/picker/start?session=${encodeURIComponent(session.sessionId)}`,
+        status: 'opening',
+      };
+    },
+
+    async getSessionStatus(sessionId: string) {
+      const session = await store.get(sessionId);
+      if (!session) {
+        return null;
+      }
+
+      if (
+        session.state !== 'selected' &&
+        session.state !== 'cancelled' &&
+        session.state !== 'failed' &&
+        Date.parse(session.expiresAt) <= now().getTime()
+      ) {
+        const updated = await store.update(sessionId, (current) => ({
+          ...current,
+          state: 'expired',
+        }));
+        return updated ? toStatusResponse(updated) : null;
+      }
+
+      return toStatusResponse(session);
+    },
+
+    async buildStartUrl(sessionId: string) {
+      const session = await store.get(sessionId);
+      if (!session) {
+        return null;
+      }
+
+      if (Date.parse(session.expiresAt) <= now().getTime()) {
+        await store.update(sessionId, (current) => ({
+          ...current,
+          state: 'expired',
+        }));
+        return null;
+      }
+
+      if (session.state === 'opening') {
+        await store.update(sessionId, (current) => ({
+          ...current,
+          state: 'awaiting-selection',
+        }));
+      }
+
+      return dependencies.createSignedState(session);
+    },
+
+    async handleCallback(input: {
+      code?: string;
+      error?: string;
+      pickedFileIds?: readonly string[];
+      redirectUri: string;
+      state?: string;
+    }): Promise<PickerBridgeCallbackResult> {
+      if (!input.state) {
+        return {
+          ok: false,
+          error: createFlowError(
+            'malformed-callback',
+            'Picker callback is missing state.',
+          ),
+        };
+      }
+
+      const verifiedState = dependencies.verifySignedState(input.state);
+      if (!verifiedState) {
+        return {
+          ok: false,
+          error: createFlowError('invalid-state', 'Picker state mismatch.'),
+        };
+      }
+
+      const session = await store.get(verifiedState.sessionId);
+      if (!session) {
+        return {
+          ok: false,
+          error: createFlowError(
+            'malformed-callback',
+            'Unknown picker session.',
+          ),
+        };
+      }
+
+      if (
+        session.stateNonce !== verifiedState.stateNonce ||
+        session.expiresAt !== verifiedState.expiresAt
+      ) {
+        return {
+          ok: false,
+          error: createFlowError('invalid-state', 'Picker state mismatch.'),
+        };
+      }
+
+      if (Date.parse(session.expiresAt) <= now().getTime()) {
+        await store.update(session.sessionId, (current) => ({
+          ...current,
+          state: 'expired',
+        }));
+        return {
+          ok: false,
+          error: createFlowError('expired', 'Picker session expired.'),
+        };
+      }
+
+      if (input.error) {
+        const message =
+          input.error === 'access_denied'
+            ? 'Picker selection was cancelled.'
+            : 'Picker authorization failed.';
+        const nextState =
+          input.error === 'access_denied' ? 'cancelled' : 'failed';
+        await store.update(session.sessionId, (current) => ({
+          ...current,
+          state: nextState,
+        }));
+        return {
+          ok: false,
+          error: createFlowError(
+            input.error === 'access_denied' ? 'cancelled' : 'failed',
+            message,
+          ),
+        };
+      }
+
+      const pickedFileIds = parsePickedFileIds(input.pickedFileIds ?? []);
+      if (!input.code || pickedFileIds.length === 0) {
+        await store.update(session.sessionId, (current) => ({
+          ...current,
+          state: 'failed',
+        }));
+        return {
+          ok: false,
+          error: createFlowError(
+            'malformed-callback',
+            'Picker callback is missing a valid authorization result.',
+          ),
+        };
+      }
+
+      try {
+        const token = await dependencies.exchangeCode({
+          code: input.code,
+          redirectUri: input.redirectUri,
+        });
+        const files = await dependencies.resolveFiles({
+          accessToken: token.accessToken,
+          pickedFileIds,
+          requestedMimeTypes: session.requestedMimeTypes,
+        });
+
+        const updated = await store.update(session.sessionId, (current) => ({
+          ...current,
+          selectedFiles: files,
+          state: 'selected',
+        }));
+
+        if (!updated) {
+          return {
+            ok: false,
+            error: createFlowError('not-found', 'Picker session was removed.'),
+          };
+        }
+
+        return {
+          ok: true,
+          session: updated,
+        };
+      } catch (error) {
+        await store.update(session.sessionId, (current) => ({
+          ...current,
+          state: 'failed',
+        }));
+        return {
+          ok: false,
+          error: createFlowError(
+            'exchange-failed',
+            error instanceof Error ? error.message : 'Picker exchange failed.',
+          ),
+        };
+      }
+    },
+
+    async consumeSession(sessionId: string) {
+      return store.consume(sessionId);
+    },
   };
 }

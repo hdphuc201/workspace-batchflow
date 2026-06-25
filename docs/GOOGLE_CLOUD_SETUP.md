@@ -213,3 +213,6 @@ Use this checklist after Phase 3 implementation is built with a real development
 - Google Picker belongs to Phase 4, not Phase 3.
 - File structure reads for Drive metadata, Sheets, Docs, and Slides belong to Phase 4 adapters, not this setup guide.
 - The hosted Picker bridge described in [PICKER_BRIDGE_DEPLOY.md](/D:/Coding/Phuc-Huynh/workspace-batchflow/docs/PICKER_BRIDGE_DEPLOY.md) requires a separate Web OAuth client, public HTTPS callback origin, and server-only client secret. Do not reuse the Chrome Extension OAuth client for that bridge.
+- The bridge callback URI must be the exact hosted route `https://<bridge-origin>/oauth/callback`.
+- The bridge now expects exact extension-ID allowlisting through `PICKER_ALLOWED_EXTENSION_IDS` and exact bridge host permission generation through `WXT_PICKER_BRIDGE_PUBLIC_URL`.
+- For Vercel deployment with shared session storage, provision Upstash Redis and provide `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` to the bridge project only.

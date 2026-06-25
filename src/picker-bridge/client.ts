@@ -17,26 +17,37 @@ export type PickerBridgeSessionStatus =
   | PickerBridgeTerminalStatus;
 
 export type PickerBridgeSessionCreateResponse = {
+  bindingToken: string;
   expiresAt: string;
   sessionId: string;
   startUrl: string;
-  status: Exclude<PickerBridgeSessionStatus, PickerBridgeTerminalStatus>;
+  status: 'opening';
 };
 
 export type PickerBridgeSessionStatusResponse = {
-  consumed?: boolean;
+  consumed: boolean;
   error?: {
     code: string;
     message: string;
   } | null;
   expiresAt: string;
-  files?: readonly PickerSelectedFile[];
+  selectedCount: number;
   sessionId: string;
   status: PickerBridgeSessionStatus;
 };
 
+export type PickerBridgeConsumeResponse = {
+  consumed: true;
+  expiresAt: string;
+  files: readonly PickerSelectedFile[];
+  mode: 'extension-file-ids';
+  sessionId: string;
+  status: 'selected';
+};
+
 export type PickerBridgeClientDependencies = {
   bridgeUrl: string;
+  extensionId: string;
   fetchImpl?: typeof fetch;
   logger: Logger;
   wait?: (ms: number) => Promise<void>;
@@ -103,34 +114,76 @@ export function createPickerBridgeClient(
         '/api/picker/sessions',
         {
           method: 'POST',
-          body: JSON.stringify({}),
+          body: JSON.stringify({
+            requestedMimeTypes: [
+              'application/vnd.google-apps.document',
+              'application/vnd.google-apps.presentation',
+              'application/vnd.google-apps.spreadsheet',
+            ],
+          }),
+          headers: {
+            origin: `chrome-extension://${dependencies.extensionId}`,
+          },
         },
       );
     },
 
     async getSessionStatus(
       sessionId: string,
+      bindingToken: string,
     ): Promise<PickerBridgeSessionStatusResponse> {
       return requestJson<PickerBridgeSessionStatusResponse>(
         `/api/picker/sessions/${encodeURIComponent(sessionId)}`,
+        {
+          headers: {
+            origin: `chrome-extension://${dependencies.extensionId}`,
+            'x-picker-session-token': bindingToken,
+          },
+        },
+      );
+    },
+
+    async consumeSession(
+      sessionId: string,
+      bindingToken: string,
+    ): Promise<PickerBridgeConsumeResponse> {
+      return requestJson<PickerBridgeConsumeResponse>(
+        `/api/picker/sessions/${encodeURIComponent(sessionId)}/consume`,
+        {
+          method: 'POST',
+          body: JSON.stringify({}),
+          headers: {
+            origin: `chrome-extension://${dependencies.extensionId}`,
+            'x-picker-session-token': bindingToken,
+          },
+        },
       );
     },
 
     async waitForSelection(
-      sessionId: string,
+      session: Pick<
+        PickerBridgeSessionCreateResponse,
+        'bindingToken' | 'sessionId'
+      >,
       options: {
         timeoutMs?: number;
         pollIntervalMs?: number;
       } = {},
-    ): Promise<PickerBridgeSessionStatusResponse> {
+    ): Promise<
+      PickerBridgeSessionStatusResponse | PickerBridgeConsumeResponse
+    > {
       const timeoutMs = options.timeoutMs ?? 120000;
       const pollIntervalMs = options.pollIntervalMs ?? 1000;
       const startedAt = Date.now();
 
       for (;;) {
-        const status = await requestJson<PickerBridgeSessionStatusResponse>(
-          `/api/picker/sessions/${encodeURIComponent(sessionId)}`,
+        const status = await this.getSessionStatus(
+          session.sessionId,
+          session.bindingToken,
         );
+        if (status.status === 'selected') {
+          return this.consumeSession(session.sessionId, session.bindingToken);
+        }
         if (isTerminalStatus(status.status)) {
           return status;
         }
@@ -143,13 +196,14 @@ export function createPickerBridgeClient(
               message: 'Picker selection timed out.',
             },
             expiresAt: status.expiresAt,
-            sessionId,
+            selectedCount: status.selectedCount,
+            sessionId: session.sessionId,
             status: 'expired',
           };
         }
 
         dependencies.logger.debug('Waiting for picker selection.', {
-          sessionId,
+          sessionId: session.sessionId,
           status: status.status,
         });
 

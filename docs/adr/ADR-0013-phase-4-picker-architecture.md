@@ -64,22 +64,24 @@ Reason:
 
 ### 3. Use a project-controlled companion web page outside the extension
 
-Conditionally viable and now implemented as a repository scaffold, but not yet deployable or manually verified.
+Conditionally viable and now implemented as a deployable repository app, but not yet deployed or manually verified.
 
 Reason:
 
 - The desktop/mobile Picker flow and a companion web origin can both avoid remotely executing Google JavaScript inside the extension package.
 - A project-controlled web page can use its own OAuth/web callback setup and receive the redirect with `picked_file_ids`, `code`, and `scope`.
 - The extension would receive only the selected file references, not the web page's access token.
-- The repository now contains a typed hosted-bridge scaffold:
-  - `apps/picker-bridge/src/flow.ts` for session creation, callback validation, TTL, and one-time consumption;
-  - `src/picker-bridge/client.ts` for the background bridge client;
-  - `src/picker-bridge/config.ts` for extension-safe public bridge configuration;
-  - updated Explorer wiring that keeps OAuth and bridge I/O out of React.
-- However, release-critical pieces still do not exist in the repository:
+- The repository now contains a deployable hosted bridge app:
+  - `apps/picker-bridge/server.ts` captures a Node.js Vercel service;
+  - `apps/picker-bridge/src/app.ts` provides the real HTTP routes;
+  - `apps/picker-bridge/src/flow.ts` handles signed session creation, callback validation, TTL, and one-time consumption;
+  - `apps/picker-bridge/src/store.ts` provides shared Redis storage for deployed environments and memory storage only for tests or explicit local development;
+  - `src/picker-bridge/client.ts` provides the background bridge client;
+  - `src/picker-bridge/config.ts` adds extension-safe public bridge configuration plus exact host-permission generation;
+  - updated Explorer wiring keeps OAuth and bridge I/O out of React.
+- Release-critical pieces still remain outside the repository:
   - a deployed public HTTPS origin;
-  - a real web OAuth client, callback route, and server-side code exchange;
-  - production and development extension-ID allowlists;
+  - real production credentials;
   - manual proof that the selected architecture can resolve picked files under `drive.file`.
 
 ### 4. Skip Picker entirely and rely on browser tabs only
@@ -103,10 +105,13 @@ Instead:
 - Allow the Explorer UI to show a configured Picker state only when `WXT_PICKER_BRIDGE_PUBLIC_URL` is configured.
 - Keep browser-tab collection functional when the bridge is not configured.
 - Do not mark `P04-T02` `DONE` until deployed verification proves the selected architecture can resolve picked files safely and without leaking secrets.
+- For deployed environments, require shared durable session storage rather than process memory.
+- Keep bridge CORS and host access on exact allowlists only; no wildcard origin or host permission is permitted.
+- Keep the current repository implementation on Path A semantics first: bridge returns selected file IDs and minimal metadata, while Path B remains a documented fallback if manual proof shows the extension token cannot later resolve those files.
 
 ## Consequences
 
-- `P04-T02` is no longer blocked on repository architecture alone.
+- `P04-T02` is no longer blocked on repository implementation alone.
 - `P04-T02` is now blocked on deployment, credentials, and manual verification.
 - The current repository state is `IMPLEMENTATION_COMPLETE — DEPLOYMENT_AND_MANUAL_VERIFICATION_PENDING`.
 - If deployed verification shows that Picker-granted file access does not transfer to the extension's existing `drive.file` token path, the project must either proxy picked-file metadata through the bridge or redesign the OAuth/client boundary before `P04-T02` can be marked `DONE`.

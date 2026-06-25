@@ -6,6 +6,7 @@ import config from './wxt.config';
 const VALID_CLIENT_ID = 'workspace-batchflow.apps.googleusercontent.com';
 const OAUTH_ENV_KEYS = [
   'WXT_GOOGLE_OAUTH_CLIENT_ID',
+  'WXT_PICKER_BRIDGE_PUBLIC_URL',
   'WBF_GOOGLE_OAUTH_CLIENT_ID',
   'WBF_GOOGLE_OAUTH_CLIENT_ID_DEV',
   'WBF_GOOGLE_OAUTH_CLIENT_ID_PROD',
@@ -108,5 +109,27 @@ describe('wxt manifest oauth config', () => {
     expect(manifest).not.toHaveProperty('client_secret');
     expect(oauth2).not.toHaveProperty('client_secret');
     expect(oauth2?.scopes).toEqual([...GOOGLE_OAUTH_SCOPES]);
+  });
+
+  it('adds only the exact configured picker bridge host permission', async () => {
+    resetOauthEnv();
+    process.env.WXT_PICKER_BRIDGE_PUBLIC_URL =
+      'https://picker.example.com/start?debug=1';
+
+    const manifest = await getManifest();
+
+    expect(manifest.host_permissions).toContain('https://picker.example.com/*');
+    expect(manifest.host_permissions).not.toContain('https://*/*');
+    expect(manifest.host_permissions).not.toContain('<all_urls>');
+  });
+
+  it('omits picker host permission for invalid or placeholder bridge URLs', async () => {
+    resetOauthEnv();
+    process.env.WXT_PICKER_BRIDGE_PUBLIC_URL = 'https://example.com';
+
+    const manifest = await getManifest();
+
+    expect(manifest.host_permissions).not.toContain('https://example.com/*');
+    expect(manifest.host_permissions).not.toContain('https://*/*');
   });
 });

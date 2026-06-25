@@ -4,7 +4,7 @@
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 core implementation is complete on branch `phase/04-file-resolver-explorer`. `P04-T02` now has a compliant hosted Picker bridge scaffold, but the phase still remains pending bridge deployment and manual verification required by ADR-0013.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 core implementation is complete on branch `phase/04-file-resolver-explorer`. `P04-T02` now has a deployable hosted Picker bridge app in the repository, but the phase still remains pending bridge deployment and manual verification required by ADR-0013.
 
 ## Current task
 
@@ -13,6 +13,14 @@ Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - 
 Main task status: `BLOCKED`.
 
 ## Completed this session
+
+- Converted `apps/picker-bridge` into a deployable Node.js bridge app for Vercel with `server.ts`, real HTTP routes, signed session binding, signed OAuth state, server-side code exchange, MIME-filtered Drive metadata validation, and token/code-free extension responses.
+- Replaced production in-memory session assumptions with a `PickerSessionStore` abstraction plus:
+  - Upstash Redis REST storage for deployed environments with TTL-backed persistence and scripted atomic consume/rate-limit operations.
+  - memory storage only for unit tests and explicit local development.
+- Updated the extension bridge client so session creation uses the exact extension origin, status polling does not return selection payloads, and one-time consume returns selected file IDs plus minimal metadata only after the bridge reaches `selected`.
+- Updated picker bridge config and manifest generation so `WXT_PICKER_BRIDGE_PUBLIC_URL` adds only the exact configured bridge host permission, with tests for valid, invalid, localhost, credentialed, and placeholder URLs.
+- Added focused automated coverage for bridge routes, store adapters, one-time consume replay rejection, concurrent consume behavior, rate limiting, signed state validation, and manifest host-permission generation.
 
 - Implemented the repository-side hosted Picker bridge scaffold for `P04-T02`.
 - Added `apps/picker-bridge/src/flow.ts` plus focused tests for short-lived picker sessions, state validation, one-time consume, timeout/expiry, malformed callbacks, duplicate file-ID normalization, and exchange-failure handling.
