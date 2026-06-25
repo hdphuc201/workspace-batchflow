@@ -1,0 +1,791 @@
+import {
+  Fragment,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import {
+  copyTextToClipboard,
+} from '../../src/collector/export';
+import {
+  deduplicateCollectorTabs,
+  normalizeScannedTabs,
+  type CollectorTabRecord,
+} from '../../src/collector/normalize';
+import {
+  createUnavailableFileSelectionProvider,
+  type FileSelectionAvailability,
+} from '../../src/explorer/file-selection';
+import { sendCollectorScanTabs, sendExplorerResolveFile } from '../../src/messaging/client';
+import type { ExplorerResolveFileResponsePayload } from '../../src/messaging/contracts';
+
+type RuntimeClient = {
+  sendMessage: (message: unknown) => Promise<unknown> | unknown;
+};
+
+type ClipboardAdapter = Pick<Clipboard, 'writeText'>;
+
+type ExplorerStatus =
+  | 'unresolved'
+  | 'loading'
+  | 'ready'
+  | 'authorization-required'
+  | 'not-supported'
+  | 'permission-denied'
+  | 'not-found'
+  | 'rate-limited'
+  | 'failed'
+  | 'stale';
+
+type ExplorerResolvedFile = ExplorerResolveFileResponsePayload;
+
+type ExplorerTreeNode = {
+  badge?: string;
+  children?: ExplorerTreeNode[];
+  id: string;
+  isActive?: boolean;
+  isHidden?: boolean;
+  label: string;
+  link: string;
+  selected: boolean;
+};
+
+function getRuntimeMessageClient(): RuntimeClient | undefined {
+  const globalBrowser = globalThis as typeof globalThis & {
+    browser?: { runtime?: RuntimeClient };
+  };
+
+  return globalBrowser.browser?.runtime;
+}
+
+function getCopyAdapter(): ClipboardAdapter | undefined {
+  return globalThis.navigator?.clipboard;
+}
+
+function getPickerAvailabilityLabel(availability: FileSelectionAvailability) {
+  if (availability.status === 'ready') {
+    return 'Picker available';
+  }
+
+  return availability.status === 'not-configured'
+    ? 'Picker not configured'
+    : 'Picker unavailable';
+}
+
+function mapExplorerStatus(
+  response: ExplorerResolveFileResponsePayload,
+): { state: ExplorerStatus; message: string | null } {
+  const driveError = response.drive.error as
+    | { code: string; message: string }
+    | null;
+  const driveMetadata = response.drive.metadata as
+    | {
+        kind: string;
+        isSharedDriveItem?: boolean;
+        shortcut?: unknown;
+        fileId?: string;
+        isReadOnly?: boolean;
+      }
+    | null;
+  const structureResult = response.structure as
+    | {
+        error: { code: string; message: string } | null;
+        kind: 'google-docs' | 'google-sheets' | 'google-slides' | null;
+        ok: boolean;
+        structure: unknown;
+      }
+    | null;
+
+  if (!response.drive.ok && driveError) {
+    switch (driveError.code) {
+      case 'authorization-required':
+        return {
+          state: 'authorization-required',
+          message: driveError.message,
+        };
+      case 'permission-denied':
+        return {
+          state: 'permission-denied',
+          message: driveError.message,
+        };
+      case 'not-found':
+        return { state: 'not-found', message: driveError.message };
+      case 'rate-limited':
+        return {
+          state: 'rate-limited',
+          message: driveError.message,
+        };
+      case 'insufficient-scope':
+      case 'auth-required':
+        return { state: 'authorization-required', message: driveError.message };
+      default:
+        return { state: 'failed', message: driveError.message };
+    }
+  }
+
+  if (driveMetadata?.kind === 'unsupported') {
+    return {
+      state: 'not-supported',
+      message: 'This file type is not supported for structure resolution.',
+    };
+  }
+
+  if (!structureResult) {
+    return {
+      state: 'ready',
+      message: null,
+    };
+  }
+
+  if (!structureResult.ok) {
+    switch (structureResult.error?.code) {
+      case 'permission-denied':
+        return {
+          state: 'permission-denied',
+          message: structureResult.error?.message ?? 'Permission denied.',
+        };
+      case 'not-found':
+        return {
+          state: 'not-found',
+          message: structureResult.error?.message ?? 'Not found.',
+        };
+      case 'rate-limited':
+        return {
+          state: 'rate-limited',
+          message: structureResult.error?.message ?? 'Rate limited.',
+        };
+      case 'authorization-required':
+      case 'auth-required':
+        return {
+          state: 'authorization-required',
+          message: structureResult.error?.message ?? 'Authorization required.',
+        };
+      default:
+        return {
+          state: 'failed',
+          message: structureResult.error?.message ?? 'Resolution failed.',
+        };
+    }
+  }
+
+  return { state: 'ready', message: null };
+}
+
+function buildDocsNodes(
+  tabs: readonly any[],
+  selectedIds: Set<string>,
+): ExplorerTreeNode[] {
+  return tabs.map((tab) => ({
+    badge: tab.isLegacyFallback ? 'Legacy' : tab.isActive ? 'Active' : undefined,
+    children: buildDocsNodes(tab.children ?? [], selectedIds),
+    id: tab.id,
+    isActive: tab.isActive,
+    label: tab.title,
+    link: tab.webViewLink,
+    selected: selectedIds.has(tab.id),
+  }));
+}
+
+function buildSheetsNodes(
+  result: any,
+  selectedIds: Set<string>,
+): ExplorerTreeNode[] {
+  if (!result.ok) {
+    return [];
+  }
+
+  const sheetNodes = (result.structure.sheets ?? []).map((sheet: any) => ({
+    badge: sheet.isHidden ? 'Hidden' : sheet.isActive ? 'Active' : undefined,
+    id: sheet.id,
+    isActive: sheet.isActive,
+    isHidden: sheet.isHidden,
+    label: sheet.title,
+    link: sheet.webViewLink,
+    selected: selectedIds.has(sheet.id),
+  }));
+  const namedRangeNodes = (result.structure.namedRanges ?? []).map(
+    (namedRange: any) => ({
+      badge: 'Named range',
+      id: namedRange.id,
+      label: namedRange.name,
+      link: namedRange.webViewLink,
+      selected: selectedIds.has(namedRange.id),
+    }),
+  );
+
+  return [
+    ...sheetNodes,
+    ...namedRangeNodes,
+  ];
+}
+
+function buildSlidesNodes(
+  result: any,
+  selectedIds: Set<string>,
+): ExplorerTreeNode[] {
+  if (!result.ok) {
+    return [];
+  }
+
+  return (result.structure.slides ?? []).map((slide: any) => ({
+    badge: slide.hasNotes ? 'Notes' : slide.isActive ? 'Active' : undefined,
+    id: slide.id,
+    isActive: slide.isActive,
+    label: slide.title,
+    link: slide.webViewLink,
+    selected: selectedIds.has(slide.id),
+  }));
+}
+
+function flattenTree(nodes: ExplorerTreeNode[]): ExplorerTreeNode[] {
+  const result: ExplorerTreeNode[] = [];
+  for (const node of nodes) {
+    result.push(node);
+    if (node.children?.length) {
+      result.push(...flattenTree(node.children));
+    }
+  }
+  return result;
+}
+
+function statusLabel(state: ExplorerStatus) {
+  switch (state) {
+    case 'authorization-required':
+      return 'Authorization required';
+    case 'not-supported':
+      return 'Not supported';
+    case 'permission-denied':
+      return 'Permission denied';
+    case 'not-found':
+      return 'Not found';
+    case 'rate-limited':
+      return 'Rate limited';
+    case 'failed':
+      return 'Failed';
+    case 'stale':
+      return 'Stale';
+    case 'loading':
+      return 'Loading';
+    case 'ready':
+      return 'Ready';
+    default:
+      return 'Unresolved';
+  }
+}
+
+function ExplorerTree({
+  nodes,
+  onToggle,
+  onCopyLink,
+}: {
+  nodes: ExplorerTreeNode[];
+  onToggle: (id: string, checked: boolean) => void;
+  onCopyLink: (link: string) => void;
+}) {
+  return (
+    <ul className="explorer-tree">
+      {nodes.map((node) => (
+        <li key={node.id} className="explorer-tree__item">
+          <label className="explorer-item">
+            <input
+              type="checkbox"
+              checked={node.selected}
+              onChange={(event) => onToggle(node.id, event.target.checked)}
+              aria-label={`Select ${node.label}`}
+            />
+            <span className="explorer-item__label">{node.label}</span>
+            {node.badge ? (
+              <span className="explorer-badge">{node.badge}</span>
+            ) : null}
+            <button type="button" onClick={() => onCopyLink(node.link)}>
+              Copy link
+            </button>
+          </label>
+          {node.children?.length ? (
+            <div className="explorer-tree__children">
+              <ExplorerTree
+                nodes={node.children}
+                onToggle={onToggle}
+                onCopyLink={onCopyLink}
+              />
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ExplorerWorkspaceView() {
+  const runtime = useMemo(() => getRuntimeMessageClient(), []);
+  const [scanScope, setScanScope] = useState<'current-window' | 'all-windows'>(
+    'current-window',
+  );
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [browserFiles, setBrowserFiles] = useState<CollectorTabRecord[]>([]);
+  const [pickerAvailability, setPickerAvailability] =
+    useState<FileSelectionAvailability | null>(null);
+  const [resolvedFiles, setResolvedFiles] = useState<Record<string, ExplorerResolvedFile | null>>(
+    {},
+  );
+  const [fileStates, setFileStates] = useState<Record<string, ExplorerStatus>>(
+    {},
+  );
+  const [fileMessages, setFileMessages] = useState<Record<string, string | null>>(
+    {},
+  );
+  const [selectedInternalIds, setSelectedInternalIds] = useState<
+    Record<string, Set<string>>
+  >({});
+  const selectedInternalIdsRef = useRef(selectedInternalIds);
+  const deferredScanMessage = useDeferredValue(scanMessage);
+
+  useEffect(() => {
+    selectedInternalIdsRef.current = selectedInternalIds;
+  }, [selectedInternalIds]);
+
+  useEffect(() => {
+    const provider = createUnavailableFileSelectionProvider({
+      message: 'Picker is unavailable until a compliant companion bridge is configured.',
+      reasonCode: 'picker-bridge-missing',
+      status: 'not-configured',
+    });
+
+    void provider.getAvailability().then(setPickerAvailability);
+  }, []);
+
+  async function handleScan() {
+    if (!runtime?.sendMessage) {
+      setScanMessage('Background unavailable.');
+      return;
+    }
+
+    setIsScanning(true);
+    setScanMessage(null);
+
+    try {
+      const response = await sendCollectorScanTabs(
+        { sendMessage: runtime.sendMessage },
+        { scope: scanScope },
+      );
+
+      const normalizedTabs = deduplicateCollectorTabs(
+        normalizeScannedTabs(response.payload.tabs),
+        'workspace-file',
+      );
+
+      setBrowserFiles(normalizedTabs.tabs);
+      setResolvedFiles({});
+      setFileStates({});
+      setFileMessages({});
+      setSelectedInternalIds({});
+      setScanMessage(`Loaded ${normalizedTabs.tabs.length} workspace files.`);
+    } catch (error) {
+      setScanMessage(error instanceof Error ? error.message : 'Scan failed.');
+    } finally {
+      setIsScanning(false);
+    }
+  }
+
+  async function resolveFile(file: CollectorTabRecord) {
+    if (!runtime?.sendMessage) {
+      setFileMessages((current) => ({
+        ...current,
+        [file.recordId]: 'Background unavailable.',
+      }));
+      return;
+    }
+
+    setFileStates((current) => ({ ...current, [file.recordId]: 'loading' }));
+    setFileMessages((current) => ({ ...current, [file.recordId]: null }));
+
+    try {
+      const result = await sendExplorerResolveFile(
+        { sendMessage: runtime.sendMessage },
+        {
+          fileId: file.fileId ?? file.recordId,
+          resourceKey: undefined,
+          source: 'browser-tab',
+          sourceUrl: file.sourceUrl,
+        },
+      );
+
+      const mapped = mapExplorerStatus(result);
+      setResolvedFiles((current) => ({ ...current, [file.recordId]: result }));
+      setFileStates((current) => ({ ...current, [file.recordId]: mapped.state }));
+      setFileMessages((current) => ({ ...current, [file.recordId]: mapped.message }));
+    } catch (error) {
+      setFileStates((current) => ({ ...current, [file.recordId]: 'failed' }));
+      setFileMessages((current) => ({
+        ...current,
+        [file.recordId]:
+          error instanceof Error ? error.message : 'Resolution failed.',
+      }));
+    }
+  }
+
+  function toggleInternalSelection(fileId: string, itemId: string, checked: boolean) {
+    setSelectedInternalIds((current) => {
+      const next = new Set(current[fileId] ?? []);
+      if (checked) {
+        next.add(itemId);
+      } else {
+        next.delete(itemId);
+      }
+      return {
+        ...current,
+        [fileId]: next,
+      };
+    });
+  }
+
+  function setTreeSelection(fileId: string, itemIds: string[], checked: boolean) {
+    setSelectedInternalIds((current) => {
+      const next = new Set(current[fileId] ?? []);
+      if (checked) {
+        for (const itemId of itemIds) {
+          next.add(itemId);
+        }
+      } else {
+        for (const itemId of itemIds) {
+          next.delete(itemId);
+        }
+      }
+      return {
+        ...current,
+        [fileId]: next,
+      };
+    });
+  }
+
+  function removeFile(fileId: string) {
+    setBrowserFiles((current) => current.filter((file) => file.recordId !== fileId));
+    setResolvedFiles((current) => {
+      const next = { ...current };
+      delete next[fileId];
+      return next;
+    });
+    setFileStates((current) => {
+      const next = { ...current };
+      delete next[fileId];
+      return next;
+    });
+    setFileMessages((current) => {
+      const next = { ...current };
+      delete next[fileId];
+      return next;
+    });
+    setSelectedInternalIds((current) => {
+      const next = { ...current };
+      delete next[fileId];
+      return next;
+    });
+  }
+
+  const visibleFileIds = browserFiles.map((file) => file.recordId);
+  const selectedLinkCount = Object.values(selectedInternalIds).reduce(
+    (count, value) => count + value.size,
+    0,
+  );
+  const fileSelectionProviderLabel = pickerAvailability
+    ? getPickerAvailabilityLabel(pickerAvailability)
+    : 'Picker not configured';
+
+  async function copySelectedLinks() {
+    const links: string[] = [];
+
+    for (const file of browserFiles) {
+      const resolved = resolvedFiles[file.recordId] as any;
+      if (!resolved?.structure || !resolved.structure.ok) {
+        continue;
+      }
+
+      const selected = selectedInternalIds[file.recordId] ?? new Set<string>();
+      const structure = resolved.structure as any;
+
+      if (structure.kind === 'google-docs') {
+        const walk = (tabs: readonly any[]) => {
+          for (const tab of tabs) {
+            if (selected.has(tab.id)) {
+              links.push(tab.webViewLink);
+            }
+            walk(tab.children ?? []);
+          }
+        };
+
+        walk(structure.structure.tabs ?? []);
+      }
+
+      if (structure.kind === 'google-sheets') {
+        for (const sheet of structure.structure.sheets ?? []) {
+          if (selected.has(sheet.id)) {
+            links.push(sheet.webViewLink);
+          }
+        }
+        for (const namedRange of structure.structure.namedRanges ?? []) {
+          if (selected.has(namedRange.id)) {
+            links.push(namedRange.webViewLink);
+          }
+        }
+      }
+
+      if (structure.kind === 'google-slides') {
+        for (const slide of structure.structure.slides ?? []) {
+          if (selected.has(slide.id)) {
+            links.push(slide.webViewLink);
+          }
+        }
+      }
+    }
+
+    if (links.length === 0) {
+      setScanMessage('Select internal items before copying links.');
+      return;
+    }
+
+    await copyTextToClipboard({
+      text: links.join('\n'),
+      document,
+      navigatorClipboard: getCopyAdapter(),
+    });
+    setScanMessage(`Copied ${links.length} links.`);
+  }
+
+  function selectVisibleInternalItems() {
+    setSelectedInternalIds((current) => {
+      const next = { ...current };
+      for (const file of browserFiles) {
+        const resolved = resolvedFiles[file.recordId] as any;
+        if (!resolved?.structure || !resolved.structure.ok) {
+          continue;
+        }
+
+        const structure = resolved.structure as any;
+        const ids: string[] = [];
+        if (structure.kind === 'google-docs') {
+          const walk = (tabs: readonly any[]) => {
+            for (const tab of tabs) {
+              ids.push(tab.id);
+              walk(tab.children ?? []);
+            }
+          };
+          walk(structure.structure.tabs ?? []);
+        }
+        if (structure.kind === 'google-sheets') {
+          ids.push(
+            ...(structure.structure.sheets ?? []).map((sheet: any) => sheet.id),
+            ...(structure.structure.namedRanges ?? []).map((namedRange: any) => namedRange.id),
+          );
+        }
+        if (structure.kind === 'google-slides') {
+          ids.push(...(structure.structure.slides ?? []).map((slide: any) => slide.id));
+        }
+
+        next[file.recordId] = new Set(ids);
+      }
+      return next;
+    });
+  }
+
+  function deselectAllInternalItems() {
+    setSelectedInternalIds({});
+  }
+
+  const fileRows = browserFiles.map((file) => {
+    const resolved = resolvedFiles[file.recordId];
+    const state = fileStates[file.recordId] ?? 'unresolved';
+    const message = fileMessages[file.recordId];
+    const selected = selectedInternalIds[file.recordId] ?? new Set<string>();
+    const structure = resolved?.structure && resolved.structure.ok ? (resolved.structure as any) : null;
+    const driveMetadata = resolved?.drive.ok ? (resolved.drive.metadata as any) : null;
+
+    const nodes =
+      structure?.kind === 'google-docs'
+        ? buildDocsNodes(structure.structure.tabs, selected)
+        : structure?.kind === 'google-sheets'
+          ? buildSheetsNodes(structure, selected)
+          : structure?.kind === 'google-slides'
+            ? buildSlidesNodes(structure, selected)
+            : [];
+    const allNodeIds = flattenTree(nodes).map((node) => node.id);
+    const allSelected = allNodeIds.length > 0 && allNodeIds.every((id) => selected.has(id));
+    const someSelected =
+      selected.size > 0 && allNodeIds.some((id) => selected.has(id)) && !allSelected;
+
+    return (
+      <article key={file.recordId} className="explorer-file-card">
+        <div className="explorer-file-card__header">
+          <label className="explorer-file-card__select">
+            <input
+              ref={(input) => {
+                if (input) {
+                  input.indeterminate = someSelected;
+                }
+              }}
+              type="checkbox"
+              checked={allSelected}
+              onChange={(event) => setTreeSelection(file.recordId, allNodeIds, event.target.checked)}
+              aria-label={`Select ${file.title}`}
+            />
+            <span>{file.title || 'Untitled file'}</span>
+          </label>
+          <span className="explorer-file-card__status">{statusLabel(state)}</span>
+        </div>
+
+        <div className="explorer-file-card__meta">
+          <span>{file.fileType}</span>
+          {driveMetadata?.isReadOnly ? (
+            <span>Read-only</span>
+          ) : null}
+          {driveMetadata?.isSharedDriveItem ? (
+            <span>Shared drive</span>
+          ) : null}
+          {driveMetadata?.shortcut ? (
+            <span>Shortcut</span>
+          ) : null}
+        </div>
+
+        <div className="collector-button-row">
+          <button type="button" onClick={() => void resolveFile(file)} disabled={state === 'loading'}>
+            {state === 'unresolved' ? 'Resolve file' : 'Refresh metadata'}
+          </button>
+          <button type="button" onClick={() => removeFile(file.recordId)}>
+            Remove
+          </button>
+          <button type="button" onClick={() => setTreeSelection(file.recordId, allNodeIds, true)}>
+            Select visible
+          </button>
+          <button type="button" onClick={() => setTreeSelection(file.recordId, allNodeIds, false)}>
+            Deselect all
+          </button>
+        </div>
+
+        {message ? (
+          <p className="collector-helper-text" role="status">
+            {message}
+          </p>
+        ) : null}
+
+        {structure ? (
+          <Fragment>
+            {structure.kind === 'google-docs' ? (
+              <ExplorerTree
+                nodes={nodes}
+                onToggle={(id, checked) => toggleInternalSelection(file.recordId, id, checked)}
+                onCopyLink={async (link) => {
+                  await copyTextToClipboard({
+                    text: link,
+                    document,
+                    navigatorClipboard: getCopyAdapter(),
+                  });
+                  setScanMessage('Link copied.');
+                }}
+              />
+            ) : null}
+            {structure.kind === 'google-sheets' ? (
+              <ExplorerTree
+                nodes={nodes}
+                onToggle={(id, checked) => toggleInternalSelection(file.recordId, id, checked)}
+                onCopyLink={async (link) => {
+                  await copyTextToClipboard({
+                    text: link,
+                    document,
+                    navigatorClipboard: getCopyAdapter(),
+                  });
+                  setScanMessage('Link copied.');
+                }}
+              />
+            ) : null}
+            {structure.kind === 'google-slides' ? (
+              <ExplorerTree
+                nodes={nodes}
+                onToggle={(id, checked) => toggleInternalSelection(file.recordId, id, checked)}
+                onCopyLink={async (link) => {
+                  await copyTextToClipboard({
+                    text: link,
+                    document,
+                    navigatorClipboard: getCopyAdapter(),
+                  });
+                  setScanMessage('Link copied.');
+                }}
+              />
+            ) : null}
+          </Fragment>
+        ) : null}
+      </article>
+    );
+  });
+
+  return (
+    <section className="explorer-view" aria-label="Explorer">
+      <div className="view-panel__header">
+        <p className="eyebrow">Workspace BatchFlow</p>
+        <h2>Explorer</h2>
+        <p>Browser tabs feed file records. Each file resolves independently.</p>
+      </div>
+
+      <section className="collector-section" aria-label="Explorer controls">
+        <div className="collector-grid collector-grid--filters">
+          <label className="collector-field">
+            <span>Scan scope</span>
+            <select
+              aria-label="Explorer scan scope"
+              value={scanScope}
+              onChange={(event) =>
+                setScanScope(event.target.value as 'current-window' | 'all-windows')
+              }
+            >
+              <option value="current-window">Current window</option>
+              <option value="all-windows">All windows</option>
+            </select>
+          </label>
+
+          <div className="collector-button-row">
+            <button type="button" onClick={() => void handleScan()} disabled={isScanning}>
+              Scan browser tabs
+            </button>
+            <button type="button" disabled>
+              {fileSelectionProviderLabel}
+            </button>
+          </div>
+        </div>
+        <p className="collector-helper-text" role="status" aria-live="polite">
+          {deferredScanMessage ?? 'Select browser tabs to build the file list.'}
+        </p>
+      </section>
+
+      <section className="collector-section" aria-label="Explorer summary">
+        <div className="collector-section__header">
+          <h3>File list</h3>
+          <p>{browserFiles.length} files</p>
+        </div>
+        <div className="collector-button-row">
+          <button type="button" onClick={() => void copySelectedLinks()} disabled={selectedLinkCount === 0}>
+            Copy selected links
+          </button>
+          <button type="button" onClick={selectVisibleInternalItems} disabled={browserFiles.length === 0}>
+            Select visible
+          </button>
+          <button type="button" onClick={deselectAllInternalItems} disabled={selectedLinkCount === 0}>
+            Deselect all
+          </button>
+        </div>
+
+        {browserFiles.length === 0 ? (
+          <div className="empty-state">
+            <h3>No files resolved yet</h3>
+            <p>Scan browser tabs to load Workspace files into the explorer.</p>
+          </div>
+        ) : (
+          <div className="explorer-grid">
+            {fileRows}
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}

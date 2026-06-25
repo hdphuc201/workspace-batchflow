@@ -55,6 +55,13 @@ export const collectorScanTabsRequestSchema = z
   })
   .strict();
 
+const driveFileSourceSchema = z.enum([
+  'browser-tab',
+  'picker',
+  'manual',
+  'unknown',
+]);
+
 const authEmptyPayloadSchema = z.object({}).strict();
 
 export const authStatusRequestSchema = z
@@ -86,6 +93,21 @@ export const authRetryRequestSchema = z
     requestId: z.string().min(1),
     type: z.literal('auth/retry'),
     payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
+export const explorerResolveFileRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('explorer/resolve-file'),
+    payload: z
+      .object({
+        fileId: z.string().min(1),
+        resourceKey: z.string().min(1).optional(),
+        source: driveFileSourceSchema,
+        sourceUrl: z.string().url().optional(),
+      })
+      .strict(),
   })
   .strict();
 
@@ -160,6 +182,55 @@ export const authRetrySuccessResponseSchema = z
   })
   .strict();
 
+export const explorerResolveFileSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('explorer/resolve-file'),
+    payload: z
+      .object({
+        drive: z
+          .object({
+            error: z
+              .object({
+                code: z.string().min(1),
+                message: z.string().min(1),
+              })
+              .passthrough()
+              .nullable(),
+            metadata: z.unknown().nullable(),
+            ok: z.boolean(),
+            reference: z
+              .object({
+                fileId: z.string().min(1),
+                resourceKey: z.string().min(1).optional(),
+                source: driveFileSourceSchema,
+              })
+              .strict(),
+          })
+          .strict(),
+        structure: z
+          .object({
+            error: z
+              .object({
+                code: z.string().min(1),
+                message: z.string().min(1),
+              })
+              .passthrough()
+              .nullable(),
+            kind: z
+              .enum(['google-docs', 'google-sheets', 'google-slides'])
+              .nullable(),
+            ok: z.boolean(),
+            structure: z.unknown().nullable(),
+          })
+          .strict()
+          .nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+
 export const runtimeMessageFailureResponseSchema = z
   .object({
     requestId: z.string().min(1),
@@ -175,6 +246,7 @@ export const runtimeMessageResponseSchema = z.union([
   authConnectSuccessResponseSchema,
   authDisconnectSuccessResponseSchema,
   authRetrySuccessResponseSchema,
+  explorerResolveFileSuccessResponseSchema,
   runtimeMessageFailureResponseSchema,
 ]);
 
@@ -186,6 +258,9 @@ export type AuthStatusRequest = z.infer<typeof authStatusRequestSchema>;
 export type AuthConnectRequest = z.infer<typeof authConnectRequestSchema>;
 export type AuthDisconnectRequest = z.infer<typeof authDisconnectRequestSchema>;
 export type AuthRetryRequest = z.infer<typeof authRetryRequestSchema>;
+export type ExplorerResolveFileRequest = z.infer<
+  typeof explorerResolveFileRequestSchema
+>;
 
 export type RuntimeMessageRequest =
   | CorePingRequest
@@ -193,7 +268,8 @@ export type RuntimeMessageRequest =
   | AuthStatusRequest
   | AuthConnectRequest
   | AuthDisconnectRequest
-  | AuthRetryRequest;
+  | AuthRetryRequest
+  | ExplorerResolveFileRequest;
 
 export type CorePingResponsePayload = z.infer<
   typeof corePingResponsePayloadSchema
@@ -204,6 +280,12 @@ export type CollectorScanTabsResponsePayload = z.infer<
 export type AuthSnapshotResponsePayload = z.infer<
   typeof authSnapshotResponsePayloadSchema
 >;
+export type ExplorerResolveFileResponsePayload = z.infer<
+  typeof explorerResolveFileSuccessResponseSchema
+>['payload'];
+export type ExplorerResolveFileSuccessResponse = z.infer<
+  typeof explorerResolveFileSuccessResponseSchema
+>;
 
 export type RuntimeSuccessPayloadByType = {
   'core/ping': CorePingResponsePayload;
@@ -212,6 +294,7 @@ export type RuntimeSuccessPayloadByType = {
   'auth/connect': AuthSnapshotResponsePayload;
   'auth/disconnect': AuthSnapshotResponsePayload;
   'auth/retry': AuthSnapshotResponsePayload;
+  'explorer/resolve-file': ExplorerResolveFileResponsePayload;
 };
 
 export type RuntimeMessageSuccessResponse =
@@ -220,7 +303,8 @@ export type RuntimeMessageSuccessResponse =
   | z.infer<typeof authStatusSuccessResponseSchema>
   | z.infer<typeof authConnectSuccessResponseSchema>
   | z.infer<typeof authDisconnectSuccessResponseSchema>
-  | z.infer<typeof authRetrySuccessResponseSchema>;
+  | z.infer<typeof authRetrySuccessResponseSchema>
+  | z.infer<typeof explorerResolveFileSuccessResponseSchema>;
 
 export type CorePingSuccessResponse = z.infer<
   typeof corePingSuccessResponseSchema
@@ -459,6 +543,17 @@ export function createAuthRetryRequest(
     requestId,
     type: 'auth/retry',
     payload: {},
+  };
+}
+
+export function createExplorerResolveFileRequest(
+  payload: ExplorerResolveFileRequest['payload'],
+  requestId = createRequestId(),
+): ExplorerResolveFileRequest {
+  return {
+    requestId,
+    type: 'explorer/resolve-file',
+    payload,
   };
 }
 

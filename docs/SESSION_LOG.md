@@ -1,5 +1,12 @@
 # Session Log
 
+## 2026-06-25 - Phase 4 Explorer UI checkpoint
+
+- Completed `P04-T06 - Explorer UI` with a side-panel Explorer that scans browser tabs, resolves Docs/Sheets/Slides independently, renders nested internal structures, supports internal selection and copy-link actions, and keeps the compliant Picker-unavailable fallback visible without blocking browser-tab workflow.
+- Verified `ExplorerWorkspace` and the touched App navigation tests with `pnpm test -- entrypoints/sidepanel/ExplorerWorkspace.test.tsx entrypoints/sidepanel/App.test.tsx`, `pnpm run compile`, and `git diff --check`.
+- Marked `P04-T06` as `DONE` and promoted `P04-T07 - Selection persistence` to `READY` in the durable state files.
+- `P04-T02` remains blocked by the documented MV3-compliant hosted companion bridge requirement.
+
 ## 2026-06-22 - Phase 0 repository bootstrap
 
 - Started from: workspace containing only `WORKSPACE_BATCHFLOW_CODEX_MASTER_PLAN.md`; no Git repository metadata.

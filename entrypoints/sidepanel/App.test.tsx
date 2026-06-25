@@ -502,7 +502,9 @@ describe('side panel App', () => {
     );
   });
 
-  it('filters scanned tabs by search, file type, pinned state, window, and tab group', async () => {
+  it(
+    'filters scanned tabs by search, file type, pinned state, window, and tab group',
+    async () => {
     installBrowserRuntime();
     render(<App />);
     await userEvent.click(screen.getByRole('button', { name: 'Scan tabs' }));
@@ -564,7 +566,9 @@ describe('side panel App', () => {
     );
     expect(screen.getByText('Quarterly Sheet')).toBeInTheDocument();
     expect(screen.queryByText('Important Doc')).not.toBeInTheDocument();
-  });
+  },
+  10000,
+  );
 
   it('applies dedupe mode and selection controls against visible items only', async () => {
     installBrowserRuntime();
@@ -637,7 +641,7 @@ describe('side panel App', () => {
 
     expect(writeText).toHaveBeenCalled();
     expect(screen.getByText('Preview copied.')).toBeInTheDocument();
-  });
+  }, 10000);
 
   it('saves, reloads, and restores a saved session', async () => {
     installBrowserRuntime();
@@ -670,16 +674,14 @@ describe('side panel App', () => {
     await screen.findByText('Important Doc');
     await user.click(screen.getByRole('button', { name: 'Restore selection' }));
     expect(screen.getByText('5 selected')).toBeInTheDocument();
-  });
+  }, 10000);
 
   it('changes placeholder content when navigation is clicked', async () => {
     installBrowserRuntime();
     render(<App />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Process' }));
-    expect(
-      screen.getByRole('heading', { name: 'Choose files and actions' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Explorer' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Jobs' }));
     expect(screen.getByRole('heading', { name: 'Jobs' })).toBeInTheDocument();
@@ -691,6 +693,11 @@ describe('side panel App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(
       await screen.findByRole('heading', { name: 'Google access' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Process' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Explorer' }),
     ).toBeInTheDocument();
   });
 

@@ -7,6 +7,8 @@ import {
   MessageRequestError,
   type CollectorScanTabsRequest,
   type CollectorScanTabsResponsePayload,
+  type ExplorerResolveFileRequest,
+  type ExplorerResolveFileResponsePayload,
   createErrorResponse,
   createSuccessResponse,
   parseRuntimeMessageRequest,
@@ -16,6 +18,11 @@ import {
   type RuntimeMessageResponse,
 } from '../messaging/contracts';
 import { TabScanError, createTabScanner } from '../collector/tab-scan';
+import { createDriveMetadataResolver } from '../drive/metadata';
+import { createGoogleApiClient } from '../google/client';
+import { createDocsTabsResolver } from '../docs/tabs';
+import { createSheetsStructureResolver } from '../sheets/structure';
+import { createSlidesStructureResolver } from '../slides/structure';
 
 import type { Logger, RuntimeApi, TabsApi, WindowsApi } from './types';
 
@@ -24,6 +31,11 @@ type BackgroundAuthService = {
   connect: () => Promise<AuthSnapshotResponsePayload>;
   disconnect: () => Promise<AuthSnapshotResponsePayload>;
   retry: () => Promise<AuthSnapshotResponsePayload>;
+  getAccessToken: (options?: {
+    interactive?: boolean;
+    invalidateCachedToken?: boolean;
+  }) => Promise<{ token: string }>;
+  invalidateToken: (token: string) => Promise<void>;
 };
 
 type MessageRouterDependencies = {
@@ -53,8 +65,33 @@ type MessageRouterDependencies = {
     'auth/retry'?: (
       request: AuthRetryRequest,
     ) => Promise<AuthSnapshotResponsePayload> | AuthSnapshotResponsePayload;
+    'explorer/resolve-file'?: (
+      request: ExplorerResolveFileRequest,
+    ) =>
+      | Promise<ExplorerResolveFileResponsePayload>
+      | ExplorerResolveFileResponsePayload;
   };
 };
+
+type ExplorerStructureResult =
+  | {
+      kind: 'google-docs';
+      result: Awaited<
+        ReturnType<ReturnType<typeof createDocsTabsResolver>['resolveStructure']>
+      >;
+    }
+  | {
+      kind: 'google-sheets';
+      result: Awaited<
+        ReturnType<ReturnType<typeof createSheetsStructureResolver>['resolveStructure']>
+      >;
+    }
+  | {
+      kind: 'google-slides';
+      result: Awaited<
+        ReturnType<ReturnType<typeof createSlidesStructureResolver>['resolveStructure']>
+      >;
+    };
 
 function createDefaultPingHandler(
   dependencies: Pick<MessageRouterDependencies, 'logger' | 'runtime'>,
@@ -166,6 +203,123 @@ function createDefaultAuthRetryHandler(
   };
 }
 
+function createDefaultExplorerResolveFileHandler(
+  dependencies: Pick<MessageRouterDependencies, 'authService' | 'logger'>,
+) {
+  return async (
+    request: ExplorerResolveFileRequest,
+  ): Promise<ExplorerResolveFileResponsePayload> => {
+    if (!dependencies.authService) {
+      throw new MessageRequestError(
+        'OAUTH_NOT_CONFIGURED',
+        'Google OAuth is not configured for this build.',
+      );
+    }
+
+    const apiClient = createGoogleApiClient({
+      auth: {
+        async getAccessToken(options) {
+          const tokenResult = await dependencies.authService!.getAccessToken({
+            interactive: options?.interactive,
+            invalidateCachedToken: options?.invalidateCachedToken,
+          });
+
+          return { token: tokenResult.token };
+        },
+        invalidateToken: (token: string) =>
+          dependencies.authService!.invalidateToken(token),
+      },
+      logger: dependencies.logger,
+    });
+    const driveResolver = createDriveMetadataResolver({
+      apiClient,
+      logger: dependencies.logger,
+    });
+    const drive = await driveResolver.resolveFile({
+      fileId: request.payload.fileId,
+      resourceKey: request.payload.resourceKey,
+      source: request.payload.source,
+    });
+
+    let structure:
+      | ExplorerResolveFileResponsePayload['structure']
+      | null = null;
+
+    if (drive.ok) {
+      switch (drive.metadata.kind) {
+        case 'google-docs': {
+          const docsResolver = createDocsTabsResolver({
+            apiClient,
+            logger: dependencies.logger,
+          });
+          const result = await docsResolver.resolveStructure({
+            file: {
+              fileId: drive.metadata.fileId,
+              isReadOnly: drive.metadata.isReadOnly,
+            },
+            sourceUrl: request.payload.sourceUrl,
+          });
+          structure = {
+            error: result.ok ? null : result.error,
+            kind: 'google-docs',
+            ok: result.ok,
+            structure: result.ok ? result.structure : null,
+          };
+          break;
+        }
+        case 'google-sheets': {
+          const sheetsResolver = createSheetsStructureResolver({
+            apiClient,
+            logger: dependencies.logger,
+          });
+          const result = await sheetsResolver.resolveStructure({
+            file: {
+              fileId: drive.metadata.fileId,
+              isReadOnly: drive.metadata.isReadOnly,
+            },
+            sourceUrl: request.payload.sourceUrl,
+          });
+          structure = {
+            error: result.ok ? null : result.error,
+            kind: 'google-sheets',
+            ok: result.ok,
+            structure: result.ok ? result.structure : null,
+          };
+          break;
+        }
+        case 'google-slides': {
+          const slidesResolver = createSlidesStructureResolver({
+            apiClient,
+            logger: dependencies.logger,
+          });
+          const result = await slidesResolver.resolveStructure({
+            file: {
+              fileId: drive.metadata.fileId,
+              isReadOnly: drive.metadata.isReadOnly,
+            },
+            sourceUrl: request.payload.sourceUrl,
+          });
+          structure = {
+            error: result.ok ? null : result.error,
+            kind: 'google-slides',
+            ok: result.ok,
+            structure: result.ok ? result.structure : null,
+          };
+          break;
+        }
+        default:
+          structure = null;
+          break;
+      }
+    }
+
+    return {
+      drive,
+      structure,
+    };
+  };
+}
+
 export function createBackgroundMessageRouter(
   dependencies: MessageRouterDependencies,
 ) {
@@ -187,6 +341,9 @@ export function createBackgroundMessageRouter(
   const authRetryHandler =
     dependencies.handlers?.['auth/retry'] ??
     createDefaultAuthRetryHandler(dependencies);
+  const explorerResolveFileHandler =
+    dependencies.handlers?.['explorer/resolve-file'] ??
+    createDefaultExplorerResolveFileHandler(dependencies);
 
   return async function routeMessage(
     input: unknown,
@@ -205,7 +362,8 @@ export function createBackgroundMessageRouter(
       let payload:
         | AuthSnapshotResponsePayload
         | CollectorScanTabsResponsePayload
-        | CorePingResponsePayload;
+        | CorePingResponsePayload
+        | ExplorerResolveFileResponsePayload;
 
       switch (parsed.data.type) {
         case 'collector/scan-tabs':
@@ -222,6 +380,9 @@ export function createBackgroundMessageRouter(
           break;
         case 'auth/retry':
           payload = await authRetryHandler(parsed.data);
+          break;
+        case 'explorer/resolve-file':
+          payload = await explorerResolveFileHandler(parsed.data);
           break;
         default:
           payload = await pingHandler(parsed.data);

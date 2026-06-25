@@ -5,6 +5,7 @@ import {
   createAuthStatusRequest,
   createCollectorScanTabsRequest,
   createCorePingRequest,
+  createExplorerResolveFileRequest,
   MessageRequestError,
   parseRuntimeMessageResponse,
   type AuthConnectSuccessResponse,
@@ -14,6 +15,9 @@ import {
   type CollectorScanTabsRequest,
   type CollectorScanTabsSuccessResponse,
   type CorePingSuccessResponse,
+  type ExplorerResolveFileRequest,
+  type ExplorerResolveFileSuccessResponse,
+  type ExplorerResolveFileResponsePayload,
   type RuntimeMessageRequest,
   type RuntimeMessageSuccessResponse,
 } from './contracts';
@@ -162,4 +166,19 @@ export async function sendAuthRetry(
     'auth/retry',
     options.timeoutMs ?? 10000,
   );
+}
+
+export async function sendExplorerResolveFile(
+  runtime: RuntimeMessageClient,
+  payload: ExplorerResolveFileRequest['payload'],
+  options: SendRuntimeRequestOptions = {},
+): Promise<ExplorerResolveFileResponsePayload> {
+  const response = await sendRuntimeRequest<ExplorerResolveFileSuccessResponse>(
+    runtime,
+    createExplorerResolveFileRequest(payload, options.requestId),
+    'explorer/resolve-file',
+    options.timeoutMs ?? 10000,
+  );
+
+  return response.payload;
 }
