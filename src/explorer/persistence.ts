@@ -41,9 +41,7 @@ const explorerTabSnapshotSchema = scannedBrowserTabSchema
       'unsupported',
     ]),
     internalItemId: z.string().optional(),
-    internalItemKind: z
-      .enum(['document-tab', 'sheet', 'slide'])
-      .optional(),
+    internalItemKind: z.enum(['document-tab', 'sheet', 'slide']).optional(),
     isSupported: z.boolean(),
     isWorkspaceUrl: z.boolean(),
     normalizedUrl: z.string(),

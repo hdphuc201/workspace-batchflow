@@ -91,14 +91,16 @@ function createExplorerScanPayload() {
   };
 }
 
-function installBrowserRuntime(
-  storageLocal = createMemoryStorageArea(),
-) {
+function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
   (
     globalThis as typeof globalThis & {
       browser?: {
         runtime?: {
-          sendMessage?: (message: { requestId: string; type: string; payload: any }) => Promise<any>;
+          sendMessage?: (message: {
+            requestId: string;
+            type: string;
+            payload: unknown;
+          }) => Promise<unknown>;
         };
         storage?: {
           local?: typeof storageLocal;
@@ -129,7 +131,10 @@ function installBrowserRuntime(
           });
         }
 
-        if (message.type === 'explorer/resolve-file' && message.payload.fileId === 'doc-1') {
+        if (
+          message.type === 'explorer/resolve-file' &&
+          message.payload.fileId === 'doc-1'
+        ) {
           return Promise.resolve({
             requestId: message.requestId,
             ok: true,
@@ -196,7 +201,10 @@ function installBrowserRuntime(
           });
         }
 
-        if (message.type === 'explorer/resolve-file' && message.payload.fileId === 'sheet-1') {
+        if (
+          message.type === 'explorer/resolve-file' &&
+          message.payload.fileId === 'sheet-1'
+        ) {
           return Promise.resolve({
             requestId: message.requestId,
             ok: true,
@@ -258,9 +266,7 @@ describe('ExplorerWorkspaceView', () => {
     ).browser;
   });
 
-  it(
-    'shows picker unavailable, resolves files, and renders nested Docs tabs',
-    async () => {
+  it('shows picker unavailable, resolves files, and renders nested Docs tabs', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: vi.fn(async () => undefined) },
@@ -270,7 +276,9 @@ describe('ExplorerWorkspaceView', () => {
 
     render(<ExplorerWorkspaceView />);
 
-    expect(screen.getByRole('button', { name: 'Picker not configured' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Picker not configured' }),
+    ).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
 
@@ -280,28 +288,42 @@ describe('ExplorerWorkspaceView', () => {
 
     const docCard = screen.getByText('Doc tab').closest('.explorer-file-card');
     expect(docCard).not.toBeNull();
-    await user.click(within(docCard as HTMLElement).getByRole('button', { name: 'Resolve file' }));
+    await user.click(
+      within(docCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
 
     expect(await screen.findByText('Child Tab')).toBeInTheDocument();
     expect(screen.getByLabelText('Select Child Tab')).toBeInTheDocument();
 
-    expect(screen.getByRole('button', { name: 'Copy selected links' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Copy selected links' }),
+    ).toBeDisabled();
 
-    const summarySection = screen.getByRole('region', { name: 'Explorer summary' });
-    await user.click(within(summarySection).getAllByRole('button', { name: 'Select visible' })[0]);
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Copy selected links' })).toBeEnabled();
+    const summarySection = screen.getByRole('region', {
+      name: 'Explorer summary',
     });
-    await user.click(screen.getByRole('button', { name: 'Copy selected links' }));
+    await user.click(
+      within(summarySection).getAllByRole('button', {
+        name: 'Select visible',
+      })[0],
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Copy selected links' }),
+      ).toBeEnabled();
+    });
+    await user.click(
+      screen.getByRole('button', { name: 'Copy selected links' }),
+    );
     await waitFor(
       () => {
         expect(screen.getByText('Copied 2 links.')).toBeInTheDocument();
       },
       { timeout: 3000 },
     );
-  },
-  10000,
-  );
+  }, 10000);
 
   it('keeps file errors isolated from successful files', async () => {
     installBrowserRuntime();
@@ -311,47 +333,65 @@ describe('ExplorerWorkspaceView', () => {
     await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
 
     const docCard = screen.getByText('Doc tab').closest('.explorer-file-card');
-    const sheetCard = screen.getByText('Sheet tab').closest('.explorer-file-card');
+    const sheetCard = screen
+      .getByText('Sheet tab')
+      .closest('.explorer-file-card');
     expect(docCard).not.toBeNull();
     expect(sheetCard).not.toBeNull();
 
-    await user.click(within(docCard as HTMLElement).getByRole('button', { name: 'Resolve file' }));
-    await user.click(within(sheetCard as HTMLElement).getByRole('button', { name: 'Resolve file' }));
+    await user.click(
+      within(docCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
+    await user.click(
+      within(sheetCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
 
     expect(await screen.findByText('Not found')).toBeInTheDocument();
     expect(screen.getByText('Sheet metadata unavailable.')).toBeInTheDocument();
     expect(screen.getByText('Child Tab')).toBeInTheDocument();
   });
 
-  it(
-    'restores draft file selection after a reload',
-    async () => {
-      const storageLocal = createMemoryStorageArea();
-      installBrowserRuntime(storageLocal);
-      const user = userEvent.setup();
-      const { unmount } = render(<ExplorerWorkspaceView />);
+  it('restores draft file selection after a reload', async () => {
+    const storageLocal = createMemoryStorageArea();
+    installBrowserRuntime(storageLocal);
+    const user = userEvent.setup();
+    const { unmount } = render(<ExplorerWorkspaceView />);
 
-      await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
+    await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
 
-      const docCard = screen.getByText('Doc tab').closest('.explorer-file-card');
-      expect(docCard).not.toBeNull();
-      await user.click(within(docCard as HTMLElement).getByRole('button', { name: 'Resolve file' }));
+    const docCard = screen.getByText('Doc tab').closest('.explorer-file-card');
+    expect(docCard).not.toBeNull();
+    await user.click(
+      within(docCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
 
-      expect(await screen.findByText('Child Tab')).toBeInTheDocument();
-      const summarySection = screen.getByRole('region', { name: 'Explorer summary' });
-      await user.click(within(summarySection).getAllByRole('button', { name: 'Select visible' })[0]);
-      await waitFor(() => {
-        expect(screen.getByLabelText('Select Child Tab')).toBeChecked();
-      });
-
-      unmount();
-      installBrowserRuntime(storageLocal);
-      render(<ExplorerWorkspaceView />);
-
-      expect(await screen.findByText('Restored Explorer draft state.')).toBeInTheDocument();
-      expect(screen.getByText('Doc tab')).toBeInTheDocument();
+    expect(await screen.findByText('Child Tab')).toBeInTheDocument();
+    const summarySection = screen.getByRole('region', {
+      name: 'Explorer summary',
+    });
+    await user.click(
+      within(summarySection).getAllByRole('button', {
+        name: 'Select visible',
+      })[0],
+    );
+    await waitFor(() => {
       expect(screen.getByLabelText('Select Child Tab')).toBeChecked();
-    },
-    10000,
-  );
+    });
+
+    unmount();
+    installBrowserRuntime(storageLocal);
+    render(<ExplorerWorkspaceView />);
+
+    expect(
+      await screen.findByText('Restored Explorer draft state.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Doc tab')).toBeInTheDocument();
+    expect(screen.getByLabelText('Select Child Tab')).toBeChecked();
+  }, 10000);
 });

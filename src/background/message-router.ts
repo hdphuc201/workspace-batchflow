@@ -73,26 +73,6 @@ type MessageRouterDependencies = {
   };
 };
 
-type ExplorerStructureResult =
-  | {
-      kind: 'google-docs';
-      result: Awaited<
-        ReturnType<ReturnType<typeof createDocsTabsResolver>['resolveStructure']>
-      >;
-    }
-  | {
-      kind: 'google-sheets';
-      result: Awaited<
-        ReturnType<ReturnType<typeof createSheetsStructureResolver>['resolveStructure']>
-      >;
-    }
-  | {
-      kind: 'google-slides';
-      result: Awaited<
-        ReturnType<ReturnType<typeof createSlidesStructureResolver>['resolveStructure']>
-      >;
-    };
-
 function createDefaultPingHandler(
   dependencies: Pick<MessageRouterDependencies, 'logger' | 'runtime'>,
 ) {
@@ -241,9 +221,8 @@ function createDefaultExplorerResolveFileHandler(
       source: request.payload.source,
     });
 
-    let structure:
-      | ExplorerResolveFileResponsePayload['structure']
-      | null = null;
+    let structure: ExplorerResolveFileResponsePayload['structure'] | null =
+      null;
 
     if (drive.ok) {
       switch (drive.metadata.kind) {

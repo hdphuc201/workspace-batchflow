@@ -502,9 +502,7 @@ describe('side panel App', () => {
     );
   });
 
-  it(
-    'filters scanned tabs by search, file type, pinned state, window, and tab group',
-    async () => {
+  it('filters scanned tabs by search, file type, pinned state, window, and tab group', async () => {
     installBrowserRuntime();
     render(<App />);
     await userEvent.click(screen.getByRole('button', { name: 'Scan tabs' }));
@@ -566,9 +564,7 @@ describe('side panel App', () => {
     );
     expect(screen.getByText('Quarterly Sheet')).toBeInTheDocument();
     expect(screen.queryByText('Important Doc')).not.toBeInTheDocument();
-  },
-  10000,
-  );
+  }, 10000);
 
   it('applies dedupe mode and selection controls against visible items only', async () => {
     installBrowserRuntime();
@@ -681,7 +677,9 @@ describe('side panel App', () => {
     render(<App />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Process' }));
-    expect(screen.getByRole('heading', { name: 'Explorer' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Explorer' }),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Jobs' }));
     expect(screen.getByRole('heading', { name: 'Jobs' })).toBeInTheDocument();

@@ -38,8 +38,7 @@ export interface DocsTabNode {
   webViewLink: string;
 }
 
-let docsTabNodeSchema: z.ZodType<DocsTabNode>;
-docsTabNodeSchema = z.lazy(() =>
+const docsTabNodeSchema: z.ZodType<DocsTabNode> = z.lazy(() =>
   z
     .object({
       children: z.array(docsTabNodeSchema),

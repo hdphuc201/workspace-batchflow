@@ -25,13 +25,15 @@ function createDraft(overrides: Partial<ExplorerDraft> = {}): ExplorerDraft {
           isExtensionPage: false,
           isSupported: true,
           isWorkspaceUrl: true,
-          normalizedUrl: 'https://docs.google.com/document/d/doc-1/edit?tab=tab-root-1',
+          normalizedUrl:
+            'https://docs.google.com/document/d/doc-1/edit?tab=tab-root-1',
           parsedUrl: undefined,
           pendingUrl: undefined,
           pinned: false,
           publishedFormId: undefined,
           recordId: 'tab:1',
-          sourceUrl: 'https://docs.google.com/document/d/doc-1/edit?tab=tab-root-1',
+          sourceUrl:
+            'https://docs.google.com/document/d/doc-1/edit?tab=tab-root-1',
           status: 'complete',
           tabId: 1,
           tabIndex: 0,

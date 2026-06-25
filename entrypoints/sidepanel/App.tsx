@@ -98,7 +98,8 @@ const PANEL_VIEWS: PanelView[] = [
     id: 'process',
     label: 'Process',
     title: 'Choose files and actions',
-    description: 'Browse Workspace files, resolve internal structure, and manage selections.',
+    description:
+      'Browse Workspace files, resolve internal structure, and manage selections.',
   },
   {
     id: 'jobs',

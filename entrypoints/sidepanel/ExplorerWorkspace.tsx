@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   Fragment,
   useDeferredValue,
@@ -7,9 +8,7 @@ import {
   useState,
 } from 'react';
 
-import {
-  copyTextToClipboard,
-} from '../../src/collector/export';
+import { copyTextToClipboard } from '../../src/collector/export';
 import {
   deduplicateCollectorTabs,
   normalizeScannedTabs,
@@ -24,7 +23,10 @@ import {
   type ExplorerDraft,
   type ExplorerStatus,
 } from '../../src/explorer/persistence';
-import { sendCollectorScanTabs, sendExplorerResolveFile } from '../../src/messaging/client';
+import {
+  sendCollectorScanTabs,
+  sendExplorerResolveFile,
+} from '../../src/messaging/client';
 import type { ExplorerResolveFileResponsePayload } from '../../src/messaging/contracts';
 
 type RuntimeClient = {
@@ -68,29 +70,27 @@ function getPickerAvailabilityLabel(availability: FileSelectionAvailability) {
     : 'Picker unavailable';
 }
 
-function mapExplorerStatus(
-  response: ExplorerResolveFileResponsePayload,
-): { state: ExplorerStatus; message: string | null } {
-  const driveError = response.drive.error as
-    | { code: string; message: string }
-    | null;
-  const driveMetadata = response.drive.metadata as
-    | {
-        kind: string;
-        isSharedDriveItem?: boolean;
-        shortcut?: unknown;
-        fileId?: string;
-        isReadOnly?: boolean;
-      }
-    | null;
-  const structureResult = response.structure as
-    | {
-        error: { code: string; message: string } | null;
-        kind: 'google-docs' | 'google-sheets' | 'google-slides' | null;
-        ok: boolean;
-        structure: unknown;
-      }
-    | null;
+function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
+  state: ExplorerStatus;
+  message: string | null;
+} {
+  const driveError = response.drive.error as {
+    code: string;
+    message: string;
+  } | null;
+  const driveMetadata = response.drive.metadata as {
+    kind: string;
+    isSharedDriveItem?: boolean;
+    shortcut?: unknown;
+    fileId?: string;
+    isReadOnly?: boolean;
+  } | null;
+  const structureResult = response.structure as {
+    error: { code: string; message: string } | null;
+    kind: 'google-docs' | 'google-sheets' | 'google-slides' | null;
+    ok: boolean;
+    structure: unknown;
+  } | null;
 
   if (!response.drive.ok && driveError) {
     switch (driveError.code) {
@@ -172,7 +172,11 @@ function buildDocsNodes(
   selectedIds: Set<string>,
 ): ExplorerTreeNode[] {
   return tabs.map((tab) => ({
-    badge: tab.isLegacyFallback ? 'Legacy' : tab.isActive ? 'Active' : undefined,
+    badge: tab.isLegacyFallback
+      ? 'Legacy'
+      : tab.isActive
+        ? 'Active'
+        : undefined,
     children: buildDocsNodes(tab.children ?? [], selectedIds),
     id: tab.id,
     isActive: tab.isActive,
@@ -209,10 +213,7 @@ function buildSheetsNodes(
     }),
   );
 
-  return [
-    ...sheetNodes,
-    ...namedRangeNodes,
-  ];
+  return [...sheetNodes, ...namedRangeNodes];
 }
 
 function buildSlidesNodes(
@@ -390,15 +391,15 @@ export function ExplorerWorkspaceView() {
   const [browserFiles, setBrowserFiles] = useState<CollectorTabRecord[]>([]);
   const [pickerAvailability, setPickerAvailability] =
     useState<FileSelectionAvailability | null>(null);
-  const [resolvedFiles, setResolvedFiles] = useState<Record<string, ExplorerResolvedFile | null>>(
-    {},
-  );
+  const [resolvedFiles, setResolvedFiles] = useState<
+    Record<string, ExplorerResolvedFile | null>
+  >({});
   const [fileStates, setFileStates] = useState<Record<string, ExplorerStatus>>(
     {},
   );
-  const [fileMessages, setFileMessages] = useState<Record<string, string | null>>(
-    {},
-  );
+  const [fileMessages, setFileMessages] = useState<
+    Record<string, string | null>
+  >({});
   const [selectedInternalIds, setSelectedInternalIds] = useState<
     Record<string, Set<string>>
   >({});
@@ -411,7 +412,8 @@ export function ExplorerWorkspaceView() {
 
   useEffect(() => {
     const provider = createUnavailableFileSelectionProvider({
-      message: 'Picker is unavailable until a compliant companion bridge is configured.',
+      message:
+        'Picker is unavailable until a compliant companion bridge is configured.',
       reasonCode: 'picker-bridge-missing',
       status: 'not-configured',
     });
@@ -479,12 +481,15 @@ export function ExplorerWorkspaceView() {
       );
       const nextMessages = Object.fromEntries(
         draft.files.map((file) => {
-          const validIds = file.resolved ? getResolvedTreeNodeIds(file.resolved) : null;
+          const validIds = file.resolved
+            ? getResolvedTreeNodeIds(file.resolved)
+            : null;
           const selected = validIds
             ? file.selectedInternalIds.filter((itemId) => validIds.has(itemId))
             : file.selectedInternalIds;
           const selectionChanged =
-            validIds !== null && selected.length !== file.selectedInternalIds.length;
+            validIds !== null &&
+            selected.length !== file.selectedInternalIds.length;
 
           return [
             file.browserTab.recordId,
@@ -498,9 +503,13 @@ export function ExplorerWorkspaceView() {
       setSelectedInternalIds(
         Object.fromEntries(
           draft.files.map((file) => {
-            const validIds = file.resolved ? getResolvedTreeNodeIds(file.resolved) : null;
+            const validIds = file.resolved
+              ? getResolvedTreeNodeIds(file.resolved)
+              : null;
             const selected = validIds
-              ? file.selectedInternalIds.filter((itemId) => validIds.has(itemId))
+              ? file.selectedInternalIds.filter((itemId) =>
+                  validIds.has(itemId),
+                )
               : file.selectedInternalIds;
 
             return [file.browserTab.recordId, new Set(selected)];
@@ -539,9 +548,13 @@ export function ExplorerWorkspaceView() {
           : null;
 
         return {
-          activeInternalId: resolved ? getResolvedActiveInternalId(resolved) : null,
+          activeInternalId: resolved
+            ? getResolvedActiveInternalId(resolved)
+            : null,
           browserTab: file,
-          expandedNodeIds: resolved ? Array.from(getResolvedTreeNodeIds(resolved)) : [],
+          expandedNodeIds: resolved
+            ? Array.from(getResolvedTreeNodeIds(resolved))
+            : [],
           fileMessage: fileMessages[file.recordId] ?? null,
           fileState: fileStates[file.recordId] ?? 'unresolved',
           lastResolvedModifiedTime: driveMetadata?.modifiedTime ?? null,
@@ -676,7 +689,9 @@ export function ExplorerWorkspaceView() {
       const nextSelection =
         structureIds !== null
           ? new Set(
-              [...existingSelection].filter((itemId) => structureIds.has(itemId)),
+              [...existingSelection].filter((itemId) =>
+                structureIds.has(itemId),
+              ),
             )
           : existingSelection;
       const selectionChanged =
@@ -697,7 +712,10 @@ export function ExplorerWorkspaceView() {
 
       setResolvedFiles((current) => ({ ...current, [file.recordId]: result }));
       setFileStates((current) => ({ ...current, [file.recordId]: nextState }));
-      setFileMessages((current) => ({ ...current, [file.recordId]: nextMessage }));
+      setFileMessages((current) => ({
+        ...current,
+        [file.recordId]: nextMessage,
+      }));
       if (structureIds !== null) {
         setSelectedInternalIds((current) => ({
           ...current,
@@ -714,7 +732,11 @@ export function ExplorerWorkspaceView() {
     }
   }
 
-  function toggleInternalSelection(fileId: string, itemId: string, checked: boolean) {
+  function toggleInternalSelection(
+    fileId: string,
+    itemId: string,
+    checked: boolean,
+  ) {
     setSelectedInternalIds((current) => {
       const next = new Set(current[fileId] ?? []);
       if (checked) {
@@ -729,7 +751,11 @@ export function ExplorerWorkspaceView() {
     });
   }
 
-  function setTreeSelection(fileId: string, itemIds: string[], checked: boolean) {
+  function setTreeSelection(
+    fileId: string,
+    itemIds: string[],
+    checked: boolean,
+  ) {
     setSelectedInternalIds((current) => {
       const next = new Set(current[fileId] ?? []);
       if (checked) {
@@ -749,7 +775,9 @@ export function ExplorerWorkspaceView() {
   }
 
   function removeFile(fileId: string) {
-    setBrowserFiles((current) => current.filter((file) => file.recordId !== fileId));
+    setBrowserFiles((current) =>
+      current.filter((file) => file.recordId !== fileId),
+    );
     setResolvedFiles((current) => {
       const next = { ...current };
       delete next[fileId];
@@ -772,7 +800,6 @@ export function ExplorerWorkspaceView() {
     });
   }
 
-  const visibleFileIds = browserFiles.map((file) => file.recordId);
   const selectedLinkCount = Object.values(selectedInternalIds).reduce(
     (count, value) => count + value.size,
     0,
@@ -864,11 +891,15 @@ export function ExplorerWorkspaceView() {
         if (structure.kind === 'google-sheets') {
           ids.push(
             ...(structure.structure.sheets ?? []).map((sheet: any) => sheet.id),
-            ...(structure.structure.namedRanges ?? []).map((namedRange: any) => namedRange.id),
+            ...(structure.structure.namedRanges ?? []).map(
+              (namedRange: any) => namedRange.id,
+            ),
           );
         }
         if (structure.kind === 'google-slides') {
-          ids.push(...(structure.structure.slides ?? []).map((slide: any) => slide.id));
+          ids.push(
+            ...(structure.structure.slides ?? []).map((slide: any) => slide.id),
+          );
         }
 
         next[file.recordId] = new Set(ids);
@@ -886,8 +917,13 @@ export function ExplorerWorkspaceView() {
     const state = fileStates[file.recordId] ?? 'unresolved';
     const message = fileMessages[file.recordId];
     const selected = selectedInternalIds[file.recordId] ?? new Set<string>();
-    const structure = resolved?.structure && resolved.structure.ok ? (resolved.structure as any) : null;
-    const driveMetadata = resolved?.drive.ok ? (resolved.drive.metadata as any) : null;
+    const structure =
+      resolved?.structure && resolved.structure.ok
+        ? (resolved.structure as any)
+        : null;
+    const driveMetadata = resolved?.drive.ok
+      ? (resolved.drive.metadata as any)
+      : null;
 
     const nodes =
       structure?.kind === 'google-docs'
@@ -898,9 +934,12 @@ export function ExplorerWorkspaceView() {
             ? buildSlidesNodes(structure, selected)
             : [];
     const allNodeIds = flattenTree(nodes).map((node) => node.id);
-    const allSelected = allNodeIds.length > 0 && allNodeIds.every((id) => selected.has(id));
+    const allSelected =
+      allNodeIds.length > 0 && allNodeIds.every((id) => selected.has(id));
     const someSelected =
-      selected.size > 0 && allNodeIds.some((id) => selected.has(id)) && !allSelected;
+      selected.size > 0 &&
+      allNodeIds.some((id) => selected.has(id)) &&
+      !allSelected;
 
     return (
       <article key={file.recordId} className="explorer-file-card">
@@ -914,38 +953,50 @@ export function ExplorerWorkspaceView() {
               }}
               type="checkbox"
               checked={allSelected}
-              onChange={(event) => setTreeSelection(file.recordId, allNodeIds, event.target.checked)}
+              onChange={(event) =>
+                setTreeSelection(
+                  file.recordId,
+                  allNodeIds,
+                  event.target.checked,
+                )
+              }
               aria-label={`Select ${file.title}`}
             />
             <span>{file.title || 'Untitled file'}</span>
           </label>
-          <span className="explorer-file-card__status">{statusLabel(state)}</span>
+          <span className="explorer-file-card__status">
+            {statusLabel(state)}
+          </span>
         </div>
 
         <div className="explorer-file-card__meta">
           <span>{file.fileType}</span>
-          {driveMetadata?.isReadOnly ? (
-            <span>Read-only</span>
-          ) : null}
-          {driveMetadata?.isSharedDriveItem ? (
-            <span>Shared drive</span>
-          ) : null}
-          {driveMetadata?.shortcut ? (
-            <span>Shortcut</span>
-          ) : null}
+          {driveMetadata?.isReadOnly ? <span>Read-only</span> : null}
+          {driveMetadata?.isSharedDriveItem ? <span>Shared drive</span> : null}
+          {driveMetadata?.shortcut ? <span>Shortcut</span> : null}
         </div>
 
         <div className="collector-button-row">
-          <button type="button" onClick={() => void resolveFile(file)} disabled={state === 'loading'}>
+          <button
+            type="button"
+            onClick={() => void resolveFile(file)}
+            disabled={state === 'loading'}
+          >
             {state === 'unresolved' ? 'Resolve file' : 'Refresh metadata'}
           </button>
           <button type="button" onClick={() => removeFile(file.recordId)}>
             Remove
           </button>
-          <button type="button" onClick={() => setTreeSelection(file.recordId, allNodeIds, true)}>
+          <button
+            type="button"
+            onClick={() => setTreeSelection(file.recordId, allNodeIds, true)}
+          >
             Select visible
           </button>
-          <button type="button" onClick={() => setTreeSelection(file.recordId, allNodeIds, false)}>
+          <button
+            type="button"
+            onClick={() => setTreeSelection(file.recordId, allNodeIds, false)}
+          >
             Deselect all
           </button>
         </div>
@@ -961,7 +1012,9 @@ export function ExplorerWorkspaceView() {
             {structure.kind === 'google-docs' ? (
               <ExplorerTree
                 nodes={nodes}
-                onToggle={(id, checked) => toggleInternalSelection(file.recordId, id, checked)}
+                onToggle={(id, checked) =>
+                  toggleInternalSelection(file.recordId, id, checked)
+                }
                 onCopyLink={async (link) => {
                   await copyTextToClipboard({
                     text: link,
@@ -975,7 +1028,9 @@ export function ExplorerWorkspaceView() {
             {structure.kind === 'google-sheets' ? (
               <ExplorerTree
                 nodes={nodes}
-                onToggle={(id, checked) => toggleInternalSelection(file.recordId, id, checked)}
+                onToggle={(id, checked) =>
+                  toggleInternalSelection(file.recordId, id, checked)
+                }
                 onCopyLink={async (link) => {
                   await copyTextToClipboard({
                     text: link,
@@ -989,7 +1044,9 @@ export function ExplorerWorkspaceView() {
             {structure.kind === 'google-slides' ? (
               <ExplorerTree
                 nodes={nodes}
-                onToggle={(id, checked) => toggleInternalSelection(file.recordId, id, checked)}
+                onToggle={(id, checked) =>
+                  toggleInternalSelection(file.recordId, id, checked)
+                }
                 onCopyLink={async (link) => {
                   await copyTextToClipboard({
                     text: link,
@@ -1022,7 +1079,9 @@ export function ExplorerWorkspaceView() {
               aria-label="Explorer scan scope"
               value={scanScope}
               onChange={(event) =>
-                setScanScope(event.target.value as 'current-window' | 'all-windows')
+                setScanScope(
+                  event.target.value as 'current-window' | 'all-windows',
+                )
               }
             >
               <option value="current-window">Current window</option>
@@ -1031,7 +1090,11 @@ export function ExplorerWorkspaceView() {
           </label>
 
           <div className="collector-button-row">
-            <button type="button" onClick={() => void handleScan()} disabled={isScanning}>
+            <button
+              type="button"
+              onClick={() => void handleScan()}
+              disabled={isScanning}
+            >
               Scan browser tabs
             </button>
             <button type="button" disabled>
@@ -1050,13 +1113,25 @@ export function ExplorerWorkspaceView() {
           <p>{browserFiles.length} files</p>
         </div>
         <div className="collector-button-row">
-          <button type="button" onClick={() => void copySelectedLinks()} disabled={selectedLinkCount === 0}>
+          <button
+            type="button"
+            onClick={() => void copySelectedLinks()}
+            disabled={selectedLinkCount === 0}
+          >
             Copy selected links
           </button>
-          <button type="button" onClick={selectVisibleInternalItems} disabled={browserFiles.length === 0}>
+          <button
+            type="button"
+            onClick={selectVisibleInternalItems}
+            disabled={browserFiles.length === 0}
+          >
             Select visible
           </button>
-          <button type="button" onClick={deselectAllInternalItems} disabled={selectedLinkCount === 0}>
+          <button
+            type="button"
+            onClick={deselectAllInternalItems}
+            disabled={selectedLinkCount === 0}
+          >
             Deselect all
           </button>
         </div>
@@ -1067,9 +1142,7 @@ export function ExplorerWorkspaceView() {
             <p>Scan browser tabs to load Workspace files into the explorer.</p>
           </div>
         ) : (
-          <div className="explorer-grid">
-            {fileRows}
-          </div>
+          <div className="explorer-grid">{fileRows}</div>
         )}
       </section>
     </section>
