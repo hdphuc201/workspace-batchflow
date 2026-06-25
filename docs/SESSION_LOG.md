@@ -1,5 +1,12 @@
 # Session Log
 
+## 2026-06-25 - Phase 4 quality gate pass
+
+- Completed the Phase 4 quality gate after Explorer UI and persistence were committed.
+- Verified `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm run compile`, `pnpm run build`, `pnpm check`, `git diff --check`, the generated manifest review, and a redacted secret scan.
+- Phase 4 implementation remains blocked from being marked `DONE` because `P04-T02` still depends on the hosted Picker bridge described in `ADR-0013`.
+- Exact next action: define and implement the hosted Google Picker companion bridge required by `ADR-0013`.
+
 ## 2026-06-25 - Phase 4 Explorer persistence checkpoint
 
 - Completed `P04-T07 - Selection persistence` with versioned Explorer draft storage, browser-tab snapshot rehydration, resolved metadata persistence, selection restoration, and reload recovery in the side panel.

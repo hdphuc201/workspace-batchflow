@@ -4,11 +4,11 @@
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 remains on branch `phase/04-file-resolver-explorer`.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 implementation is complete on branch `phase/04-file-resolver-explorer`, but the phase remains pending the hosted Picker bridge required by ADR-0013.
 
 ## Current task
 
-Phase 4 review and quality gate.
+None.
 
 Main task status: `None`.
 
@@ -256,7 +256,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Run the Phase 4 review and quality gate against the completed resolver/explorer implementation, while keeping `P04-T02` blocked behind `ADR-0013`.
+Define and implement the hosted Google Picker companion bridge required by `ADR-0013`.
 
 ## Resume instructions
 
