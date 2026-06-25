@@ -1,4 +1,6 @@
 .output/
+.code-review-graph/
+.vercel/
 .wxt/
 coverage/
 .codex/

@@ -7,8 +7,12 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node -e \"console.log('Vercel captures server.ts directly for this app.')\"",
+    "build": "node scripts/run-tsc.mjs",
     "start": "node server.ts",
-    "typecheck": "tsc --project tsconfig.json --noEmit"
+    "typecheck": "node scripts/run-tsc.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "26.0.0",
+    "typescript": "5.9.3"
   }
 }

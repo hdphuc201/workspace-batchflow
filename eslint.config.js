@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       '.output/**',
+      '**/.vercel/**',
       '.wxt/**',
       'coverage/**',
       'node_modules/**',
