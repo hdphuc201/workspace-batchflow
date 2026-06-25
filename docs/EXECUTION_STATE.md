@@ -4,7 +4,7 @@
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 core implementation is complete on branch `phase/04-file-resolver-explorer`. `P04-T02` now has a deployable hosted Picker bridge app in the repository, but the phase still remains pending bridge deployment and manual verification required by ADR-0013.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 remains in progress on branch `phase/04-file-resolver-explorer`. `P04-T02` still has a deployable hosted Picker bridge app, but manual testing reopened the authorization architecture: browser-tab Workspace resolution now requires product-specific read-only scopes plus a typed public-bridge fallback, so Phase 4 remains blocked on deployment and manual proof under the updated model.
 
 ## Current task
 
@@ -13,6 +13,20 @@ Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - 
 Main task status: `BLOCKED`.
 
 ## Completed this session
+
+- Reopened the Phase 4 authorization architecture after manual testing proved `drive.file` alone does not make browser-tab scanning viable for Docs, Sheets, and Slides files the user can already open.
+- Expanded extension OAuth scope usage to include:
+  - `documents.readonly`
+  - `spreadsheets.readonly`
+  - `presentations.readonly`
+  while keeping `drive.file` for Picker-selected or app-scoped Drive files.
+- Updated the background resolver flow so browser-tab Workspace files now resolve in deterministic order:
+  - authenticated product resolver first;
+  - hosted public bridge fallback second;
+  - typed per-file error state if neither succeeds.
+- Added a narrow hosted public Workspace resolver route on the bridge plus a server-only `GOOGLE_PUBLIC_API_KEY` configuration path. The bridge still returns only normalized structure payloads and never exposes the key, OAuth code, or tokens to the extension.
+- Updated Explorer scan behavior so unsupported tabs are ignored by default, browser-tab resolution no longer implies “use Picker” as the only fix, and scan summaries distinguish supported Workspace files from ignored tabs.
+- Added focused coverage for the new public bridge client path, bridge route handling, browser-tab public fallback in the background router, and updated Explorer status assertions.
 
 - Converted `apps/picker-bridge` into a deployable Node.js bridge app for Vercel with `server.ts`, real HTTP routes, signed session binding, signed OAuth state, server-side code exchange, MIME-filtered Drive metadata validation, and token/code-free extension responses.
 - Replaced production in-memory session assumptions with a `PickerSessionStore` abstraction plus:

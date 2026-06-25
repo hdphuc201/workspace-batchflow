@@ -1,5 +1,17 @@
 # Session Log
 
+## 2026-06-25 - Phase 4 authorization architecture reopened
+
+- Manual testing proved that `drive.file` alone does not make browser-tab scanning viable for Workspace files the user can already open.
+- Reworked the Phase 4 resolver model into three layers:
+  - authenticated browser-tab resolution through `documents.readonly`, `spreadsheets.readonly`, and `presentations.readonly`;
+  - optional public Workspace fallback through the hosted bridge using a server-only `GOOGLE_PUBLIC_API_KEY`;
+  - Picker as the supplemental user-selection path for additional Drive files.
+- Updated background routing, Explorer status handling, and bridge client/server wiring so browser-tab files resolve through the authenticated product resolver first and the public bridge second, with typed failure states instead of treating Picker as the only remediation.
+- Updated durable scope and deployment docs to reflect the sensitive-scope verification burden, the hosted public fallback, and Picker's narrower role.
+- Verified the repository with `pnpm exec tsc --noEmit --pretty false`, targeted resolver and bridge tests, and the full `pnpm check` gate. Full local test count is now 239 passing tests.
+- `P04-T02` remains blocked on real bridge deployment, Google verification posture for the sensitive read-only scopes, and the manual browser-tab success proof: `Open Workspace browser tab -> Scan browser tabs -> Resolve file -> Internal items appear`.
+
 ## 2026-06-25 - P04-T02 deployable hosted bridge checkpoint
 
 - Replaced the hosted Picker scaffold with a deployable Node.js bridge app under `apps/picker-bridge`, using `server.ts` plus route handling in `src/app.ts`.
