@@ -8,7 +8,7 @@ Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - 
 
 ## Current task
 
-None.
+Phase 4 review and quality gate.
 
 Main task status: `None`.
 
@@ -17,7 +17,7 @@ Main task status: `None`.
 - Completed `P04-T05 - Slides resolver`.
 - Added `src/slides/structure.ts` as a metadata-first Slides resolver built on the Phase 3 Google API client, with minimal `presentations.get` fields, active-slide parsing from the browser URL, stable slide IDs, ordering, notes-presence detection from metadata only, lazy thumbnail strategy, deep-link formatting, and per-file batch isolation.
 - Added `src/slides/structure.test.ts` with focused coverage for multiple slides, ordering, stable object IDs, empty presentations, active and missing active slides, notes presence, permission failure, malformed responses, lazy thumbnail behavior, deep-link formatting, and metadata-only loading.
-- Marked `P04-T06 - Explorer UI` as `DONE` and promoted `P04-T07 - Selection persistence` to the next `READY` task.
+- Marked `P04-T07 - Selection persistence` as `DONE` after adding Explorer draft persistence and reload rehydration.
 
 - Completed `P04-T04 - Docs tabs resolver`.
 - Added `src/docs/tabs.ts` as a metadata-first Docs tabs resolver built on the Phase 3 Google API client, with recursive tabs-tree validation, `includeTabsContent=true` plus a minimal fields mask, active-tab parsing from the browser URL, legacy/no-tabs fallback handling, stable tab IDs, nested parent-child tabs, deep-link formatting, and per-file batch isolation.
@@ -256,7 +256,7 @@ Main task status: `None`.
 
 ## Exact next action
 
-Start `P04-T07 - Selection persistence` using the Explorer file selection and structure state already established, while keeping `P04-T02` blocked behind `ADR-0013`.
+Run the Phase 4 review and quality gate against the completed resolver/explorer implementation, while keeping `P04-T02` blocked behind `ADR-0013`.
 
 ## Resume instructions
 
@@ -265,5 +265,5 @@ Start `P04-T07 - Selection persistence` using the Explorer file selection and st
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Start `P04-T07 - Selection persistence` from branch `phase/04-file-resolver-explorer`.
+6. Run the Phase 4 review and quality gate from branch `phase/04-file-resolver-explorer`.
 7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

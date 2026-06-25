@@ -1,5 +1,12 @@
 # Session Log
 
+## 2026-06-25 - Phase 4 Explorer persistence checkpoint
+
+- Completed `P04-T07 - Selection persistence` with versioned Explorer draft storage, browser-tab snapshot rehydration, resolved metadata persistence, selection restoration, and reload recovery in the side panel.
+- Verified the persistence repository plus Explorer/App integration with `pnpm test -- src/explorer/persistence.test.ts entrypoints/sidepanel/ExplorerWorkspace.test.tsx entrypoints/sidepanel/App.test.tsx`, `pnpm run compile`, and `git diff --check`.
+- Marked `P04-T07` as `DONE` in the durable state files.
+- Phase 4 review and quality gate are now the next checkpoint; `P04-T02` remains blocked by ADR-0013.
+
 ## 2026-06-25 - Phase 4 Explorer UI checkpoint
 
 - Completed `P04-T06 - Explorer UI` with a side-panel Explorer that scans browser tabs, resolves Docs/Sheets/Slides independently, renders nested internal structures, supports internal selection and copy-link actions, and keeps the compliant Picker-unavailable fallback visible without blocking browser-tab workflow.

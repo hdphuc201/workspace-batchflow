@@ -19,6 +19,11 @@ import {
   createUnavailableFileSelectionProvider,
   type FileSelectionAvailability,
 } from '../../src/explorer/file-selection';
+import {
+  createExplorerDraftRepository,
+  type ExplorerDraft,
+  type ExplorerStatus,
+} from '../../src/explorer/persistence';
 import { sendCollectorScanTabs, sendExplorerResolveFile } from '../../src/messaging/client';
 import type { ExplorerResolveFileResponsePayload } from '../../src/messaging/contracts';
 
@@ -27,18 +32,6 @@ type RuntimeClient = {
 };
 
 type ClipboardAdapter = Pick<Clipboard, 'writeText'>;
-
-type ExplorerStatus =
-  | 'unresolved'
-  | 'loading'
-  | 'ready'
-  | 'authorization-required'
-  | 'not-supported'
-  | 'permission-denied'
-  | 'not-found'
-  | 'rate-limited'
-  | 'failed'
-  | 'stale';
 
 type ExplorerResolvedFile = ExplorerResolveFileResponsePayload;
 
@@ -251,6 +244,71 @@ function flattenTree(nodes: ExplorerTreeNode[]): ExplorerTreeNode[] {
   return result;
 }
 
+function getResolvedTreeNodeIds(resolved: ExplorerResolvedFile) {
+  const ids = new Set<string>();
+
+  if (!resolved.structure?.ok) {
+    return ids;
+  }
+
+  const structure = resolved.structure as any;
+
+  if (structure.kind === 'google-docs') {
+    const walk = (tabs: readonly any[]) => {
+      for (const tab of tabs) {
+        ids.add(tab.id);
+        walk(tab.children ?? []);
+      }
+    };
+    walk(structure.structure.tabs ?? []);
+  }
+
+  if (structure.kind === 'google-sheets') {
+    for (const sheet of structure.structure.sheets ?? []) {
+      ids.add(sheet.id);
+    }
+    for (const namedRange of structure.structure.namedRanges ?? []) {
+      ids.add(namedRange.id);
+    }
+  }
+
+  if (structure.kind === 'google-slides') {
+    for (const slide of structure.structure.slides ?? []) {
+      ids.add(slide.id);
+    }
+  }
+
+  return ids;
+}
+
+function getResolvedActiveInternalId(resolved: ExplorerResolvedFile) {
+  if (!resolved.structure?.ok) {
+    return null;
+  }
+
+  const structure = resolved.structure as any;
+
+  if (structure.kind === 'google-docs') {
+    return structure.structure.activeTabId ?? null;
+  }
+
+  if (structure.kind === 'google-sheets') {
+    const activeSheet = (structure.structure.sheets ?? []).find(
+      (sheet: any) => sheet.isActive,
+    );
+    return activeSheet?.id ?? null;
+  }
+
+  if (structure.kind === 'google-slides') {
+    const activeSlide = (structure.structure.slides ?? []).find(
+      (slide: any) => slide.isActive,
+    );
+    return activeSlide?.id ?? null;
+  }
+
+  return null;
+}
+
 function statusLabel(state: ExplorerStatus) {
   switch (state) {
     case 'authorization-required':
@@ -321,9 +379,12 @@ function ExplorerTree({
 
 export function ExplorerWorkspaceView() {
   const runtime = useMemo(() => getRuntimeMessageClient(), []);
+  const draftRepository = useMemo(() => createExplorerDraftRepository(), []);
   const [scanScope, setScanScope] = useState<'current-window' | 'all-windows'>(
     'current-window',
   );
+  const [sessionKey, setSessionKey] = useState('global');
+  const [isHydrated, setIsHydrated] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [browserFiles, setBrowserFiles] = useState<CollectorTabRecord[]>([]);
@@ -358,6 +419,156 @@ export function ExplorerWorkspaceView() {
     void provider.getAvailability().then(setPickerAvailability);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function restoreDraft() {
+      const browserApi = globalThis as typeof globalThis & {
+        browser?: {
+          windows?: {
+            getCurrent?: () => Promise<{ id?: number | null }>;
+          };
+        };
+      };
+
+      const currentWindow = browserApi.browser?.windows?.getCurrent
+        ? await browserApi.browser.windows.getCurrent().catch(() => null)
+        : null;
+      const currentWindowId = currentWindow?.id ?? null;
+      const nextSessionKey =
+        typeof currentWindowId === 'number'
+          ? `window:${currentWindowId}`
+          : 'global';
+
+      if (cancelled) {
+        return;
+      }
+
+      setSessionKey(nextSessionKey);
+
+      const draft = await draftRepository.loadDraft(nextSessionKey);
+      if (cancelled) {
+        return;
+      }
+
+      if (!draft) {
+        setBrowserFiles([]);
+        setResolvedFiles({});
+        setFileStates({});
+        setFileMessages({});
+        setSelectedInternalIds({});
+        setScanScope('current-window');
+        setIsHydrated(true);
+        return;
+      }
+
+      setBrowserFiles(
+        draft.files.map((file) => file.browserTab as CollectorTabRecord),
+      );
+      setResolvedFiles(
+        Object.fromEntries(
+          draft.files
+            .filter((file) => file.resolved)
+            .map((file) => [file.browserTab.recordId, file.resolved]),
+        ),
+      );
+      setFileStates(
+        Object.fromEntries(
+          draft.files.map((file) => [file.browserTab.recordId, file.fileState]),
+        ),
+      );
+      const nextMessages = Object.fromEntries(
+        draft.files.map((file) => {
+          const validIds = file.resolved ? getResolvedTreeNodeIds(file.resolved) : null;
+          const selected = validIds
+            ? file.selectedInternalIds.filter((itemId) => validIds.has(itemId))
+            : file.selectedInternalIds;
+          const selectionChanged =
+            validIds !== null && selected.length !== file.selectedInternalIds.length;
+
+          return [
+            file.browserTab.recordId,
+            selectionChanged
+              ? 'Some selections were removed because the file structure changed.'
+              : file.fileMessage,
+          ];
+        }),
+      );
+      setFileMessages(nextMessages);
+      setSelectedInternalIds(
+        Object.fromEntries(
+          draft.files.map((file) => {
+            const validIds = file.resolved ? getResolvedTreeNodeIds(file.resolved) : null;
+            const selected = validIds
+              ? file.selectedInternalIds.filter((itemId) => validIds.has(itemId))
+              : file.selectedInternalIds;
+
+            return [file.browserTab.recordId, new Set(selected)];
+          }),
+        ),
+      );
+      setScanScope(draft.scanScope);
+      setScanMessage(
+        draft.files.length > 0 ? 'Restored Explorer draft state.' : null,
+      );
+      setIsHydrated(true);
+    }
+
+    void restoreDraft();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftRepository]);
+
+  useEffect(() => {
+    if (!isHydrated) {
+      return;
+    }
+
+    const draft: ExplorerDraft = {
+      files: browserFiles.map((file) => {
+        const resolved = resolvedFiles[file.recordId] ?? null;
+        const selected = Array.from(selectedInternalIds[file.recordId] ?? []);
+        const validIds = resolved ? getResolvedTreeNodeIds(resolved) : null;
+        const filteredSelected = validIds
+          ? selected.filter((id) => validIds.has(id))
+          : selected;
+        const driveMetadata = resolved?.drive.ok
+          ? (resolved.drive.metadata as any)
+          : null;
+
+        return {
+          activeInternalId: resolved ? getResolvedActiveInternalId(resolved) : null,
+          browserTab: file,
+          expandedNodeIds: resolved ? Array.from(getResolvedTreeNodeIds(resolved)) : [],
+          fileMessage: fileMessages[file.recordId] ?? null,
+          fileState: fileStates[file.recordId] ?? 'unresolved',
+          lastResolvedModifiedTime: driveMetadata?.modifiedTime ?? null,
+          lastResolvedRevisionId: driveMetadata?.revisionId ?? null,
+          resolved,
+          selectedInternalIds: filteredSelected,
+        };
+      }),
+      scanScope,
+      schemaVersion: 1,
+      sessionKey,
+      updatedAt: new Date().toISOString(),
+    };
+
+    void draftRepository.saveDraft(draft);
+  }, [
+    browserFiles,
+    draftRepository,
+    fileMessages,
+    fileStates,
+    isHydrated,
+    scanScope,
+    selectedInternalIds,
+    resolvedFiles,
+    sessionKey,
+  ]);
+
   async function handleScan() {
     if (!runtime?.sendMessage) {
       setScanMessage('Background unavailable.');
@@ -377,12 +588,39 @@ export function ExplorerWorkspaceView() {
         normalizeScannedTabs(response.payload.tabs),
         'workspace-file',
       );
+      const nextRecordIds = new Set(
+        normalizedTabs.tabs.map((tab) => tab.recordId),
+      );
 
       setBrowserFiles(normalizedTabs.tabs);
-      setResolvedFiles({});
-      setFileStates({});
-      setFileMessages({});
-      setSelectedInternalIds({});
+      setResolvedFiles((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([recordId]) =>
+            nextRecordIds.has(recordId),
+          ),
+        ),
+      );
+      setFileStates((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([recordId]) =>
+            nextRecordIds.has(recordId),
+          ),
+        ),
+      );
+      setFileMessages((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([recordId]) =>
+            nextRecordIds.has(recordId),
+          ),
+        ),
+      );
+      setSelectedInternalIds((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([recordId]) =>
+            nextRecordIds.has(recordId),
+          ),
+        ),
+      );
       setScanMessage(`Loaded ${normalizedTabs.tabs.length} workspace files.`);
     } catch (error) {
       setScanMessage(error instanceof Error ? error.message : 'Scan failed.');
@@ -415,9 +653,57 @@ export function ExplorerWorkspaceView() {
       );
 
       const mapped = mapExplorerStatus(result);
+      const previousResolved = resolvedFiles[file.recordId] ?? null;
+      const previousDrive = previousResolved?.drive as any;
+      const nextDrive = result.drive as any;
+      const previousSignal = previousResolved?.drive.ok
+        ? {
+            modifiedTime: previousDrive.metadata.modifiedTime ?? null,
+            revisionId: previousDrive.metadata.revisionId ?? null,
+          }
+        : null;
+      const nextSignal = result.drive.ok
+        ? {
+            modifiedTime: nextDrive.metadata.modifiedTime ?? null,
+            revisionId: nextDrive.metadata.revisionId ?? null,
+          }
+        : null;
+      const structureIds = result.structure?.ok
+        ? getResolvedTreeNodeIds(result)
+        : null;
+      const existingSelection =
+        selectedInternalIdsRef.current[file.recordId] ?? new Set<string>();
+      const nextSelection =
+        structureIds !== null
+          ? new Set(
+              [...existingSelection].filter((itemId) => structureIds.has(itemId)),
+            )
+          : existingSelection;
+      const selectionChanged =
+        structureIds !== null && nextSelection.size !== existingSelection.size;
+      const staleResolved =
+        previousSignal !== null &&
+        nextSignal !== null &&
+        (previousSignal.modifiedTime !== nextSignal.modifiedTime ||
+          previousSignal.revisionId !== nextSignal.revisionId);
+      const nextState: ExplorerStatus =
+        staleResolved && mapped.state === 'ready' ? 'stale' : mapped.state;
+      const nextMessage =
+        staleResolved && mapped.state === 'ready'
+          ? 'File changed since the last saved selection.'
+          : selectionChanged
+            ? 'Some selections were removed because the file structure changed.'
+            : mapped.message;
+
       setResolvedFiles((current) => ({ ...current, [file.recordId]: result }));
-      setFileStates((current) => ({ ...current, [file.recordId]: mapped.state }));
-      setFileMessages((current) => ({ ...current, [file.recordId]: mapped.message }));
+      setFileStates((current) => ({ ...current, [file.recordId]: nextState }));
+      setFileMessages((current) => ({ ...current, [file.recordId]: nextMessage }));
+      if (structureIds !== null) {
+        setSelectedInternalIds((current) => ({
+          ...current,
+          [file.recordId]: nextSelection,
+        }));
+      }
     } catch (error) {
       setFileStates((current) => ({ ...current, [file.recordId]: 'failed' }));
       setFileMessages((current) => ({

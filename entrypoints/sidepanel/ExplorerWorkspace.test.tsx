@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createMemoryStorageArea } from '../../src/storage/settings';
 import { ExplorerWorkspaceView } from './ExplorerWorkspace';
 
 function createExplorerScanPayload() {
@@ -90,12 +91,17 @@ function createExplorerScanPayload() {
   };
 }
 
-function installBrowserRuntime() {
+function installBrowserRuntime(
+  storageLocal = createMemoryStorageArea(),
+) {
   (
     globalThis as typeof globalThis & {
       browser?: {
         runtime?: {
           sendMessage?: (message: { requestId: string; type: string; payload: any }) => Promise<any>;
+        };
+        storage?: {
+          local?: typeof storageLocal;
         };
       };
     }
@@ -234,7 +240,12 @@ function installBrowserRuntime() {
         });
       }),
     },
+    storage: {
+      local: storageLocal,
+    },
   };
+
+  return storageLocal;
 }
 
 describe('ExplorerWorkspaceView', () => {
@@ -311,4 +322,36 @@ describe('ExplorerWorkspaceView', () => {
     expect(screen.getByText('Sheet metadata unavailable.')).toBeInTheDocument();
     expect(screen.getByText('Child Tab')).toBeInTheDocument();
   });
+
+  it(
+    'restores draft file selection after a reload',
+    async () => {
+      const storageLocal = createMemoryStorageArea();
+      installBrowserRuntime(storageLocal);
+      const user = userEvent.setup();
+      const { unmount } = render(<ExplorerWorkspaceView />);
+
+      await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
+
+      const docCard = screen.getByText('Doc tab').closest('.explorer-file-card');
+      expect(docCard).not.toBeNull();
+      await user.click(within(docCard as HTMLElement).getByRole('button', { name: 'Resolve file' }));
+
+      expect(await screen.findByText('Child Tab')).toBeInTheDocument();
+      const summarySection = screen.getByRole('region', { name: 'Explorer summary' });
+      await user.click(within(summarySection).getAllByRole('button', { name: 'Select visible' })[0]);
+      await waitFor(() => {
+        expect(screen.getByLabelText('Select Child Tab')).toBeChecked();
+      });
+
+      unmount();
+      installBrowserRuntime(storageLocal);
+      render(<ExplorerWorkspaceView />);
+
+      expect(await screen.findByText('Restored Explorer draft state.')).toBeInTheDocument();
+      expect(screen.getByText('Doc tab')).toBeInTheDocument();
+      expect(screen.getByLabelText('Select Child Tab')).toBeChecked();
+    },
+    10000,
+  );
 });

@@ -4,7 +4,7 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T04`, `P04-T05`, and `P04-T06` are `DONE`, `P04-T02` remains `BLOCKED` behind a documented MV3-compliant architecture decision, and `P04-T07` is the next `READY` main task.
+Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T04`, `P04-T05`, `P04-T06`, and `P04-T07` are `DONE`, and `P04-T02` remains `BLOCKED` behind a documented MV3-compliant architecture decision.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -39,7 +39,7 @@ Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T
 | P04-T04 | 4 | Docs tabs resolver | DONE | P04-T03 | `src/docs/tabs.ts` adds a metadata-first Docs tabs resolver with recursive tabs-tree validation, active-tab parsing, legacy fallback handling, and focused tests; `pnpm test -- src/docs/tabs.test.ts`, `pnpm run compile`, and `git diff --check` passed |
 | P04-T05 | 4 | Slides resolver | DONE | P04-T04 | `src/slides/structure.ts` adds a metadata-first Slides resolver with minimal `presentations.get` fields, active-slide parsing, lazy thumbnail strategy, deep-link formatting, and focused tests; `pnpm test -- src/slides/structure.test.ts`, `pnpm run compile`, `pnpm run build`, and `git diff --check` passed |
 | P04-T06 | 4 | Explorer UI | DONE | P04-T05 | Explorer side-panel UI now supports browser-tab file lists, independent file resolution, internal item selection, copy-link actions, and compliant Picker-unavailable fallback; `pnpm test -- entrypoints/sidepanel/ExplorerWorkspace.test.tsx entrypoints/sidepanel/App.test.tsx`, `pnpm run compile`, and `git diff --check` passed |
-| P04-T07 | 4 | Selection persistence | READY | P04-T06 | Explorer UI is complete; the next task is persistence of Explorer draft state and rehydration |
+| P04-T07 | 4 | Selection persistence | DONE | P04-T06 | Explorer draft state now persists browser-tab file records, resolved metadata, internal selections, and reload rehydration; `pnpm test -- src/explorer/persistence.test.ts entrypoints/sidepanel/ExplorerWorkspace.test.tsx entrypoints/sidepanel/App.test.tsx`, `pnpm run compile`, and `git diff --check` passed |
 | P05-T01 | 5 | Export domain model | TODO | P04-T07 | |
 | P05-T02 | 5 | Full file Drive export | TODO | P05-T01 | |
 | P05-T03 | 5 | Single sheet export | TODO | P05-T02 | |
