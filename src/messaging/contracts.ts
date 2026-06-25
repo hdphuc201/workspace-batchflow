@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 import { authSnapshotSchema } from '../auth/model';
 import { tabScanResultSchema, tabScanScopeSchema } from '../collector/tab-scan';
+import {
+  fileSelectionFailureSchema,
+  fileSelectionSuccessSchema,
+} from '../explorer/file-selection';
 
 const SECRET_PATTERN =
   /\b(token|access[_-]?token|api[_-]?key|authorization|bearer)\b/i;
@@ -96,6 +100,14 @@ export const authRetryRequestSchema = z
   })
   .strict();
 
+export const pickerSelectFilesRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('picker/select-files'),
+    payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
 export const explorerResolveFileRequestSchema = z
   .object({
     requestId: z.string().min(1),
@@ -182,6 +194,24 @@ export const authRetrySuccessResponseSchema = z
   })
   .strict();
 
+export const pickerSelectFilesSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('picker/select-files'),
+    payload: fileSelectionSuccessSchema,
+  })
+  .strict();
+
+export const pickerSelectFilesFailureResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(false),
+    type: z.literal('picker/select-files'),
+    error: fileSelectionFailureSchema.shape.error,
+  })
+  .strict();
+
 export const explorerResolveFileSuccessResponseSchema = z
   .object({
     requestId: z.string().min(1),
@@ -246,6 +276,7 @@ export const runtimeMessageResponseSchema = z.union([
   authConnectSuccessResponseSchema,
   authDisconnectSuccessResponseSchema,
   authRetrySuccessResponseSchema,
+  pickerSelectFilesSuccessResponseSchema,
   explorerResolveFileSuccessResponseSchema,
   runtimeMessageFailureResponseSchema,
 ]);
@@ -258,6 +289,9 @@ export type AuthStatusRequest = z.infer<typeof authStatusRequestSchema>;
 export type AuthConnectRequest = z.infer<typeof authConnectRequestSchema>;
 export type AuthDisconnectRequest = z.infer<typeof authDisconnectRequestSchema>;
 export type AuthRetryRequest = z.infer<typeof authRetryRequestSchema>;
+export type PickerSelectFilesRequest = z.infer<
+  typeof pickerSelectFilesRequestSchema
+>;
 export type ExplorerResolveFileRequest = z.infer<
   typeof explorerResolveFileRequestSchema
 >;
@@ -269,6 +303,7 @@ export type RuntimeMessageRequest =
   | AuthConnectRequest
   | AuthDisconnectRequest
   | AuthRetryRequest
+  | PickerSelectFilesRequest
   | ExplorerResolveFileRequest;
 
 export type CorePingResponsePayload = z.infer<
@@ -294,6 +329,7 @@ export type RuntimeSuccessPayloadByType = {
   'auth/connect': AuthSnapshotResponsePayload;
   'auth/disconnect': AuthSnapshotResponsePayload;
   'auth/retry': AuthSnapshotResponsePayload;
+  'picker/select-files': z.infer<typeof fileSelectionSuccessSchema>;
   'explorer/resolve-file': ExplorerResolveFileResponsePayload;
 };
 
@@ -304,6 +340,7 @@ export type RuntimeMessageSuccessResponse =
   | z.infer<typeof authConnectSuccessResponseSchema>
   | z.infer<typeof authDisconnectSuccessResponseSchema>
   | z.infer<typeof authRetrySuccessResponseSchema>
+  | z.infer<typeof pickerSelectFilesSuccessResponseSchema>
   | z.infer<typeof explorerResolveFileSuccessResponseSchema>;
 
 export type CorePingSuccessResponse = z.infer<
@@ -323,6 +360,9 @@ export type AuthDisconnectSuccessResponse = z.infer<
 >;
 export type AuthRetrySuccessResponse = z.infer<
   typeof authRetrySuccessResponseSchema
+>;
+export type PickerSelectFilesSuccessResponse = z.infer<
+  typeof pickerSelectFilesSuccessResponseSchema
 >;
 
 export type MessageErrorCode = z.infer<typeof messageErrorCodeSchema>;
@@ -412,6 +452,8 @@ export function parseRuntimeMessageRequest(
     'auth/connect': authConnectRequestSchema,
     'auth/disconnect': authDisconnectRequestSchema,
     'auth/retry': authRetryRequestSchema,
+    'picker/select-files': pickerSelectFilesRequestSchema,
+    'explorer/resolve-file': explorerResolveFileRequestSchema,
   } as const;
 
   const requestSchema =
@@ -542,6 +584,16 @@ export function createAuthRetryRequest(
   return {
     requestId,
     type: 'auth/retry',
+    payload: {},
+  };
+}
+
+export function createPickerSelectFilesRequest(
+  requestId = createRequestId(),
+): PickerSelectFilesRequest {
+  return {
+    requestId,
+    type: 'picker/select-files',
     payload: {},
   };
 }

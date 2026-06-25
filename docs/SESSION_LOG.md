@@ -863,3 +863,31 @@
   - `P04-T06 - Explorer UI` is now the next ready task.
 - Next:
   - Start `P04-T06 - Explorer UI`.
+
+## 2026-06-25 - P04-T02 hosted Picker bridge scaffold
+
+- Started from:
+  - Branch `phase/04-file-resolver-explorer`.
+  - Phase 4 core implementation already complete through `dc6dada docs(state): checkpoint Phase 4 picker bridge`.
+  - `P04-T02` still blocked on a compliant release architecture and deployment path.
+- Tasks completed:
+  - Implemented the repository-side hosted Picker bridge scaffold for `P04-T02`.
+- Added:
+  - `apps/picker-bridge/src/flow.ts` with typed picker session creation, state validation, short TTL handling, one-time consume protection, duplicate file-ID normalization, and callback/error result shaping.
+  - `apps/picker-bridge/src/flow.test.ts` covering unauthorized extension IDs, successful callback flow, replay rejection, invalid state, expired sessions, malformed callback payloads, and exchange failures.
+  - `src/picker-bridge/config.ts` for extension-safe public bridge URL configuration and `src/picker-bridge/client.ts` plus tests for session creation, polling, timeout/expiry, and token-free result handling.
+  - `picker/select-files` runtime messaging, background bridge wiring, and Explorer UI integration that keeps all bridge and OAuth work outside React and preserves browser-tab-first dedupe behavior.
+  - `docs/PICKER_BRIDGE_DEPLOY.md` and updates to `docs/GOOGLE_CLOUD_SETUP.md` plus `docs/adr/ADR-0013-phase-4-picker-architecture.md` for deployment requirements, server-only secrets, and the remaining grant-verification risk.
+- Verification:
+  - `pnpm run compile`.
+  - `pnpm test -- src/messaging/client.test.ts src/background/runtime.test.ts src/explorer/file-selection.test.ts src/picker-bridge/client.test.ts apps/picker-bridge/src/flow.test.ts`.
+  - `pnpm test -- entrypoints/sidepanel/ExplorerWorkspace.test.tsx`.
+  - `pnpm run build`.
+  - `pnpm check`.
+  - `git diff --check`.
+- Notes:
+  - The repository now contains a compliant hosted-bridge scaffold and Explorer integration.
+  - `P04-T02` is still not `DONE` because the bridge is not deployed and the selected-file access path still needs manual proof with real credentials and a real picked file.
+  - If deployed verification shows that Picker-granted file access does not transfer to the extension's own `drive.file` token path, the bridge will need to proxy picked-file metadata or the architecture must be revised before Phase 4 can be marked complete.
+- Next:
+  - Deploy the hosted bridge and run the `P04-T02` manual verification matrix.

@@ -15,6 +15,9 @@ test-results/
 .env
 .env.*
 !.env.example
+apps/picker-bridge/.env.local
+apps/picker-bridge/.env.*
+!apps/picker-bridge/.env.example
 *.pem
 *.key
 *.p12

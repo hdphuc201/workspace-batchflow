@@ -4,7 +4,7 @@ Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T04`, `P04-T05`, `P04-T06`, and `P04-T07` are `DONE`, and `P04-T02` remains `BLOCKED` behind a documented MV3-compliant architecture decision.
+Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T04`, `P04-T05`, `P04-T06`, and `P04-T07` are `DONE`. `P04-T02` now has a compliant hosted-bridge scaffold in the repository, but it remains `BLOCKED` on deployment credentials and manual verification.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -34,7 +34,7 @@ Phase 3 is complete and Phase 4 is now in progress. `P04-T01`, `P04-T03`, `P04-T
 | P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P04-T01 | 4 | Drive metadata adapter | DONE | P03-T06 | `src/drive/metadata.ts` adds a typed background-only Drive metadata resolver with minimal `files.get` fields, runtime validation, shortcut/shared-drive handling, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P04-T02 | 4 | Google Picker integration | BLOCKED | P04-T01 | `docs/adr/ADR-0013-phase-4-picker-architecture.md` records that direct in-extension Picker remains blocked under current MV3 policy constraints; `src/explorer/file-selection.ts` adds the provider abstraction and unavailable/not-configured fallback needed so the rest of Phase 4 can continue safely |
+| P04-T02 | 4 | Google Picker integration | BLOCKED | P04-T01 | `apps/picker-bridge/src/flow.ts`, `src/picker-bridge/client.ts`, and the Explorer/background wiring add a compliant hosted-bridge scaffold; `docs/adr/ADR-0013-phase-4-picker-architecture.md` records that deployment, credentials, and manual proof of picked-file resolution are still required before this task can be marked `DONE` |
 | P04-T03 | 4 | Sheets structure resolver | DONE | P04-T02 | `src/sheets/structure.ts` adds a metadata-only Sheets resolver with field masks, active `gid` parsing, named ranges, stable sheet identities, deep links, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P04-T04 | 4 | Docs tabs resolver | DONE | P04-T03 | `src/docs/tabs.ts` adds a metadata-first Docs tabs resolver with recursive tabs-tree validation, active-tab parsing, legacy fallback handling, and focused tests; `pnpm test -- src/docs/tabs.test.ts`, `pnpm run compile`, and `git diff --check` passed |
 | P04-T05 | 4 | Slides resolver | DONE | P04-T04 | `src/slides/structure.ts` adds a metadata-first Slides resolver with minimal `presentations.get` fields, active-slide parsing, lazy thumbnail strategy, deep-link formatting, and focused tests; `pnpm test -- src/slides/structure.test.ts`, `pnpm run compile`, `pnpm run build`, and `git diff --check` passed |

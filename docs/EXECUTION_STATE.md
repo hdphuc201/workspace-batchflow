@@ -4,15 +4,23 @@
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 implementation is complete on branch `phase/04-file-resolver-explorer`, but the phase remains pending the hosted Picker bridge required by ADR-0013.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 core implementation is complete on branch `phase/04-file-resolver-explorer`. `P04-T02` now has a compliant hosted Picker bridge scaffold, but the phase still remains pending bridge deployment and manual verification required by ADR-0013.
 
 ## Current task
 
-None.
+`P04-T02 - Google Picker integration`
 
-Main task status: `None`.
+Main task status: `BLOCKED`.
 
 ## Completed this session
+
+- Implemented the repository-side hosted Picker bridge scaffold for `P04-T02`.
+- Added `apps/picker-bridge/src/flow.ts` plus focused tests for short-lived picker sessions, state validation, one-time consume, timeout/expiry, malformed callbacks, duplicate file-ID normalization, and exchange-failure handling.
+- Added `src/picker-bridge/config.ts` and `src/picker-bridge/client.ts` plus focused tests for extension-safe public bridge configuration, bridge session creation, polling, timeout handling, and token-free bridge results.
+- Extended runtime messaging with `picker/select-files`, added background bridge wiring, and kept all Picker I/O behind the background layer instead of React.
+- Updated `entrypoints/sidepanel/ExplorerWorkspace.tsx` to surface bridge-configured Picker state, preserve browser-tab-first ordering, dedupe Picker files by Drive file ID, and keep the button disabled whenever the bridge is unavailable or not configured.
+- Added `docs/PICKER_BRIDGE_DEPLOY.md` and updated `docs/GOOGLE_CLOUD_SETUP.md` plus `ADR-0013` with the hosted deployment requirements, server-only secrets, and the remaining proof obligation around picked-file resolution under `drive.file`.
+- Re-ran the full quality gate after the Picker scaffold: `pnpm check`, `pnpm run compile`, `pnpm run build`, and `git diff --check` all passed.
 
 - Completed `P04-T05 - Slides resolver`.
 - Added `src/slides/structure.ts` as a metadata-first Slides resolver built on the Phase 3 Google API client, with minimal `presentations.get` fields, active-slide parsing from the browser URL, stable slide IDs, ordering, notes-presence detection from metadata only, lazy thumbnail strategy, deep-link formatting, and per-file batch isolation.
@@ -240,7 +248,7 @@ Main task status: `None`.
 - `ADR-0007`: validated runtime message envelopes.
 - `ADR-0008`: versioned storage adapters with managed extension stores.
 - `ADR-0012`: Phase 3 uses only `drive.file` and defers broader Google OAuth scopes.
-- `ADR-0013`: Google Picker remains blocked pending a compliant companion-web architecture decision.
+- `ADR-0013`: hosted Picker bridge architecture is chosen, but deployed proof is still pending for the picked-file access path.
 - No additional Phase 1 review ADR was required.
 
 ## Known failures
@@ -253,10 +261,12 @@ Main task status: `None`.
 - `P01-T07` adds only quality automation; it does not publish, call external product APIs, or approve pnpm build scripts.
 - Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
 - No Phase 1 review findings required a follow-up code fix commit.
+- The hosted Picker bridge is not deployed yet, so the extension still cannot complete a real file-selection flow outside tests and scaffold wiring.
+- The repository still lacks proof that a file selected through the hosted bridge can always be resolved later through the extension's own `drive.file` token path; if that proof fails after deployment, the architecture must shift to bridge-side metadata proxying for picked files.
 
 ## Exact next action
 
-Define and implement the hosted Google Picker companion bridge required by `ADR-0013`.
+Deploy the hosted Picker bridge, configure its Web OAuth credentials and extension-ID allowlist, then run the `P04-T02` manual verification matrix with a real selected file.
 
 ## Resume instructions
 
@@ -265,5 +275,7 @@ Define and implement the hosted Google Picker companion bridge required by `ADR-
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Run the Phase 4 review and quality gate from branch `phase/04-file-resolver-explorer`.
-7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.
+6. Read `docs/PICKER_BRIDGE_DEPLOY.md`.
+7. Deploy the bridge and configure `WXT_PICKER_BRIDGE_PUBLIC_URL` plus the bridge server secrets outside Git.
+8. Run the `P04-T02` manual verification matrix with a real Google account and real picked files.
+9. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

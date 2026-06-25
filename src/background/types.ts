@@ -80,8 +80,16 @@ export type BrowserWindow = {
 export type TabsApi = {
   query: (queryInfo: Record<string, unknown>) => Promise<BrowserTab[]>;
   get?: (tabId: number) => Promise<BrowserTab>;
+  create?: (createProperties: {
+    active?: boolean;
+    url: string;
+  }) => Promise<{ id?: number } | undefined>;
 };
 
 export type WindowsApi = {
   getAll: (options: { populate?: boolean }) => Promise<BrowserWindow[]>;
+};
+
+export type PickerBridgeConfig = {
+  publicUrl: string | null;
 };

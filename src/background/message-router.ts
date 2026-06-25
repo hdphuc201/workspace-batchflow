@@ -9,6 +9,7 @@ import {
   type CollectorScanTabsResponsePayload,
   type ExplorerResolveFileRequest,
   type ExplorerResolveFileResponsePayload,
+  type PickerSelectFilesRequest,
   createErrorResponse,
   createSuccessResponse,
   parseRuntimeMessageRequest,
@@ -21,10 +22,21 @@ import { TabScanError, createTabScanner } from '../collector/tab-scan';
 import { createDriveMetadataResolver } from '../drive/metadata';
 import { createGoogleApiClient } from '../google/client';
 import { createDocsTabsResolver } from '../docs/tabs';
+import { createPickerBridgeClient } from '../picker-bridge/client';
 import { createSheetsStructureResolver } from '../sheets/structure';
 import { createSlidesStructureResolver } from '../slides/structure';
+import type {
+  FileSelectionResult,
+  FileSelectionSuccess,
+} from '../explorer/file-selection';
 
-import type { Logger, RuntimeApi, TabsApi, WindowsApi } from './types';
+import type {
+  Logger,
+  PickerBridgeConfig,
+  RuntimeApi,
+  TabsApi,
+  WindowsApi,
+} from './types';
 
 type BackgroundAuthService = {
   getStatus: () => Promise<AuthSnapshotResponsePayload>;
@@ -44,6 +56,7 @@ type MessageRouterDependencies = {
   tabs?: TabsApi;
   windows?: WindowsApi;
   authService?: BackgroundAuthService;
+  pickerBridgeConfig?: PickerBridgeConfig;
   handlers?: {
     'core/ping'?: (
       request: CorePingRequest,
@@ -65,6 +78,9 @@ type MessageRouterDependencies = {
     'auth/retry'?: (
       request: AuthRetryRequest,
     ) => Promise<AuthSnapshotResponsePayload> | AuthSnapshotResponsePayload;
+    'picker/select-files'?: (
+      request: PickerSelectFilesRequest,
+    ) => Promise<FileSelectionResult> | FileSelectionResult;
     'explorer/resolve-file'?: (
       request: ExplorerResolveFileRequest,
     ) =>
@@ -180,6 +196,81 @@ function createDefaultAuthRetryHandler(
     }
 
     return dependencies.authService.retry();
+  };
+}
+
+function createDefaultPickerSelectFilesHandler(
+  dependencies: Pick<
+    MessageRouterDependencies,
+    'logger' | 'pickerBridgeConfig' | 'tabs'
+  >,
+) {
+  return async (): Promise<FileSelectionResult> => {
+    const bridgeUrl = dependencies.pickerBridgeConfig?.publicUrl?.trim();
+
+    if (!bridgeUrl) {
+      throw new MessageRequestError(
+        'OAUTH_NOT_CONFIGURED',
+        'Picker bridge is not configured for this build.',
+      );
+    }
+
+    const pickerBridgeClient = createPickerBridgeClient({
+      bridgeUrl,
+      logger: dependencies.logger,
+    });
+    const session = await pickerBridgeClient.createSession();
+
+    if (dependencies.tabs?.create) {
+      await dependencies.tabs.create({
+        active: true,
+        url: session.startUrl,
+      });
+    }
+
+    const selection = await pickerBridgeClient.waitForSelection(
+      session.sessionId,
+      {
+        timeoutMs: 120000,
+        pollIntervalMs: 1000,
+      },
+    );
+
+    switch (selection.status) {
+      case 'selected':
+        return {
+          error: null,
+          files: [...(selection.files ?? [])],
+          ok: true,
+        };
+      case 'cancelled':
+        return {
+          error: {
+            code: 'cancelled',
+            message: 'Picker selection was cancelled.',
+          },
+          files: [],
+          ok: false,
+        };
+      case 'expired':
+        return {
+          error: {
+            code: 'expired',
+            message: 'Picker selection expired.',
+          },
+          files: [],
+          ok: false,
+        };
+      default:
+        return {
+          error: {
+            code: 'failed',
+            message: 'Picker selection failed.',
+          },
+          files: [],
+          ok: false,
+        };
+    }
   };
 }
 
@@ -320,6 +411,9 @@ export function createBackgroundMessageRouter(
   const authRetryHandler =
     dependencies.handlers?.['auth/retry'] ??
     createDefaultAuthRetryHandler(dependencies);
+  const pickerSelectFilesHandler =
+    dependencies.handlers?.['picker/select-files'] ??
+    createDefaultPickerSelectFilesHandler(dependencies);
   const explorerResolveFileHandler =
     dependencies.handlers?.['explorer/resolve-file'] ??
     createDefaultExplorerResolveFileHandler(dependencies);
@@ -342,6 +436,7 @@ export function createBackgroundMessageRouter(
         | AuthSnapshotResponsePayload
         | CollectorScanTabsResponsePayload
         | CorePingResponsePayload
+        | FileSelectionSuccess
         | ExplorerResolveFileResponsePayload;
 
       switch (parsed.data.type) {
@@ -360,6 +455,24 @@ export function createBackgroundMessageRouter(
         case 'auth/retry':
           payload = await authRetryHandler(parsed.data);
           break;
+        case 'picker/select-files': {
+          const pickerResult = await pickerSelectFilesHandler(parsed.data);
+          if (!pickerResult.ok) {
+            return createErrorResponse(
+              parsed.data.requestId,
+              pickerResult.error.code === 'cancelled'
+                ? 'CANCELLED'
+                : pickerResult.error.code === 'expired'
+                  ? 'REQUEST_TIMEOUT'
+                  : pickerResult.error.code === 'not-configured'
+                    ? 'OAUTH_NOT_CONFIGURED'
+                    : 'INTERNAL_ERROR',
+              pickerResult.error.message,
+            );
+          }
+
+          return createSuccessResponse(parsed.data, pickerResult);
+        }
         case 'explorer/resolve-file':
           payload = await explorerResolveFileHandler(parsed.data);
           break;

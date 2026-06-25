@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { sendAuthStatus, sendCollectorScanTabs, sendCorePing } from './client';
+import {
+  sendAuthStatus,
+  sendCollectorScanTabs,
+  sendCorePing,
+  sendPickerSelectFiles,
+} from './client';
 import type {
   AuthStatusSuccessResponse,
   CollectorScanTabsSuccessResponse,
@@ -269,5 +274,42 @@ describe('messaging client', () => {
       },
     });
     expect(JSON.stringify(response)).not.toContain('token');
+  });
+
+  it('returns picker selection responses without exposing code or token data', async () => {
+    const runtime = {
+      sendMessage: vi.fn((message: unknown) => {
+        const request = message as { requestId: string };
+        return Promise.resolve({
+          requestId: request.requestId,
+          ok: true,
+          type: 'picker/select-files',
+          payload: {
+            error: null,
+            files: [
+              {
+                fileId: 'doc-1',
+                kind: 'google-docs',
+                name: 'Doc 1',
+                source: 'picker',
+              },
+            ],
+            ok: true,
+          },
+        });
+      }),
+    };
+
+    const response = await sendPickerSelectFiles(runtime, {
+      requestId: 'request-9',
+      timeoutMs: 50,
+    });
+
+    expect(response.ok).toBe(true);
+    if (response.ok) {
+      expect(response.files).toHaveLength(1);
+    }
+    expect(JSON.stringify(response)).not.toContain('token');
+    expect(JSON.stringify(response)).not.toContain('code');
   });
 });

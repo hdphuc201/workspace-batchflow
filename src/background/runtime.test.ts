@@ -213,6 +213,28 @@ describe('background runtime', () => {
     });
   });
 
+  it('returns a not-configured picker bridge response when bridge config is missing', async () => {
+    const bindings = createBindings();
+    const listeners = createBackgroundListeners(bindings);
+    const sendResponse = vi.fn();
+
+    listeners.onMessage(
+      { requestId: 'request-4', type: 'picker/select-files', payload: {} },
+      {},
+      sendResponse,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(sendResponse).toHaveBeenCalledWith({
+      requestId: 'request-4',
+      ok: false,
+      error: {
+        code: 'OAUTH_NOT_CONFIGURED',
+        message: 'Picker bridge is not configured for this build.',
+      },
+    });
+  });
+
   it('returns unsupported message responses instead of ignoring them', async () => {
     const bindings = createBindings();
     const listeners = createBackgroundListeners(bindings);

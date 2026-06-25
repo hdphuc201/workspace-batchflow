@@ -1,10 +1,16 @@
 import { z } from 'zod';
 
+import {
+  normalizeScannedTabs,
+  type CollectorTabRecord,
+} from '../collector/normalize';
+import type { ScannedBrowserTab } from '../collector/tab-scan';
 import type { DriveFileReference, DriveFileKind } from '../drive/metadata';
 
 export const FILE_SELECTION_PROVIDER_STATUS = [
   'ready',
   'not-configured',
+  'expired',
   'unavailable',
 ] as const;
 
@@ -12,6 +18,7 @@ export const FILE_SELECTION_PROVIDER_ERROR_CODES = [
   'cancelled',
   'not-configured',
   'unavailable',
+  'expired',
   'failed',
 ] as const;
 
@@ -35,17 +42,18 @@ const fileSelectionAvailabilitySchema = z
   })
   .strict();
 
-const pickerSelectedFileSchema = z
+export const pickerSelectedFileSchema = z
   .object({
     fileId: z.string().min(1),
     kind: pickerFileKindSchema,
     name: z.string().min(1).optional(),
     resourceKey: z.string().min(1).optional(),
+    webViewLink: z.string().url().optional(),
     source: z.literal('picker'),
   })
   .strict();
 
-const fileSelectionSuccessSchema = z
+export const fileSelectionSuccessSchema = z
   .object({
     error: z.null(),
     files: z.array(pickerSelectedFileSchema),
@@ -53,7 +61,7 @@ const fileSelectionSuccessSchema = z
   })
   .strict();
 
-const fileSelectionFailureSchema = z
+export const fileSelectionFailureSchema = z
   .object({
     error: z
       .object({
@@ -84,6 +92,11 @@ export type FileSelectionProviderErrorCode = z.infer<
 export type FileSelectionProvider = {
   getAvailability(): Promise<FileSelectionAvailability>;
   selectFiles(): Promise<FileSelectionResult>;
+};
+
+export type PickerBridgeSelectionClient = {
+  selectFiles: () => Promise<FileSelectionResult>;
+  getAvailability: () => Promise<FileSelectionAvailability>;
 };
 
 type FileSelectionUnavailableOptions = {
@@ -123,7 +136,9 @@ export function createUnavailableFileSelectionProvider(
       return createFailureResult(
         availability.status === 'not-configured'
           ? 'not-configured'
-          : 'unavailable',
+          : availability.status === 'expired'
+            ? 'expired'
+            : 'unavailable',
         availability.message,
       );
     },
@@ -157,6 +172,19 @@ export function createStaticFileSelectionProvider(
   };
 }
 
+export function createPickerBridgeFileSelectionProvider(
+  client: PickerBridgeSelectionClient,
+): FileSelectionProvider {
+  return {
+    async getAvailability() {
+      return client.getAvailability();
+    },
+    async selectFiles() {
+      return client.selectFiles();
+    },
+  };
+}
+
 export function pickerSelectedFileToDriveReference(
   file: PickerSelectedFile,
 ): DriveFileReference {
@@ -165,6 +193,58 @@ export function pickerSelectedFileToDriveReference(
     resourceKey: file.resourceKey,
     source: 'picker',
   };
+}
+
+function hashPickerFileId(fileId: string) {
+  let hash = 0;
+  for (let index = 0; index < fileId.length; index += 1) {
+    hash = (hash * 31 + fileId.charCodeAt(index)) >>> 0;
+  }
+
+  return Math.max(1, hash % 2147483647);
+}
+
+function pickerFileWebViewLink(file: PickerSelectedFile) {
+  if (file.webViewLink) {
+    return file.webViewLink;
+  }
+
+  switch (file.kind) {
+    case 'google-docs':
+      return `https://docs.google.com/document/d/${file.fileId}/edit`;
+    case 'google-sheets':
+      return `https://docs.google.com/spreadsheets/d/${file.fileId}/edit`;
+    case 'google-slides':
+      return `https://docs.google.com/presentation/d/${file.fileId}/edit`;
+    default:
+      return `https://docs.google.com/file/d/${file.fileId}/edit`;
+  }
+}
+
+export function createPickerCollectorTabRecord(
+  file: PickerSelectedFile,
+  browserOrder = 1,
+): CollectorTabRecord {
+  const scannedTab: ScannedBrowserTab = {
+    active: false,
+    browserOrder,
+    favIconUrl: undefined,
+    groupId: null,
+    highlighted: false,
+    isChromeInternal: false,
+    isExtensionPage: false,
+    pinned: false,
+    pendingUrl: undefined,
+    status: 'complete',
+    tabId: hashPickerFileId(file.fileId),
+    tabIndex: browserOrder - 1,
+    title: file.name ?? 'Untitled file',
+    url: pickerFileWebViewLink(file),
+    windowId: 0,
+    windowIndex: 0,
+  };
+
+  return normalizeScannedTabs([scannedTab])[0];
 }
 
 type MergeableFileReference = Pick<DriveFileReference, 'fileId'> &

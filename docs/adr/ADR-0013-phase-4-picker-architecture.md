@@ -2,11 +2,11 @@
 
 ## Status
 
-Accepted as a blocker/architecture decision for `P04-T02`.
+Accepted as the implementation path for `P04-T02`, with deployment and manual verification still pending.
 
 ## Date
 
-2026-06-23
+2026-06-25
 
 ## Context
 
@@ -19,12 +19,13 @@ The current repository and user constraints require all of the following:
 - No access token exposure to React UI state, URLs, IndexedDB, or `chrome.storage`.
 - No release architecture that would fail Chrome Web Store review.
 
-Official documentation reviewed on 2026-06-23:
+Official documentation reviewed on 2026-06-25:
 
 - Drive scope guidance: <https://developers.google.com/workspace/drive/api/guides/api-specific-auth>
 - Google Picker overview: <https://developers.google.com/workspace/drive/picker/guides/overview>
 - Google Picker web sample: <https://developers.google.com/workspace/drive/picker/guides/web-picker-sample>
 - Google Picker desktop and mobile flow: <https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker>
+- Chrome `chrome.identity`: <https://developer.chrome.com/docs/extensions/reference/api/identity>
 - Chrome MV3 remotely hosted code policy: <https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code>
 
 The current official guidance states:
@@ -33,9 +34,10 @@ The current official guidance states:
 - The Google Picker web flow is a client-side JavaScript integration for web apps.
 - The official web sample still builds the picker in page JavaScript with `google.picker.PickerBuilder()` and passes an OAuth token through `setOAuthToken(...)`.
 - The official sample requires the client ID and the app ID to live in the same Google Cloud project because that project is used to authorize access to the user's files.
-- The desktop/mobile Picker flow is official and browser-based: it opens a public HTTPS redirect URI, requests `drive.file` with `prompt=consent` and `trigger_onepick=true`, can optionally allow multiple files, and returns `picked_file_ids`, `code`, and `scope` or an `error` result.
+- The desktop/mobile Picker flow is official and browser-based: it opens a public HTTPS redirect URI, requests `drive.file` with `prompt=consent` and `trigger_onepick=true`, can optionally set `allow_multiple=true`, and returns `picked_file_ids`, `code`, and `scope` or an `error` result.
 - The desktop/mobile flow requires the authorization code to be exchanged for tokens after redirect.
 - The desktop/mobile flow does not require executing remote Google JavaScript inside the extension package.
+- Chrome `chrome.identity.launchWebAuthFlow()` supports extension redirects under `https://<extension-id>.chromiumapp.org/*`, but the reviewed Google Picker desktop/mobile documentation does not provide enough official evidence that a Chrome Extension OAuth client plus that redirect path is a supported end-to-end replacement for the documented public HTTPS web callback.
 - Chrome Web Store policy still treats remotely loaded JavaScript or WASM as remotely hosted code and rejects extensions that execute it from outside the extension package.
 
 ## Options considered
@@ -49,41 +51,45 @@ Reason:
 - The official web integration still depends on client-side Picker JavaScript intended for web apps.
 - Embedding that flow inside extension pages would require remotely hosted executable code, which remains disallowed by Chrome MV3 policy.
 
-### 2. Treat the extension like an official desktop/mobile Picker client
+### 2. Treat the extension like an official desktop/mobile Picker client through `chrome.identity.launchWebAuthFlow()`
 
-Rejected for current Phase 4 scope.
+Rejected for the current repository state.
 
 Reason:
 
 - The official overview describes a distinct desktop/mobile flow based on OAuth URL parameters, redirects, and a system-browser flow.
-- The current extension codebase does not have an official documented return-path implementation, release config, or user flow for that pattern.
-- Shipping a custom approximation here would be speculative and risky for store review.
+- The reviewed official sources did not prove that a Chrome Extension OAuth client using a Chromium App redirect can complete the documented Picker desktop/mobile flow without introducing an unsupported client or secret-handling path.
+- The reviewed official sources also did not prove that the resulting per-file grant would automatically apply to the extension's separate Drive API access path after Picker completion.
+- Shipping that path in Phase 4 would still be speculative.
 
 ### 3. Use a project-controlled companion web page outside the extension
 
-Conditionally viable and now officially supported by Google Picker guidance, but blocked for the current repository state.
+Conditionally viable and now implemented as a repository scaffold, but not yet deployable or manually verified.
 
 Reason:
 
 - The desktop/mobile Picker flow and a companion web origin can both avoid remotely executing Google JavaScript inside the extension package.
 - A project-controlled web page can use its own OAuth/web callback setup and receive the redirect with `picked_file_ids`, `code`, and `scope`.
 - The extension would receive only the selected file references, not the web page's access token.
-- However, this requires product and release decisions that do not exist in the repository yet:
-  - a hosted web origin under project control;
-  - production and development authorized origins for that origin;
-  - a web OAuth client and API key policy for the companion page;
-  - a secure, documented handoff mechanism back to the extension;
-  - Chrome Web Store review validation for the final architecture.
+- The repository now contains a typed hosted-bridge scaffold:
+  - `apps/picker-bridge/src/flow.ts` for session creation, callback validation, TTL, and one-time consumption;
+  - `src/picker-bridge/client.ts` for the background bridge client;
+  - `src/picker-bridge/config.ts` for extension-safe public bridge configuration;
+  - updated Explorer wiring that keeps OAuth and bridge I/O out of React.
+- However, release-critical pieces still do not exist in the repository:
+  - a deployed public HTTPS origin;
+  - a real web OAuth client, callback route, and server-side code exchange;
+  - production and development extension-ID allowlists;
+  - manual proof that the selected architecture can resolve picked files under `drive.file`.
 
-### 4. Skip Picker for now and rely on browser tabs only
+### 4. Skip Picker entirely and rely on browser tabs only
 
-Accepted as the current Phase 4 blocker outcome.
+Rejected as the final `P04-T02` outcome now that a compliant scaffold exists.
 
 Reason:
 
-- It keeps the extension compliant.
-- It allows the rest of Phase 4 to proceed with browser-tab-discovered files and fixtures.
-- It avoids pretending that an in-extension Picker exists when the current official guidance does not support that implementation path under MV3.
+- It was appropriate as the first checkpoint, but it no longer reflects the current repository state.
+- The repository now has a compliant extension-side abstraction and hosted-bridge scaffold, so the remaining work is deployment and proof, not architecture discovery from scratch.
 
 ## Decision
 
@@ -91,19 +97,16 @@ Do not implement Google Picker directly inside the MV3 extension UI in `P04-T02`
 
 Instead:
 
-- Add a `FileSelectionProvider` abstraction in the repo.
-- Ship an unavailable/not-configured provider for now.
-- Keep browser-tab collection as the active Phase 4 selection source.
-- Treat `P04-T02` as blocked until the project chooses and provisions a companion web page architecture or another officially documented, Chrome Web Store-compliant path.
+- Keep the extension-side `FileSelectionProvider` abstraction and typed background messaging.
+- Use a hosted companion bridge as the only approved Phase 4 architecture for Picker.
+- Keep all authorization-code exchange and secrets on the hosted bridge, not in the extension.
+- Allow the Explorer UI to show a configured Picker state only when `WXT_PICKER_BRIDGE_PUBLIC_URL` is configured.
+- Keep browser-tab collection functional when the bridge is not configured.
+- Do not mark `P04-T02` `DONE` until deployed verification proves the selected architecture can resolve picked files safely and without leaking secrets.
 
 ## Consequences
 
-- `P04-T02` must not be marked `DONE` yet.
-- Phase 4 can continue with `P04-T03` through `P04-T07` using browser tabs and mocks.
-- The explorer UI in later tasks must surface a safe `Picker unavailable` or `Picker not configured` state instead of attempting a non-compliant flow.
-- The eventual unblock decision must document:
-  - the selected companion origin;
-  - dev/prod OAuth and API-key configuration;
-  - authorized origins and extension handoff design;
-  - the code-exchange path for the redirect result;
-  - why the final approach stays within MV3 and Chrome Web Store policy.
+- `P04-T02` is no longer blocked on repository architecture alone.
+- `P04-T02` is now blocked on deployment, credentials, and manual verification.
+- The current repository state is `IMPLEMENTATION_COMPLETE — DEPLOYMENT_AND_MANUAL_VERIFICATION_PENDING`.
+- If deployed verification shows that Picker-granted file access does not transfer to the extension's existing `drive.file` token path, the project must either proxy picked-file metadata through the bridge or redesign the OAuth/client boundary before `P04-T02` can be marked `DONE`.

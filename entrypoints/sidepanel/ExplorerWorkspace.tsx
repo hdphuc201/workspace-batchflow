@@ -15,8 +15,10 @@ import {
   type CollectorTabRecord,
 } from '../../src/collector/normalize';
 import {
+  createPickerBridgeFileSelectionProvider,
   createUnavailableFileSelectionProvider,
   type FileSelectionAvailability,
+  createPickerCollectorTabRecord,
 } from '../../src/explorer/file-selection';
 import {
   createExplorerDraftRepository,
@@ -26,8 +28,13 @@ import {
 import {
   sendCollectorScanTabs,
   sendExplorerResolveFile,
+  sendPickerSelectFiles,
 } from '../../src/messaging/client';
 import type { ExplorerResolveFileResponsePayload } from '../../src/messaging/contracts';
+import {
+  resolvePickerBridgeBuildConfig,
+  type PickerBridgeEnv,
+} from '../../src/picker-bridge/config';
 
 type RuntimeClient = {
   sendMessage: (message: unknown) => Promise<unknown> | unknown;
@@ -67,7 +74,9 @@ function getPickerAvailabilityLabel(availability: FileSelectionAvailability) {
 
   return availability.status === 'not-configured'
     ? 'Picker not configured'
-    : 'Picker unavailable';
+    : availability.status === 'expired'
+      ? 'Picker expired'
+      : 'Picker unavailable';
 }
 
 function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
@@ -381,6 +390,10 @@ function ExplorerTree({
 export function ExplorerWorkspaceView() {
   const runtime = useMemo(() => getRuntimeMessageClient(), []);
   const draftRepository = useMemo(() => createExplorerDraftRepository(), []);
+  const pickerBridgeConfig = useMemo(
+    () => resolvePickerBridgeBuildConfig(import.meta.env as PickerBridgeEnv),
+    [],
+  );
   const [scanScope, setScanScope] = useState<'current-window' | 'all-windows'>(
     'current-window',
   );
@@ -391,6 +404,15 @@ export function ExplorerWorkspaceView() {
   const [browserFiles, setBrowserFiles] = useState<CollectorTabRecord[]>([]);
   const [pickerAvailability, setPickerAvailability] =
     useState<FileSelectionAvailability | null>(null);
+  const [pickerSelectionState, setPickerSelectionState] = useState<
+    | 'idle'
+    | 'opening'
+    | 'awaiting-selection'
+    | 'selected'
+    | 'cancelled'
+    | 'expired'
+    | 'failed'
+  >('idle');
   const [resolvedFiles, setResolvedFiles] = useState<
     Record<string, ExplorerResolvedFile | null>
   >({});
@@ -405,21 +427,50 @@ export function ExplorerWorkspaceView() {
   >({});
   const selectedInternalIdsRef = useRef(selectedInternalIds);
   const deferredScanMessage = useDeferredValue(scanMessage);
+  const fileSelectionProvider = useMemo(
+    () =>
+      pickerBridgeConfig.configured
+        ? createPickerBridgeFileSelectionProvider({
+            async getAvailability() {
+              return {
+                message: 'Picker bridge is configured.',
+                reasonCode: 'bridge-configured',
+                status: 'ready',
+              };
+            },
+            async selectFiles() {
+              if (!runtime?.sendMessage) {
+                return {
+                  error: {
+                    code: 'unavailable',
+                    message: 'Background is unavailable.',
+                  },
+                  files: [],
+                  ok: false,
+                };
+              }
+
+              return sendPickerSelectFiles({
+                sendMessage: runtime.sendMessage,
+              });
+            },
+          })
+        : createUnavailableFileSelectionProvider({
+            message:
+              'Picker is unavailable until a compliant companion bridge is configured.',
+            reasonCode: 'picker-bridge-missing',
+            status: 'not-configured',
+          }),
+    [pickerBridgeConfig.configured, runtime],
+  );
 
   useEffect(() => {
     selectedInternalIdsRef.current = selectedInternalIds;
   }, [selectedInternalIds]);
 
   useEffect(() => {
-    const provider = createUnavailableFileSelectionProvider({
-      message:
-        'Picker is unavailable until a compliant companion bridge is configured.',
-      reasonCode: 'picker-bridge-missing',
-      status: 'not-configured',
-    });
-
-    void provider.getAvailability().then(setPickerAvailability);
-  }, []);
+    void fileSelectionProvider.getAvailability().then(setPickerAvailability);
+  }, [fileSelectionProvider]);
 
   useEffect(() => {
     let cancelled = false;
@@ -642,6 +693,58 @@ export function ExplorerWorkspaceView() {
     }
   }
 
+  async function handlePickerSelectFiles() {
+    if (!fileSelectionProvider) {
+      setPickerSelectionState('failed');
+      setScanMessage('Picker is unavailable.');
+      return;
+    }
+
+    setPickerSelectionState('opening');
+    setScanMessage('Opening Picker bridge...');
+
+    try {
+      setPickerSelectionState('awaiting-selection');
+      const selection = await fileSelectionProvider.selectFiles();
+
+      if (!selection.ok) {
+        setPickerSelectionState(
+          selection.error.code === 'cancelled'
+            ? 'cancelled'
+            : selection.error.code === 'expired'
+              ? 'expired'
+              : 'failed',
+        );
+        setScanMessage(selection.error.message);
+        return;
+      }
+
+      const existingFileIds = new Set(
+        browserFiles.flatMap((file) => (file.fileId ? [file.fileId] : [])),
+      );
+      const nextFiles = selection.files
+        .filter((file) => !existingFileIds.has(file.fileId))
+        .map((file, index) =>
+          createPickerCollectorTabRecord(file, browserFiles.length + index + 1),
+        );
+
+      if (nextFiles.length === 0) {
+        setPickerSelectionState('selected');
+        setScanMessage('Picker selection contained only duplicate files.');
+        return;
+      }
+
+      setBrowserFiles((current) => [...current, ...nextFiles]);
+      setPickerSelectionState('selected');
+      setScanMessage(`Added ${nextFiles.length} picked files.`);
+    } catch (error) {
+      setPickerSelectionState('failed');
+      setScanMessage(
+        error instanceof Error ? error.message : 'Picker selection failed.',
+      );
+    }
+  }
+
   async function resolveFile(file: CollectorTabRecord) {
     if (!runtime?.sendMessage) {
       setFileMessages((current) => ({
@@ -660,7 +763,7 @@ export function ExplorerWorkspaceView() {
         {
           fileId: file.fileId ?? file.recordId,
           resourceKey: undefined,
-          source: 'browser-tab',
+          source: file.windowId === 0 ? 'picker' : 'browser-tab',
           sourceUrl: file.sourceUrl,
         },
       );
@@ -1097,13 +1200,26 @@ export function ExplorerWorkspaceView() {
             >
               Scan browser tabs
             </button>
-            <button type="button" disabled>
+            <button
+              type="button"
+              onClick={() => void handlePickerSelectFiles()}
+              disabled={
+                pickerSelectionState === 'opening' ||
+                pickerSelectionState === 'awaiting-selection' ||
+                pickerAvailability?.status !== 'ready'
+              }
+            >
               {fileSelectionProviderLabel}
             </button>
           </div>
         </div>
         <p className="collector-helper-text" role="status" aria-live="polite">
-          {deferredScanMessage ?? 'Select browser tabs to build the file list.'}
+          {deferredScanMessage ??
+            (pickerSelectionState === 'opening'
+              ? 'Opening Picker bridge...'
+              : pickerSelectionState === 'awaiting-selection'
+                ? 'Awaiting Picker selection...'
+                : 'Select browser tabs to build the file list.')}
         </p>
       </section>
 

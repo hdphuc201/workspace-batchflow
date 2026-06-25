@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createPickerCollectorTabRecord,
   createStaticFileSelectionProvider,
   createUnavailableFileSelectionProvider,
   isPickerSupportedDriveKind,
@@ -51,6 +52,23 @@ describe('file selection provider', () => {
       files: [],
       ok: false,
     });
+  });
+
+  it('creates synthetic collector records for picker files', () => {
+    const record = createPickerCollectorTabRecord({
+      fileId: 'doc-1',
+      kind: 'google-docs',
+      name: 'Doc 1',
+      source: 'picker',
+      webViewLink: 'https://docs.google.com/document/d/doc-1/edit',
+    });
+
+    expect(record.fileId).toBe('doc-1');
+    expect(record.sourceUrl).toBe(
+      'https://docs.google.com/document/d/doc-1/edit',
+    );
+    expect(record.fileType).toBe('google-docs');
+    expect(record.recordId).toMatch(/^tab:/);
   });
 
   it('returns static picker files through the provider abstraction', async () => {
