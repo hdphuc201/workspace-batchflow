@@ -350,7 +350,7 @@ describe('ExplorerWorkspaceView', () => {
       }),
     );
 
-    expect(await screen.findByText('Not found')).toBeInTheDocument();
+    expect(await screen.findByText('File not found')).toBeInTheDocument();
     expect(screen.getByText('Sheet metadata unavailable.')).toBeInTheDocument();
     expect(screen.getByText('Child Tab')).toBeInTheDocument();
   });

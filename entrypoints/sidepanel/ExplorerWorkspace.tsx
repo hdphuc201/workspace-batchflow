@@ -83,6 +83,7 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
   state: ExplorerStatus;
   message: string | null;
 } {
+  const resolution = response.resolution ?? null;
   const driveError = response.drive.error as {
     code: string;
     message: string;
@@ -101,11 +102,59 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
     structure: unknown;
   } | null;
 
+  if (resolution) {
+    switch (resolution.status) {
+      case 'authenticated-accessible':
+      case 'public-file':
+        return {
+          state: 'ready',
+          message: resolution.message,
+        };
+      case 'additional-oauth-consent-required':
+        return {
+          state: 'additional-oauth-consent-required',
+          message: resolution.message,
+        };
+      case 'bridge-unavailable':
+        return {
+          state: 'bridge-unavailable',
+          message: resolution.message,
+        };
+      case 'file-not-found':
+        return {
+          state: 'file-not-found',
+          message: resolution.message,
+        };
+      case 'file-not-public':
+        return {
+          state: 'file-not-public',
+          message: resolution.message,
+        };
+      case 'permission-denied':
+        return {
+          state: 'permission-denied',
+          message: resolution.message,
+        };
+      case 'sign-in-required':
+        return {
+          state: 'sign-in-required',
+          message: resolution.message,
+        };
+      case 'unsupported-url':
+        return {
+          state: 'unsupported-url',
+          message: resolution.message,
+        };
+      default:
+        break;
+    }
+  }
+
   if (!response.drive.ok && driveError) {
     switch (driveError.code) {
       case 'authorization-required':
         return {
-          state: 'authorization-required',
+          state: 'sign-in-required',
           message: driveError.message,
         };
       case 'permission-denied':
@@ -114,15 +163,19 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
           message: driveError.message,
         };
       case 'not-found':
-        return { state: 'not-found', message: driveError.message };
+        return { state: 'file-not-found', message: driveError.message };
       case 'rate-limited':
         return {
           state: 'rate-limited',
           message: driveError.message,
         };
       case 'insufficient-scope':
+        return {
+          state: 'additional-oauth-consent-required',
+          message: driveError.message,
+        };
       case 'auth-required':
-        return { state: 'authorization-required', message: driveError.message };
+        return { state: 'sign-in-required', message: driveError.message };
       default:
         return { state: 'failed', message: driveError.message };
     }
@@ -151,7 +204,7 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
         };
       case 'not-found':
         return {
-          state: 'not-found',
+          state: 'file-not-found',
           message: structureResult.error?.message ?? 'Not found.',
         };
       case 'rate-limited':
@@ -162,8 +215,15 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
       case 'authorization-required':
       case 'auth-required':
         return {
-          state: 'authorization-required',
+          state: 'sign-in-required',
           message: structureResult.error?.message ?? 'Authorization required.',
+        };
+      case 'insufficient-scope':
+        return {
+          state: 'additional-oauth-consent-required',
+          message:
+            structureResult.error?.message ??
+            'Additional OAuth consent required.',
         };
       default:
         return {
@@ -321,14 +381,28 @@ function getResolvedActiveInternalId(resolved: ExplorerResolvedFile) {
 
 function statusLabel(state: ExplorerStatus) {
   switch (state) {
+    case 'authenticated-accessible':
+      return 'Authenticated';
+    case 'additional-oauth-consent-required':
+      return 'Additional OAuth consent required';
+    case 'bridge-unavailable':
+      return 'Bridge unavailable';
+    case 'file-not-found':
+      return 'File not found';
+    case 'file-not-public':
+      return 'File not public';
     case 'authorization-required':
       return 'Authorization required';
     case 'not-supported':
       return 'Not supported';
     case 'permission-denied':
       return 'Permission denied';
-    case 'not-found':
-      return 'Not found';
+    case 'public-file':
+      return 'Public file';
+    case 'sign-in-required':
+      return 'Sign in required';
+    case 'unsupported-url':
+      return 'Unsupported URL';
     case 'rate-limited':
       return 'Rate limited';
     case 'failed':
@@ -648,8 +722,17 @@ export function ExplorerWorkspaceView() {
         { scope: scanScope },
       );
 
+      const scannedTabs = normalizeScannedTabs(response.payload.tabs);
+      const supportedTabs = scannedTabs.filter(
+        (tab) =>
+          tab.isWorkspaceUrl &&
+          tab.isSupported &&
+          (tab.fileType === 'google-docs' ||
+            tab.fileType === 'google-sheets' ||
+            tab.fileType === 'google-slides'),
+      );
       const normalizedTabs = deduplicateCollectorTabs(
-        normalizeScannedTabs(response.payload.tabs),
+        supportedTabs,
         'workspace-file',
       );
       const nextRecordIds = new Set(
@@ -685,7 +768,9 @@ export function ExplorerWorkspaceView() {
           ),
         ),
       );
-      setScanMessage(`Loaded ${normalizedTabs.tabs.length} workspace files.`);
+      setScanMessage(
+        `Scanned ${response.payload.tabs.length} tabs. Found ${normalizedTabs.tabs.length} supported Workspace files. Ignored ${scannedTabs.length - supportedTabs.length} unsupported tabs.`,
+      );
     } catch (error) {
       setScanMessage(error instanceof Error ? error.message : 'Scan failed.');
     } finally {
@@ -1167,7 +1252,7 @@ export function ExplorerWorkspaceView() {
   });
 
   return (
-    <section className="explorer-view" aria-label="Explorer">
+    <section className="view-panel" aria-labelledby="Explorer">
       <div className="view-panel__header">
         <p className="eyebrow">Workspace BatchFlow</p>
         <h2>Explorer</h2>
