@@ -129,7 +129,7 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Decision:
   - Use Drive `files.get` with a minimal `fields` mask and `supportsAllDrives=true` for the Phase 4 metadata adapter.
   - Treat browser-tab-discovered file IDs as untrusted for `drive.file` authorization purposes; a visible browser tab is not proof that the Drive API may read that file for this app.
-  - Map initial tab-discovered Drive `404` results to an `authorization-required` state so later UI can prompt for an explicit user-granted selection flow instead of misreporting that the file does not exist.
+  - Reopen the authorization model for browser-tab files instead of treating Picker as the only remediation. Browser tabs must resolve through product-specific read-only Workspace scopes first, then a typed public fallback when appropriate.
   - Keep Sheets `spreadsheets.get` metadata-only with field masks and without grid data by default.
   - Keep Docs tab resolution metadata-first; `includeTabsContent` should stay off unless a later task proves content is necessary.
   - Keep Slides resolution metadata-first and do not fetch thumbnails during the initial resolve.

@@ -1,6 +1,17 @@
 export const GOOGLE_OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/documents.readonly',
+  'https://www.googleapis.com/auth/spreadsheets.readonly',
+  'https://www.googleapis.com/auth/presentations.readonly',
 ] as const;
+
+export const GOOGLE_PRODUCT_RESOLVER_SCOPES = {
+  'google-docs': 'https://www.googleapis.com/auth/documents.readonly',
+  'google-sheets': 'https://www.googleapis.com/auth/spreadsheets.readonly',
+  'google-slides': 'https://www.googleapis.com/auth/presentations.readonly',
+} as const;
+
+export const GOOGLE_PICKER_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
 const PLACEHOLDER_PATTERNS = [/placeholder/i, /example/i, /your/i];
 const GOOGLE_CLIENT_ID_PATTERN =

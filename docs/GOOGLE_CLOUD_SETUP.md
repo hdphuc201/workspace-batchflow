@@ -1,6 +1,6 @@
 # Google Cloud Setup for Workspace BatchFlow
 
-This guide covers the manual Google Cloud setup required for Phase 3 development and later production release preparation.
+This guide covers the manual Google Cloud setup required for the extension OAuth client, the hosted Picker bridge, and later production release preparation.
 
 Checked against official documentation on 2026-06-23:
 
@@ -15,10 +15,10 @@ Checked against official documentation on 2026-06-23:
 
 ## Scope of this guide
 
-- Phase 3 implements Google OAuth and a base Google API client only.
-- Phase 3 does not integrate Google Picker.
-- Phase 3 does not require a backend.
-- Phase 3 must never embed an OAuth client secret in the extension.
+- The extension uses a Chrome Extension OAuth client.
+- The hosted Picker bridge uses a separate Web OAuth client.
+- The extension must never embed an OAuth client secret.
+- The hosted bridge may optionally use a server-only Google API key for public Workspace fallback.
 
 ## Google Cloud project
 
@@ -51,7 +51,7 @@ Enable these APIs in each project:
 - Google Docs API
 - Google Slides API
 
-Do not enable Google Picker API for Phase 3 implementation. You may prepare it later for Phase 4, but it is intentionally out of scope here.
+Enable Google Picker API only for the hosted bridge project that serves the Phase 4 companion flow. Do not assume the extension OAuth client can replace the bridge web client.
 
 ## OAuth consent screen
 
@@ -72,13 +72,13 @@ Additional setup notes:
 
 - Add test users for development if the app is `External` and not yet published.
 - Add authorized domains only when Google Cloud requires them for the consent screen configuration you use.
-- Declare only the OAuth scopes that Phase 3 or current testing actually needs.
+- Declare only the OAuth scopes that the current extension build actually needs.
 - Expect `Publishing status` to remain testing or unverified until your verification path is complete.
 
 Verification implications:
 
 - `drive.file` is currently documented by Google as a recommended non-sensitive scope.
-- Sensitive scopes require additional OAuth app verification.
+- `documents.readonly`, `spreadsheets.readonly`, and `presentations.readonly` are sensitive and require additional OAuth app verification for public release.
 - Restricted scopes require stricter review and may require a security assessment.
 - Public production use should stay on the narrowest documented scope set possible.
 
@@ -147,9 +147,23 @@ Important:
 - `client_secret` must not exist in the extension codebase, manifest, runtime storage, or tests.
 - Do not store access tokens or refresh tokens in `.env.local`.
 
+## Current extension scope set
+
+The extension build now expects:
+
+- `https://www.googleapis.com/auth/drive.file`
+- `https://www.googleapis.com/auth/documents.readonly`
+- `https://www.googleapis.com/auth/spreadsheets.readonly`
+- `https://www.googleapis.com/auth/presentations.readonly`
+
+Why:
+
+- `drive.file` remains for Picker-selected or app-scoped Drive files.
+- The read-only Docs, Sheets, and Slides scopes are required for browser-tab resolution without forcing users to reselect every file through Picker.
+
 ## Manual verification checklist
 
-Use this checklist after Phase 3 implementation is built with a real development OAuth client ID.
+Use this checklist after the extension is built with a real development OAuth client ID.
 
 1. Load the unpacked extension.
 2. Open the side panel and confirm the app renders without Google auth.
@@ -164,6 +178,9 @@ Use this checklist after Phase 3 implementation is built with a real development
 11. Wait for token expiration or simulate token invalidation, then retry.
 12. Reload the side panel and confirm auth state is re-resolved through the background layer.
 13. Restart the browser and confirm the extension can recover by requesting a fresh token instead of relying on stale memory.
+14. Open a private Sheet tab the connected user can access and confirm the extension resolves it without Picker.
+15. Repeat for a Doc tab and a Slides tab.
+16. Re-run consent after a scope change and confirm the new read-only Workspace scopes are granted.
 
 ## Troubleshooting
 
@@ -197,6 +214,7 @@ Use this checklist after Phase 3 implementation is built with a real development
 
 - Confirm the scope is allowed on the OAuth consent screen.
 - Confirm the scope is present in the built manifest when the extension requests it.
+- If the extension was already connected before the scope change, disconnect and reconnect so Chrome requests fresh consent for the added scopes.
 
 ### Unverified app during development
 
@@ -208,11 +226,10 @@ Use this checklist after Phase 3 implementation is built with a real development
 - Re-check whether the signed-in account has access to the Google Workspace files or APIs you are testing.
 - Re-check whether the scope set is sufficient for the exact API call.
 
-## Notes for Phase 4 and later
+## Hosted bridge notes
 
-- Google Picker belongs to Phase 4, not Phase 3.
-- File structure reads for Drive metadata, Sheets, Docs, and Slides belong to Phase 4 adapters, not this setup guide.
 - The hosted Picker bridge described in [PICKER_BRIDGE_DEPLOY.md](/D:/Coding/Phuc-Huynh/workspace-batchflow/docs/PICKER_BRIDGE_DEPLOY.md) requires a separate Web OAuth client, public HTTPS callback origin, and server-only client secret. Do not reuse the Chrome Extension OAuth client for that bridge.
 - The bridge callback URI must be the exact hosted route `https://<bridge-origin>/oauth/callback`.
-- The bridge now expects exact extension-ID allowlisting through `PICKER_ALLOWED_EXTENSION_IDS` and exact bridge host permission generation through `WXT_PICKER_BRIDGE_PUBLIC_URL`.
+- The bridge expects exact extension-ID allowlisting through `PICKER_ALLOWED_EXTENSION_IDS` and exact bridge host permission generation through `WXT_PICKER_BRIDGE_PUBLIC_URL`.
 - For Vercel deployment with shared session storage, provision Upstash Redis and provide `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` to the bridge project only.
+- If public Workspace fallback is enabled, provide `GOOGLE_PUBLIC_API_KEY` to the bridge project only and restrict that key to the exact Google APIs required by the bridge.

@@ -66,6 +66,32 @@ const driveFileSourceSchema = z.enum([
   'unknown',
 ]);
 
+const explorerResolutionModeSchema = z.enum([
+  'authenticated',
+  'picker',
+  'public',
+]);
+
+const explorerResolutionStatusSchema = z.enum([
+  'authenticated-accessible',
+  'additional-oauth-consent-required',
+  'bridge-unavailable',
+  'file-not-found',
+  'file-not-public',
+  'permission-denied',
+  'public-file',
+  'sign-in-required',
+  'unsupported-url',
+]);
+
+const explorerResolutionSchema = z
+  .object({
+    message: z.string().min(1).nullable(),
+    mode: explorerResolutionModeSchema,
+    status: explorerResolutionStatusSchema,
+  })
+  .strict();
+
 const authEmptyPayloadSchema = z.object({}).strict();
 
 export const authStatusRequestSchema = z
@@ -256,6 +282,7 @@ export const explorerResolveFileSuccessResponseSchema = z
           })
           .strict()
           .nullable(),
+        resolution: explorerResolutionSchema.optional(),
       })
       .strict(),
   })
@@ -318,6 +345,7 @@ export type AuthSnapshotResponsePayload = z.infer<
 export type ExplorerResolveFileResponsePayload = z.infer<
   typeof explorerResolveFileSuccessResponseSchema
 >['payload'];
+export type ExplorerResolution = z.infer<typeof explorerResolutionSchema>;
 export type ExplorerResolveFileSuccessResponse = z.infer<
   typeof explorerResolveFileSuccessResponseSchema
 >;

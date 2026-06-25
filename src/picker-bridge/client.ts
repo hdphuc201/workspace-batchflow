@@ -45,6 +45,42 @@ export type PickerBridgeConsumeResponse = {
   status: 'selected';
 };
 
+export type PickerBridgePublicResolveRequest = {
+  fileId: string;
+  kind: 'google-docs' | 'google-sheets' | 'google-slides';
+  sourceUrl?: string;
+};
+
+export type PickerBridgePublicResolveResponse =
+  | {
+      file: {
+        fileId: string;
+        isReadOnly: boolean;
+        kind: 'google-docs' | 'google-sheets' | 'google-slides';
+        title: string;
+        webViewLink: string;
+      };
+      ok: true;
+      resolution: {
+        message: string | null;
+        mode: 'public';
+        status: 'public-file';
+      };
+      structure: unknown;
+    }
+  | {
+      error: {
+        code: string;
+        message: string;
+      };
+      ok: false;
+      resolution: {
+        message: string | null;
+        mode: 'public';
+        status: string;
+      };
+    };
+
 export type PickerBridgeClientDependencies = {
   bridgeUrl: string;
   extensionId: string;
@@ -158,6 +194,24 @@ export function createPickerBridgeClient(
           },
         },
       );
+    },
+
+    async resolvePublicWorkspaceFile(
+      request: PickerBridgePublicResolveRequest,
+    ): Promise<PickerBridgePublicResolveResponse> {
+      const response = await fetchImpl(
+        `${bridgeUrl}/api/public/workspace/resolve`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: `chrome-extension://${dependencies.extensionId}`,
+          },
+          body: JSON.stringify(request),
+        },
+      );
+
+      return parseJsonResponse<PickerBridgePublicResolveResponse>(response);
     },
 
     async waitForSelection(

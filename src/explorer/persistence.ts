@@ -12,16 +12,23 @@ export const EXPLORER_DRAFT_SCHEMA_VERSION = 1;
 const EXPLORER_DRAFT_STORAGE_PREFIX = 'explorerDraft';
 const EXPLORER_SCAN_SCOPES = ['current-window', 'all-windows'] as const;
 const EXPLORER_STATUS_VALUES = [
+  'authenticated-accessible',
+  'additional-oauth-consent-required',
+  'bridge-unavailable',
+  'file-not-found',
+  'file-not-public',
   'unresolved',
   'loading',
   'ready',
   'authorization-required',
+  'sign-in-required',
   'not-supported',
   'permission-denied',
-  'not-found',
+  'public-file',
   'rate-limited',
   'failed',
   'stale',
+  'unsupported-url',
 ] as const;
 
 export type ExplorerStatus = (typeof EXPLORER_STATUS_VALUES)[number];
