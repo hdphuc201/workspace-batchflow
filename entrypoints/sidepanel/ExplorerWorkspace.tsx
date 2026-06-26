@@ -105,9 +105,13 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
   if (resolution) {
     switch (resolution.status) {
       case 'authenticated-accessible':
+        return {
+          state: 'authenticated-accessible',
+          message: resolution.message,
+        };
       case 'public-file':
         return {
-          state: 'ready',
+          state: 'public-file',
           message: resolution.message,
         };
       case 'additional-oauth-consent-required':
@@ -138,6 +142,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
       case 'sign-in-required':
         return {
           state: 'sign-in-required',
+          message: resolution.message,
+        };
+      case 'unsupported-file-type':
+        return {
+          state: 'unsupported-file-type',
           message: resolution.message,
         };
       case 'unsupported-url':
@@ -176,6 +185,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
         };
       case 'auth-required':
         return { state: 'sign-in-required', message: driveError.message };
+      case 'unsupported-file-type':
+        return {
+          state: 'unsupported-file-type',
+          message: driveError.message,
+        };
       default:
         return { state: 'failed', message: driveError.message };
     }
@@ -225,6 +239,13 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
             structureResult.error?.message ??
             'Additional OAuth consent required.',
         };
+      case 'unsupported-file-type':
+        return {
+          state: 'unsupported-file-type',
+          message:
+            structureResult.error?.message ??
+            'This Workspace link points to an Office-format file.',
+        };
       default:
         return {
           state: 'failed',
@@ -234,6 +255,14 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
   }
 
   return { state: 'ready', message: null };
+}
+
+function isReadyExplorerState(state: ExplorerStatus) {
+  return (
+    state === 'ready' ||
+    state === 'authenticated-accessible' ||
+    state === 'public-file'
+  );
 }
 
 function buildDocsNodes(
@@ -382,7 +411,7 @@ function getResolvedActiveInternalId(resolved: ExplorerResolvedFile) {
 function statusLabel(state: ExplorerStatus) {
   switch (state) {
     case 'authenticated-accessible':
-      return 'Authenticated';
+      return 'Ready - authenticated';
     case 'additional-oauth-consent-required':
       return 'Additional OAuth consent required';
     case 'bridge-unavailable':
@@ -398,9 +427,11 @@ function statusLabel(state: ExplorerStatus) {
     case 'permission-denied':
       return 'Permission denied';
     case 'public-file':
-      return 'Public file';
+      return 'Ready - public';
     case 'sign-in-required':
       return 'Sign in required';
+    case 'unsupported-file-type':
+      return 'Office file unsupported';
     case 'unsupported-url':
       return 'Unsupported URL';
     case 'rate-limited':
@@ -890,9 +921,11 @@ export function ExplorerWorkspaceView() {
         (previousSignal.modifiedTime !== nextSignal.modifiedTime ||
           previousSignal.revisionId !== nextSignal.revisionId);
       const nextState: ExplorerStatus =
-        staleResolved && mapped.state === 'ready' ? 'stale' : mapped.state;
+        staleResolved && isReadyExplorerState(mapped.state)
+          ? 'stale'
+          : mapped.state;
       const nextMessage =
-        staleResolved && mapped.state === 'ready'
+        staleResolved && isReadyExplorerState(mapped.state)
           ? 'File changed since the last saved selection.'
           : selectionChanged
             ? 'Some selections were removed because the file structure changed.'

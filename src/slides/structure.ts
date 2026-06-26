@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { parseWorkspaceUrl } from '../collector/url-parser';
 import { createLogger } from '../background/logger';
-import type { DriveMetadataErrorCode } from '../drive/metadata';
 import { GoogleApiClientError, createGoogleApiClient } from '../google/client';
 
 export const SLIDES_STRUCTURE_FIELDS =
@@ -81,6 +80,7 @@ const slidesStructureErrorSchema = z
       'quota-exceeded',
       'network-error',
       'invalid-response',
+      'unsupported-file-type',
     ]),
     correlationId: z.string().min(1),
     message: z.string().min(1),
@@ -138,6 +138,12 @@ function createCorrelationId() {
   return crypto.randomUUID();
 }
 
+function isOfficeFileMessage(message: string) {
+  return /(?:\.docx|\.xlsx|\.pptx|\bword\b|\bexcel\b|\bpowerpoint\b|\boffice\b|openxml|not supported for this presentation|unsupported.*microsoft)/i.test(
+    message,
+  );
+}
+
 function createPresentationWebViewLink(
   presentationId: string,
   slideId?: string,
@@ -173,7 +179,7 @@ function parseActiveSlideId(sourceUrl?: string): string | null {
 }
 
 function createSlidesStructureError(
-  code: DriveMetadataErrorCode,
+  code: SlidesStructureError['code'],
   correlationId: string,
   message: string,
 ): SlidesStructureError {
@@ -246,6 +252,14 @@ function mapSlidesApiError(
         );
       case 'GOOGLE_API_ERROR':
       default:
+        if (isOfficeFileMessage(error.message)) {
+          return createSlidesStructureError(
+            'unsupported-file-type',
+            correlationId,
+            'This Slides link points to an Office-format file. Office files opened in Google editors are not supported in this task.',
+          );
+        }
+
         if (/read.?only|cannot.?modify/i.test(error.message)) {
           return createSlidesStructureError(
             'read-only',

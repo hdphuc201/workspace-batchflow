@@ -13,6 +13,7 @@ export type PublicWorkspaceResolutionStatus =
   | 'file-not-public'
   | 'file-not-found'
   | 'bridge-unavailable'
+  | 'unsupported-file-type'
   | 'unsupported-url';
 
 export type PublicWorkspaceResolution = {
@@ -55,6 +56,15 @@ export type PublicWorkspaceResolveInput = {
   kind: PublicWorkspaceKind;
   sourceUrl?: string;
 };
+
+class PublicWorkspaceApiError extends Error {
+  constructor(
+    readonly code: Exclude<PublicWorkspaceResolutionStatus, 'public-file'>,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 const docsTabApiSchema: z.ZodType<DocsTabApiNode> = z.lazy(() =>
   z
@@ -184,6 +194,28 @@ function createResolution(
     mode: 'public',
     status,
   };
+}
+
+function isOfficeFileMessage(message: string) {
+  return /(?:\.docx|\.xlsx|\.pptx|\bword\b|\bexcel\b|\bpowerpoint\b|\boffice\b|openxml|not supported for this (?:document|spreadsheet|presentation)|unsupported.*microsoft)/i.test(
+    message,
+  );
+}
+
+function extractGoogleErrorMessage(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return null;
+  }
+
+  const maybeError = (payload as { error?: unknown }).error;
+  if (!maybeError || typeof maybeError !== 'object') {
+    return null;
+  }
+
+  const message = (maybeError as { message?: unknown }).message;
+  return typeof message === 'string' && message.trim().length > 0
+    ? message.trim()
+    : null;
 }
 
 function buildPublicUrl(
@@ -471,9 +503,24 @@ async function fetchPublicJson<T>(url: URL): Promise<T> {
 
   const payload = (await response.json()) as T;
   if (!response.ok) {
-    throw new Error(
-      `Public Google API request failed with status ${response.status}.`,
-    );
+    const message =
+      extractGoogleErrorMessage(payload) ??
+      `Public Google API request failed with status ${response.status}.`;
+
+    if (isOfficeFileMessage(message)) {
+      throw new PublicWorkspaceApiError(
+        'unsupported-file-type',
+        'This Workspace link points to an Office-format file. Office files opened in Google editors are not supported in this task.',
+      );
+    }
+    if (response.status === 404) {
+      throw new PublicWorkspaceApiError('file-not-found', message);
+    }
+    if (response.status === 429 || response.status >= 500) {
+      throw new PublicWorkspaceApiError('bridge-unavailable', message);
+    }
+
+    throw new PublicWorkspaceApiError('file-not-public', message);
   }
 
   return payload;
@@ -596,9 +643,12 @@ export async function resolvePublicWorkspaceFile(
         };
     }
   } catch (error) {
+    const status =
+      error instanceof PublicWorkspaceApiError
+        ? error.code
+        : 'bridge-unavailable';
     const message =
       error instanceof Error ? error.message : 'Public file is not accessible.';
-    const status = /404/.test(message) ? 'file-not-found' : 'file-not-public';
     return {
       ok: false,
       error: {

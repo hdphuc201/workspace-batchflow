@@ -81,6 +81,7 @@ const explorerResolutionStatusSchema = z.enum([
   'permission-denied',
   'public-file',
   'sign-in-required',
+  'unsupported-file-type',
   'unsupported-url',
 ]);
 

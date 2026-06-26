@@ -307,6 +307,8 @@ function createExplorerResolution(
 
 function mapBrowserResolutionStatus(errorCode: string) {
   switch (errorCode) {
+    case 'unsupported-file-type':
+      return 'unsupported-file-type';
     case 'insufficient-scope':
       return 'additional-oauth-consent-required';
     case 'auth-required':
@@ -355,6 +357,8 @@ function mapBrowserResolutionStatus(errorCode: string) {
 
 function mapBrowserDriveErrorCode(errorCode: string) {
   switch (errorCode) {
+    case 'unsupported-file-type':
+      return 'invalid-response';
     case 'insufficient-scope':
       return 'insufficient-scope';
     case 'auth-required':
@@ -400,6 +404,8 @@ function mapBrowserDriveErrorCode(errorCode: string) {
 
 function mapBrowserPublicResolutionStatus(errorCode: string) {
   switch (errorCode) {
+    case 'unsupported-file-type':
+      return 'unsupported-file-type';
     case 'bridge-unavailable':
       return 'bridge-unavailable';
     case 'file-not-found':
@@ -420,6 +426,8 @@ function mapBrowserPublicResolutionStatus(errorCode: string) {
 
 function mapBrowserPublicDriveErrorCode(errorCode: string) {
   switch (errorCode) {
+    case 'unsupported-file-type':
+      return 'invalid-response';
     case 'bridge-unavailable':
     case 'invalid-response':
       return 'invalid-response';
@@ -501,6 +509,7 @@ function createDefaultExplorerResolveFileHandler(
         : null;
 
     if (browserKind) {
+      const browserFileId = parsedUrl?.fileId ?? request.payload.fileId;
       const scope = resolveWorkspaceScope(browserKind);
       const authenticated = dependencies.authService
         ? await (async () => {
@@ -529,7 +538,7 @@ function createDefaultExplorerResolveFileHandler(
                   logger: dependencies.logger,
                 }).resolveStructure({
                   file: {
-                    fileId: request.payload.fileId,
+                    fileId: browserFileId,
                     isReadOnly: true,
                   },
                   sourceUrl: request.payload.sourceUrl,
@@ -540,7 +549,7 @@ function createDefaultExplorerResolveFileHandler(
                   logger: dependencies.logger,
                 }).resolveStructure({
                   file: {
-                    fileId: request.payload.fileId,
+                    fileId: browserFileId,
                     isReadOnly: true,
                   },
                   sourceUrl: request.payload.sourceUrl,
@@ -551,7 +560,7 @@ function createDefaultExplorerResolveFileHandler(
                   logger: dependencies.logger,
                 }).resolveStructure({
                   file: {
-                    fileId: request.payload.fileId,
+                    fileId: browserFileId,
                     isReadOnly: true,
                   },
                   sourceUrl: request.payload.sourceUrl,
@@ -564,13 +573,13 @@ function createDefaultExplorerResolveFileHandler(
           drive: {
             error: null,
             metadata: createSyntheticDriveMetadata(
-              request.payload.fileId,
+              browserFileId,
               browserKind,
               request.payload.sourceUrl,
             ),
             ok: true,
             reference: {
-              fileId: request.payload.fileId,
+              fileId: browserFileId,
               source: request.payload.source,
               resourceKey: request.payload.resourceKey,
             },
@@ -601,7 +610,7 @@ function createDefaultExplorerResolveFileHandler(
               extensionId,
               logger: dependencies.logger,
             }).resolvePublicWorkspaceFile({
-              fileId: request.payload.fileId,
+              fileId: browserFileId,
               kind: browserKind,
               sourceUrl: request.payload.sourceUrl,
             })
@@ -612,13 +621,13 @@ function createDefaultExplorerResolveFileHandler(
           drive: {
             error: null,
             metadata: createSyntheticDriveMetadata(
-              request.payload.fileId,
+              browserFileId,
               browserKind,
               request.payload.sourceUrl,
             ),
             ok: true,
             reference: {
-              fileId: request.payload.fileId,
+              fileId: browserFileId,
               source: request.payload.source,
               resourceKey: request.payload.resourceKey,
             },
@@ -639,11 +648,13 @@ function createDefaultExplorerResolveFileHandler(
         ? mapBrowserPublicResolutionStatus(publicResult.error.code)
         : null;
       const resolutionStatus =
-        authStatus && authStatus !== 'sign-in-required'
-          ? authStatus
-          : publicStatus && publicStatus !== 'bridge-unavailable'
-            ? publicStatus
-            : (authStatus ?? publicStatus ?? 'bridge-unavailable');
+        !dependencies.authService && publicStatus === 'file-not-public'
+          ? 'sign-in-required'
+          : authStatus && authStatus !== 'sign-in-required'
+            ? authStatus
+            : publicStatus && publicStatus !== 'bridge-unavailable'
+              ? publicStatus
+              : (authStatus ?? publicStatus ?? 'bridge-unavailable');
       const resolutionMessage =
         authenticated?.error.message ??
         publicResult?.error.message ??
@@ -667,7 +678,7 @@ function createDefaultExplorerResolveFileHandler(
             metadata: null,
             ok: false,
             reference: {
-              fileId: request.payload.fileId,
+              fileId: browserFileId,
               source: request.payload.source,
               resourceKey: request.payload.resourceKey,
             },
@@ -690,7 +701,7 @@ function createDefaultExplorerResolveFileHandler(
           metadata: null,
           ok: false,
           reference: {
-            fileId: request.payload.fileId,
+            fileId: browserFileId,
             source: request.payload.source,
             resourceKey: request.payload.resourceKey,
           },

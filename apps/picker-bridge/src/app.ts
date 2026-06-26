@@ -872,7 +872,16 @@ export function createPickerBridgeApp(
       sourceUrl: body.sourceUrl,
     });
 
-    return jsonResponse(result.ok ? 200 : 404, result);
+    return jsonResponse(
+      result.ok
+        ? 200
+        : result.error.code === 'bridge-unavailable'
+          ? 503
+          : result.error.code === 'unsupported-file-type'
+            ? 422
+            : 404,
+      result,
+    );
   }
 
   async function handlePickerStart(context: RequestContext) {

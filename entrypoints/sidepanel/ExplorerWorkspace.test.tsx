@@ -154,6 +154,11 @@ function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
                   source: 'browser-tab',
                 },
               },
+              resolution: {
+                message: null,
+                mode: 'authenticated',
+                status: 'authenticated-accessible',
+              },
               structure: {
                 error: null,
                 kind: 'google-docs',
@@ -224,6 +229,11 @@ function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
                   source: 'browser-tab',
                 },
               },
+              resolution: {
+                message: 'Sheet metadata unavailable.',
+                mode: 'authenticated',
+                status: 'file-not-found',
+              },
               structure: {
                 error: {
                   code: 'not-found',
@@ -233,6 +243,39 @@ function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
                 ok: false,
                 structure: null,
               },
+            },
+            type: 'explorer/resolve-file',
+          });
+        }
+
+        if (
+          message.type === 'explorer/resolve-file' &&
+          message.payload.fileId === 'slide-1'
+        ) {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              drive: {
+                error: {
+                  code: 'invalid-response',
+                  message:
+                    'This Slides link points to an Office-format file. Office files opened in Google editors are not supported in this task.',
+                },
+                metadata: null,
+                ok: false,
+                reference: {
+                  fileId: 'slide-1',
+                  source: 'browser-tab',
+                },
+              },
+              resolution: {
+                message:
+                  'This Slides link points to an Office-format file. Office files opened in Google editors are not supported in this task.',
+                mode: 'authenticated',
+                status: 'unsupported-file-type',
+              },
+              structure: null,
             },
             type: 'explorer/resolve-file',
           });
@@ -296,6 +339,7 @@ describe('ExplorerWorkspaceView', () => {
 
     expect(await screen.findByText('Child Tab')).toBeInTheDocument();
     expect(screen.getByLabelText('Select Child Tab')).toBeInTheDocument();
+    expect(screen.getByText('Ready - authenticated')).toBeInTheDocument();
 
     expect(
       screen.getByRole('button', { name: 'Copy selected links' }),
@@ -353,6 +397,20 @@ describe('ExplorerWorkspaceView', () => {
     expect(await screen.findByText('File not found')).toBeInTheDocument();
     expect(screen.getByText('Sheet metadata unavailable.')).toBeInTheDocument();
     expect(screen.getByText('Child Tab')).toBeInTheDocument();
+
+    const slideCard = screen
+      .getByText('Slide tab')
+      .closest('.explorer-file-card');
+    expect(slideCard).not.toBeNull();
+    await user.click(
+      within(slideCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
+
+    expect(
+      await screen.findByText('Office file unsupported'),
+    ).toBeInTheDocument();
   });
 
   it('restores draft file selection after a reload', async () => {

@@ -2,11 +2,7 @@ import { z } from 'zod';
 
 import { parseWorkspaceUrl } from '../collector/url-parser';
 import { createLogger } from '../background/logger';
-import {
-  DRIVE_METADATA_ERROR_CODES,
-  type DriveMetadataErrorCode,
-  type DriveResolvedMetadata,
-} from '../drive/metadata';
+import { type DriveResolvedMetadata } from '../drive/metadata';
 import { GoogleApiClientError, createGoogleApiClient } from '../google/client';
 
 const SHEETS_STRUCTURE_FIELDS =
@@ -104,7 +100,19 @@ const sheetsStructureSchema = z
 
 const sheetsStructureErrorSchema = z
   .object({
-    code: z.enum(DRIVE_METADATA_ERROR_CODES),
+    code: z.enum([
+      'auth-required',
+      'authorization-required',
+      'insufficient-scope',
+      'permission-denied',
+      'not-found',
+      'read-only',
+      'rate-limited',
+      'quota-exceeded',
+      'network-error',
+      'invalid-response',
+      'unsupported-file-type',
+    ]),
     correlationId: z.string().min(1),
     message: z.string().min(1),
     retryable: z.boolean(),
@@ -159,6 +167,12 @@ function createCorrelationId() {
   return crypto.randomUUID();
 }
 
+function isOfficeFileMessage(message: string) {
+  return /(?:\.docx|\.xlsx|\.pptx|\bword\b|\bexcel\b|\bpowerpoint\b|\boffice\b|openxml|not supported for this spreadsheet|unsupported.*microsoft)/i.test(
+    message,
+  );
+}
+
 function buildSheetSelectionId(sheetId: number) {
   return `sheet:${sheetId}`;
 }
@@ -190,7 +204,7 @@ function parseActiveSheetId(sourceUrl?: string): number | null {
 }
 
 function createSheetsStructureError(
-  code: DriveMetadataErrorCode,
+  code: SheetsStructureError['code'],
   correlationId: string,
   message: string,
 ): SheetsStructureError {
@@ -263,6 +277,14 @@ function mapSheetsApiError(
         );
       case 'GOOGLE_API_ERROR':
       default:
+        if (isOfficeFileMessage(error.message)) {
+          return createSheetsStructureError(
+            'unsupported-file-type',
+            correlationId,
+            'This Sheets link points to an Office-format file. Office files opened in Google editors are not supported in this task.',
+          );
+        }
+
         return createSheetsStructureError(
           'permission-denied',
           correlationId,

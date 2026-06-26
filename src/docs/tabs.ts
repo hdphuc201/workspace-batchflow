@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { parseWorkspaceUrl } from '../collector/url-parser';
 import { createLogger } from '../background/logger';
-import type { DriveMetadataErrorCode } from '../drive/metadata';
 import { GoogleApiClientError, createGoogleApiClient } from '../google/client';
 
 export const DOCS_TABS_FIELDS = 'documentId,title,tabs';
@@ -80,6 +79,7 @@ const docsStructureErrorSchema = z
       'quota-exceeded',
       'network-error',
       'invalid-response',
+      'unsupported-file-type',
     ]),
     correlationId: z.string().min(1),
     message: z.string().min(1),
@@ -135,6 +135,12 @@ function createCorrelationId() {
   return crypto.randomUUID();
 }
 
+function isOfficeFileMessage(message: string) {
+  return /(?:\.docx|\.xlsx|\.pptx|\bword\b|\bexcel\b|\bpowerpoint\b|\boffice\b|openxml|not supported for this document|unsupported.*microsoft)/i.test(
+    message,
+  );
+}
+
 function createDocsWebViewLink(documentId: string, tabId?: string) {
   const baseUrl = `https://docs.google.com/document/d/${encodeURIComponent(
     documentId,
@@ -167,7 +173,7 @@ function parseActiveTabId(sourceUrl?: string): string | null {
 }
 
 function createDocsStructureError(
-  code: DriveMetadataErrorCode,
+  code: DocsStructureError['code'],
   correlationId: string,
   message: string,
 ): DocsStructureError {
@@ -229,6 +235,14 @@ function mapDocsApiError(error: unknown, correlationId: string): DocsStructureEr
         return createDocsStructureError('auth-required', correlationId, error.message);
       case 'GOOGLE_API_ERROR':
       default:
+        if (isOfficeFileMessage(error.message)) {
+          return createDocsStructureError(
+            'unsupported-file-type',
+            correlationId,
+            'This Docs link points to an Office-format file. Office files opened in Google editors are not supported in this task.',
+          );
+        }
+
         if (/read.?only|cannot.?modify/i.test(error.message)) {
           return createDocsStructureError('read-only', correlationId, error.message);
         }

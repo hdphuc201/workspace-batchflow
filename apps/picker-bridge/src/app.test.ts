@@ -201,6 +201,51 @@ describe('picker bridge app routes', () => {
     expect(JSON.stringify(payload)).not.toContain('public-api-key-123');
   });
 
+  it('classifies Office-format public resolver failures distinctly', async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message:
+              'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+          },
+        }),
+        { status: 403, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const app = createPickerBridgeApp({
+      env: {
+        ...BASE_ENV,
+        GOOGLE_PUBLIC_API_KEY: 'public-api-key-123',
+      },
+    });
+
+    const response = await app.handle(
+      new Request('https://picker.example.com/api/public/workspace/resolve', {
+        method: 'POST',
+        headers: {
+          origin: 'chrome-extension://ext-123',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          fileId: 'sheet-office',
+          kind: 'google-sheets',
+          sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-office/edit',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      error: {
+        code: 'unsupported-file-type',
+      },
+    });
+  });
+
   it('builds a valid start redirect and completes callback/status/consume flow', async () => {
     const fetchImpl = createFetchMock();
     const app = createPickerBridgeApp({

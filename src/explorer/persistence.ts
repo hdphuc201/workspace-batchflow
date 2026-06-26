@@ -28,6 +28,7 @@ const EXPLORER_STATUS_VALUES = [
   'rate-limited',
   'failed',
   'stale',
+  'unsupported-file-type',
   'unsupported-url',
 ] as const;
 

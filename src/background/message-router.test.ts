@@ -14,9 +14,51 @@ function createLoggerSpy(): Logger {
   };
 }
 
-function createRuntime(): Pick<RuntimeApi, 'getManifest'> {
+function createRuntime(
+  overrides: Partial<Pick<RuntimeApi, 'getManifest' | 'id' | 'lastError'>> = {},
+): Pick<RuntimeApi, 'getManifest' | 'id' | 'lastError'> {
   return {
     getManifest: () => ({ version: '0.0.0' }),
+    id: 'ext-123',
+    lastError: null,
+    ...overrides,
+  };
+}
+
+function createAuthService(
+  overrides: Partial<
+    NonNullable<
+      Parameters<typeof createBackgroundMessageRouter>[0]['authService']
+    >
+  > = {},
+): NonNullable<
+  Parameters<typeof createBackgroundMessageRouter>[0]['authService']
+> {
+  const snapshot = {
+    configured: true,
+    status: 'connected' as const,
+    scopes: ['https://www.googleapis.com/auth/drive.file'],
+    grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+    canConnect: false,
+    canDisconnect: true,
+    canRetry: false,
+    error: null,
+  };
+
+  return {
+    getStatus: vi.fn(async () => snapshot),
+    connect: vi.fn(async () => snapshot),
+    disconnect: vi.fn(async () => ({
+      ...snapshot,
+      canConnect: true,
+      canDisconnect: false,
+      grantedScopes: [],
+      status: 'disconnected' as const,
+    })),
+    retry: vi.fn(async () => snapshot),
+    getAccessToken: vi.fn(async () => ({ token: 'access-token-123' })),
+    invalidateToken: vi.fn(async () => undefined),
+    ...overrides,
   };
 }
 
@@ -221,6 +263,130 @@ describe('background message router', () => {
     expect(JSON.stringify(response)).not.toContain('token');
   });
 
+  it.each([
+    {
+      description: 'private Docs links through the authenticated resolver',
+      expectedScope: 'https://www.googleapis.com/auth/documents.readonly',
+      fileId: 'doc-private',
+      payload: {
+        documentId: 'doc-private',
+        tabs: [{ childTabs: [], tabId: 'tab-1', title: 'Overview' }],
+        title: 'Private Doc',
+      },
+      sourceUrl:
+        'https://docs.google.com/document/d/doc-private/edit?tab=tab-1',
+    },
+    {
+      description:
+        'directly shared Docs links through the authenticated resolver',
+      expectedScope: 'https://www.googleapis.com/auth/documents.readonly',
+      fileId: 'doc-shared',
+      payload: {
+        documentId: 'doc-shared',
+        tabs: [{ childTabs: [], tabId: 'tab-1', title: 'Shared tab' }],
+        title: 'Shared Doc',
+      },
+      sourceUrl: 'https://docs.google.com/document/d/doc-shared/edit?tab=tab-1',
+    },
+    {
+      description: 'private Sheets links through the authenticated resolver',
+      expectedScope: 'https://www.googleapis.com/auth/spreadsheets.readonly',
+      fileId: 'sheet-private',
+      payload: {
+        namedRanges: [],
+        properties: { title: 'Private Sheet' },
+        sheets: [
+          {
+            properties: {
+              gridProperties: { columnCount: 8, rowCount: 20 },
+              hidden: false,
+              index: 0,
+              sheetId: 100,
+              sheetType: 'GRID',
+              title: 'Sheet One',
+            },
+          },
+        ],
+        spreadsheetId: 'sheet-private',
+      },
+      sourceUrl:
+        'https://docs.google.com/spreadsheets/d/sheet-private/edit#gid=100',
+    },
+    {
+      description: 'private Slides links through the authenticated resolver',
+      expectedScope: 'https://www.googleapis.com/auth/presentations.readonly',
+      fileId: 'slide-private',
+      payload: {
+        presentationId: 'slide-private',
+        slides: [{ notesPage: {}, objectId: 'slide-a', slideProperties: {} }],
+        title: 'Private Slides',
+      },
+      sourceUrl:
+        'https://docs.google.com/presentation/d/slide-private/edit#slide=id.slide-a',
+    },
+  ])(
+    'resolves $description',
+    async ({ expectedScope, fileId, payload, sourceUrl }) => {
+      const fetchMock = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          expect(init?.headers).toMatchObject({
+            Authorization: 'Bearer access-token-123',
+          });
+
+          return new Response(JSON.stringify(payload), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      );
+      const getAccessToken = vi.fn(async () => ({ token: 'access-token-123' }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const router = createBackgroundMessageRouter({
+        authService: createAuthService({
+          getAccessToken,
+          invalidateToken: vi.fn(async () => undefined),
+        }),
+        logger: createLoggerSpy(),
+        runtime: createRuntime(),
+      });
+
+      const response = await router({
+        requestId: `request-${fileId}`,
+        type: 'explorer/resolve-file',
+        payload: {
+          fileId,
+          source: 'browser-tab',
+          sourceUrl,
+        },
+      });
+
+      expect(response).toMatchObject({
+        ok: true,
+        payload: {
+          drive: {
+            metadata: {
+              fileId,
+              isReadOnly: true,
+            },
+            ok: true,
+          },
+          resolution: {
+            mode: 'authenticated',
+            status: 'authenticated-accessible',
+          },
+        },
+        type: 'explorer/resolve-file',
+      });
+      expect(getAccessToken).toHaveBeenCalledWith({
+        interactive: false,
+        invalidateCachedToken: false,
+        scopes: [expectedScope],
+      });
+      expect(JSON.stringify(response)).not.toContain('access-token-123');
+    },
+  );
+
   it('resolves browser-tab Workspace files through the public bridge when OAuth is unavailable', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       expect(String(input)).toBe(
@@ -304,6 +470,233 @@ describe('background message router', () => {
       },
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back from authenticated failure to public success for browser links', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://bridge.example/api/public/workspace/resolve') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            file: {
+              fileId: 'sheet-public',
+              isReadOnly: true,
+              kind: 'google-sheets',
+              title: 'Public Sheet',
+              webViewLink:
+                'https://docs.google.com/spreadsheets/d/sheet-public/edit',
+            },
+            resolution: {
+              mode: 'public',
+              status: 'public-file',
+              message: null,
+            },
+            structure: {
+              activeSheetId: 100,
+              isReadOnly: true,
+              namedRanges: [],
+              sheets: [],
+              spreadsheetId: 'sheet-public',
+              title: 'Public Sheet',
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          error: { errors: [{ reason: 'notFound' }], message: 'Not found.' },
+        }),
+        { status: 404, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      authService: createAuthService({
+        getAccessToken: vi.fn(async () => ({ token: 'access-token-123' })),
+        invalidateToken: vi.fn(async () => undefined),
+      }),
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
+      runtime: createRuntime(),
+    });
+
+    const response = await router({
+      requestId: 'request-fallback-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'sheet-public',
+        source: 'browser-tab',
+        sourceUrl:
+          'https://docs.google.com/spreadsheets/d/sheet-public/edit#gid=100',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        resolution: {
+          mode: 'public',
+          status: 'public-file',
+        },
+      },
+    });
+  });
+
+  it('returns permission denied when the connected account cannot access a private file', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://bridge.example/api/public/workspace/resolve') {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: 'file-not-public',
+              message: 'File is not public.',
+            },
+            resolution: {
+              mode: 'public',
+              status: 'file-not-public',
+              message: 'File is not public.',
+            },
+          }),
+          { status: 404, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          error: {
+            errors: [{ reason: 'forbidden' }],
+            message: 'The caller does not have permission.',
+          },
+        }),
+        { status: 403, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      authService: createAuthService({
+        getAccessToken: vi.fn(async () => ({ token: 'access-token-123' })),
+        invalidateToken: vi.fn(async () => undefined),
+      }),
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
+      runtime: createRuntime(),
+    });
+
+    const response = await router({
+      requestId: 'request-private-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'doc-private',
+        source: 'browser-tab',
+        sourceUrl: 'https://docs.google.com/document/d/doc-private/edit',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        resolution: {
+          status: 'permission-denied',
+        },
+      },
+    });
+  });
+
+  it('returns sign-in required when a browser link is private and only public resolution is available', async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: {
+            code: 'file-not-public',
+            message: 'File is not public.',
+          },
+          resolution: {
+            mode: 'public',
+            status: 'file-not-public',
+            message: 'File is not public.',
+          },
+        }),
+        { status: 404, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
+      runtime: createRuntime(),
+    });
+
+    const response = await router({
+      requestId: 'request-private-unauth-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'doc-private',
+        source: 'browser-tab',
+        sourceUrl: 'https://docs.google.com/document/d/doc-private/edit',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        resolution: {
+          status: 'sign-in-required',
+        },
+      },
+    });
+  });
+
+  it('classifies Office-format browser links without treating them as permission denied', async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          error: {
+            errors: [{ reason: 'forbidden' }],
+            message:
+              'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+          },
+        }),
+        { status: 403, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      authService: createAuthService({
+        getAccessToken: vi.fn(async () => ({ token: 'access-token-123' })),
+        invalidateToken: vi.fn(async () => undefined),
+      }),
+      logger: createLoggerSpy(),
+      runtime: createRuntime(),
+    });
+
+    const response = await router({
+      requestId: 'request-office-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'sheet-office',
+        source: 'browser-tab',
+        sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-office/edit',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        resolution: {
+          status: 'unsupported-file-type',
+        },
+      },
+    });
   });
 
   it('serializes auth connect failures with stable error codes', async () => {
