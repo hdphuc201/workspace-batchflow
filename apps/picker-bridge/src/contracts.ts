@@ -2,6 +2,9 @@ export const PICKER_ALLOWED_MIME_TYPES = [
   'application/vnd.google-apps.document',
   'application/vnd.google-apps.presentation',
   'application/vnd.google-apps.spreadsheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const;
 
 export const PICKER_BRIDGE_SESSION_STATUSES = [
@@ -20,7 +23,13 @@ export type PickerBridgeSessionStatus =
 
 export type PickerSelectedFile = {
   fileId: string;
-  kind: 'google-docs' | 'google-sheets' | 'google-slides';
+  kind:
+    | 'google-docs'
+    | 'google-sheets'
+    | 'google-slides'
+    | 'office-docx'
+    | 'office-pptx'
+    | 'office-xlsx';
   name?: string;
   resourceKey?: string;
   source: 'picker';

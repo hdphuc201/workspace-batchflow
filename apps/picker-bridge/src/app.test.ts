@@ -202,15 +202,34 @@ describe('picker bridge app routes', () => {
   });
 
   it('classifies Office-format public resolver failures distinctly', async () => {
-    const fetchMock = vi.fn(async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('sheets.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message:
+                'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+            },
+          }),
+          { status: 403, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('alt=media')) {
+        return new Response('not-a-zip', { status: 200 });
+      }
+
       return new Response(
         JSON.stringify({
-          error: {
-            message:
-              'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
-          },
+          capabilities: { canDownload: true },
+          id: 'sheet-office',
+          mimeType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          name: 'Workbook.xlsx',
+          size: '1024',
+          webViewLink: 'https://drive.google.com/file/d/sheet-office/view',
         }),
-        { status: 403, headers: { 'content-type': 'application/json' } },
+        { status: 200, headers: { 'content-type': 'application/json' } },
       );
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -241,7 +260,7 @@ describe('picker bridge app routes', () => {
     await expect(response.json()).resolves.toMatchObject({
       ok: false,
       error: {
-        code: 'unsupported-file-type',
+        code: 'unsupported-or-corrupted-office-file',
       },
     });
   });

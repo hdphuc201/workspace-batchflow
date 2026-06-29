@@ -1,19 +1,33 @@
 import { z } from 'zod';
 
+import {
+  type OfficeFileKind,
+  type OfficeStructure,
+  mapOfficeMimeTypeToKind,
+  parseOfficeStructure,
+} from './office';
+
 export const PUBLIC_WORKSPACE_KINDS = [
   'google-docs',
   'google-sheets',
   'google-slides',
+  'office-docx',
+  'office-pptx',
+  'office-xlsx',
 ] as const;
 
 export type PublicWorkspaceKind = (typeof PUBLIC_WORKSPACE_KINDS)[number];
 
 export type PublicWorkspaceResolutionStatus =
   | 'public-file'
+  | 'office-public'
   | 'file-not-public'
   | 'file-not-found'
   | 'bridge-unavailable'
+  | 'download-disabled'
+  | 'office-file-too-large'
   | 'unsupported-file-type'
+  | 'unsupported-or-corrupted-office-file'
   | 'unsupported-url';
 
 export type PublicWorkspaceResolution = {
@@ -65,6 +79,12 @@ class PublicWorkspaceApiError extends Error {
     super(message);
   }
 }
+
+const PUBLIC_OFFICE_DOWNLOAD_TIMEOUT_MS = 10000;
+const PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+const PUBLIC_OFFICE_MAX_ZIP_ENTRY_COUNT = 200;
+const PUBLIC_OFFICE_MAX_ENTRY_UNCOMPRESSED_BYTES = 4 * 1024 * 1024;
+const PUBLIC_OFFICE_MAX_TOTAL_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
 
 const docsTabApiSchema: z.ZodType<DocsTabApiNode> = z.lazy(() =>
   z
@@ -166,6 +186,22 @@ const slidesApiSchema = z
   })
   .passthrough();
 
+const drivePublicFileSchema = z
+  .object({
+    capabilities: z
+      .object({
+        canDownload: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
+    id: z.string().min(1),
+    mimeType: z.string().min(1),
+    name: z.string().min(1),
+    size: z.string().regex(/^\d+$/).optional(),
+    webViewLink: z.string().url().optional(),
+  })
+  .strict();
+
 type DocsTabApiNode = {
   childTabs?: readonly DocsTabApiNode[] | undefined;
   tabId: string;
@@ -222,6 +258,7 @@ function buildPublicUrl(
   apiKey: string,
   host:
     | 'docs.googleapis.com'
+    | 'www.googleapis.com'
     | 'sheets.googleapis.com'
     | 'slides.googleapis.com',
   path: string,
@@ -234,6 +271,8 @@ function buildPublicUrl(
   url.searchParams.set('key', apiKey);
   return url;
 }
+
+
 
 function normalizeTitle(title: string | undefined, fallback: string) {
   const trimmed = title?.trim();
@@ -499,6 +538,7 @@ async function fetchPublicJson<T>(url: URL): Promise<T> {
     headers: {
       accept: 'application/json',
     },
+    signal: AbortSignal.timeout(PUBLIC_OFFICE_DOWNLOAD_TIMEOUT_MS),
   });
 
   const payload = (await response.json()) as T;
@@ -526,6 +566,127 @@ async function fetchPublicJson<T>(url: URL): Promise<T> {
   return payload;
 }
 
+async function fetchPublicBinary(url: URL): Promise<Uint8Array> {
+  const response = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(PUBLIC_OFFICE_DOWNLOAD_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as unknown;
+    const message =
+      extractGoogleErrorMessage(payload) ??
+      `Public Google API request failed with status ${response.status}.`;
+    if (response.status === 404) {
+      throw new PublicWorkspaceApiError('file-not-found', message);
+    }
+    if (response.status === 429 || response.status >= 500) {
+      throw new PublicWorkspaceApiError('bridge-unavailable', message);
+    }
+    throw new PublicWorkspaceApiError('file-not-public', message);
+  }
+
+  const buffer = new Uint8Array(await response.arrayBuffer());
+  return buffer;
+}
+
+async function resolvePublicOfficeFile(
+  input: PublicWorkspaceResolveInput,
+  fallbackKind: OfficeFileKind,
+): Promise<PublicWorkspaceResolveResult> {
+  const metadata = drivePublicFileSchema.parse(
+    await fetchPublicJson(
+      buildPublicUrl(
+        input.apiKey!.trim(),
+        'www.googleapis.com',
+        `/drive/v3/files/${encodeURIComponent(input.fileId)}`,
+        {
+          fields: 'id,name,mimeType,size,webViewLink,capabilities(canDownload)',
+          supportsAllDrives: 'true',
+        },
+      ),
+    ),
+  );
+  const officeKind = mapOfficeMimeTypeToKind(metadata.mimeType);
+  if (!officeKind || officeKind !== fallbackKind) {
+    throw new PublicWorkspaceApiError(
+      'unsupported-file-type',
+      'This Google editor link does not point to a supported Office file.',
+    );
+  }
+  if (!metadata.capabilities?.canDownload) {
+    throw new PublicWorkspaceApiError(
+      'download-disabled',
+      'Download is disabled for this Office file.',
+    );
+  }
+  if (
+    metadata.size &&
+    Number(metadata.size) > PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES
+  ) {
+    throw new PublicWorkspaceApiError(
+      'office-file-too-large',
+      `Office files larger than ${PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES} bytes are not supported.`,
+    );
+  }
+
+  const binary = await fetchPublicBinary(
+    buildPublicUrl(
+      input.apiKey!.trim(),
+      'www.googleapis.com',
+      `/drive/v3/files/${encodeURIComponent(input.fileId)}`,
+      {
+        alt: 'media',
+        supportsAllDrives: 'true',
+      },
+    ),
+  );
+  if (binary.byteLength > PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES) {
+    throw new PublicWorkspaceApiError(
+      'office-file-too-large',
+      `Office files larger than ${PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES} bytes are not supported.`,
+    );
+  }
+
+  let structure: OfficeStructure;
+  try {
+    structure = await parseOfficeStructure(
+      {
+        fileId: metadata.id,
+        kind: officeKind,
+        name: metadata.name,
+        webViewLink: metadata.webViewLink ?? null,
+      },
+      binary,
+      {
+        maxEntryUncompressedBytes: PUBLIC_OFFICE_MAX_ENTRY_UNCOMPRESSED_BYTES,
+        maxTotalUncompressedBytes: PUBLIC_OFFICE_MAX_TOTAL_UNCOMPRESSED_BYTES,
+        maxZipEntryCount: PUBLIC_OFFICE_MAX_ZIP_ENTRY_COUNT,
+      },
+    );
+  } catch (error) {
+    throw new PublicWorkspaceApiError(
+      'unsupported-or-corrupted-office-file',
+      error instanceof Error
+        ? error.message
+        : 'Office file structure could not be parsed.',
+    );
+  }
+
+  return {
+    file: {
+      fileId: metadata.id,
+      isReadOnly: true,
+      kind: officeKind,
+      title: metadata.name,
+      webViewLink:
+        metadata.webViewLink ??
+        `https://drive.google.com/file/d/${encodeURIComponent(metadata.id)}/view`,
+    },
+    ok: true,
+    resolution: createResolution('office-public', null),
+    structure,
+  };
+}
+
 export async function resolvePublicWorkspaceFile(
   input: PublicWorkspaceResolveInput,
 ): Promise<PublicWorkspaceResolveResult> {
@@ -546,88 +707,123 @@ export async function resolvePublicWorkspaceFile(
   try {
     switch (input.kind) {
       case 'google-docs': {
-        const payload = await fetchPublicJson<
-          z.infer<typeof docsDocumentApiSchema>
-        >(
-          buildPublicUrl(
-            input.apiKey,
-            'docs.googleapis.com',
-            `/v1/documents/${encodeURIComponent(input.fileId)}`,
-            {
-              fields: 'documentId,tabs,title',
-              includeTabsContent: 'true',
+        try {
+          const payload = await fetchPublicJson<
+            z.infer<typeof docsDocumentApiSchema>
+          >(
+            buildPublicUrl(
+              input.apiKey,
+              'docs.googleapis.com',
+              `/v1/documents/${encodeURIComponent(input.fileId)}`,
+              {
+                fields: 'documentId,tabs,title',
+                includeTabsContent: 'true',
+              },
+            ),
+          );
+          const parsed = docsDocumentApiSchema.parse(payload);
+          return {
+            file: {
+              fileId: parsed.documentId,
+              isReadOnly: true,
+              kind: 'google-docs',
+              title: normalizeTitle(parsed.title, 'Untitled document'),
+              webViewLink: createDocsWebViewLink(parsed.documentId),
             },
-          ),
-        );
-        const parsed = docsDocumentApiSchema.parse(payload);
-        return {
-          file: {
-            fileId: parsed.documentId,
-            isReadOnly: true,
-            kind: 'google-docs',
-            title: normalizeTitle(parsed.title, 'Untitled document'),
-            webViewLink: createDocsWebViewLink(parsed.documentId),
-          },
-          ok: true,
-          resolution: createResolution('public-file', null),
-          structure: createDocsStructure(parsed, input.sourceUrl),
-        };
+            ok: true,
+            resolution: createResolution('public-file', null),
+            structure: createDocsStructure(parsed, input.sourceUrl),
+          };
+        } catch (error) {
+          if (
+            error instanceof PublicWorkspaceApiError &&
+            error.code === 'unsupported-file-type'
+          ) {
+            return await resolvePublicOfficeFile(input, 'office-docx');
+          }
+          throw error;
+        }
       }
       case 'google-sheets': {
-        const payload = await fetchPublicJson<
-          z.infer<typeof spreadsheetApiSchema>
-        >(
-          buildPublicUrl(
-            input.apiKey,
-            'sheets.googleapis.com',
-            `/v4/spreadsheets/${encodeURIComponent(input.fileId)}`,
-            {
-              fields:
-                'spreadsheetId,properties(title),sheets(properties(sheetId,title,index,hidden,sheetType,gridProperties(rowCount,columnCount))),namedRanges(namedRangeId,name,range(sheetId))',
+        try {
+          const payload = await fetchPublicJson<
+            z.infer<typeof spreadsheetApiSchema>
+          >(
+            buildPublicUrl(
+              input.apiKey,
+              'sheets.googleapis.com',
+              `/v4/spreadsheets/${encodeURIComponent(input.fileId)}`,
+              {
+                fields:
+                  'spreadsheetId,properties(title),sheets(properties(sheetId,title,index,hidden,sheetType,gridProperties(rowCount,columnCount))),namedRanges(namedRangeId,name,range(sheetId))',
+              },
+            ),
+          );
+          const parsed = spreadsheetApiSchema.parse(payload);
+          return {
+            file: {
+              fileId: parsed.spreadsheetId,
+              isReadOnly: true,
+              kind: 'google-sheets',
+              title: parsed.properties.title,
+              webViewLink: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+                parsed.spreadsheetId,
+              )}/edit`,
             },
-          ),
-        );
-        const parsed = spreadsheetApiSchema.parse(payload);
-        return {
-          file: {
-            fileId: parsed.spreadsheetId,
-            isReadOnly: true,
-            kind: 'google-sheets',
-            title: parsed.properties.title,
-            webViewLink: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
-              parsed.spreadsheetId,
-            )}/edit`,
-          },
-          ok: true,
-          resolution: createResolution('public-file', null),
-          structure: createSheetsStructure(parsed, input.sourceUrl),
-        };
+            ok: true,
+            resolution: createResolution('public-file', null),
+            structure: createSheetsStructure(parsed, input.sourceUrl),
+          };
+        } catch (error) {
+          if (
+            error instanceof PublicWorkspaceApiError &&
+            error.code === 'unsupported-file-type'
+          ) {
+            return await resolvePublicOfficeFile(input, 'office-xlsx');
+          }
+          throw error;
+        }
       }
       case 'google-slides': {
-        const payload = await fetchPublicJson<z.infer<typeof slidesApiSchema>>(
-          buildPublicUrl(
-            input.apiKey,
-            'slides.googleapis.com',
-            `/v1/presentations/${encodeURIComponent(input.fileId)}`,
-            {
-              fields:
-                'presentationId,title,slides(objectId,slideProperties,notesPage)',
+        try {
+          const payload = await fetchPublicJson<z.infer<typeof slidesApiSchema>>(
+            buildPublicUrl(
+              input.apiKey,
+              'slides.googleapis.com',
+              `/v1/presentations/${encodeURIComponent(input.fileId)}`,
+              {
+                fields:
+                  'presentationId,title,slides(objectId,slideProperties,notesPage)',
+              },
+            ),
+          );
+          const parsed = slidesApiSchema.parse(payload);
+          return {
+            file: {
+              fileId: parsed.presentationId,
+              isReadOnly: true,
+              kind: 'google-slides',
+              title: normalizeTitle(parsed.title, 'Untitled presentation'),
+              webViewLink: createPresentationWebViewLink(parsed.presentationId),
             },
-          ),
-        );
-        const parsed = slidesApiSchema.parse(payload);
-        return {
-          file: {
-            fileId: parsed.presentationId,
-            isReadOnly: true,
-            kind: 'google-slides',
-            title: normalizeTitle(parsed.title, 'Untitled presentation'),
-            webViewLink: createPresentationWebViewLink(parsed.presentationId),
-          },
-          ok: true,
-          resolution: createResolution('public-file', null),
-          structure: createSlidesStructure(parsed, input.sourceUrl),
-        };
+            ok: true,
+            resolution: createResolution('public-file', null),
+            structure: createSlidesStructure(parsed, input.sourceUrl),
+          };
+        } catch (error) {
+          if (
+            error instanceof PublicWorkspaceApiError &&
+            error.code === 'unsupported-file-type'
+          ) {
+            return await resolvePublicOfficeFile(input, 'office-pptx');
+          }
+          throw error;
+        }
+      }
+      case 'office-docx':
+      case 'office-pptx':
+      case 'office-xlsx': {
+        return await resolvePublicOfficeFile(input, input.kind);
       }
       default:
         return {

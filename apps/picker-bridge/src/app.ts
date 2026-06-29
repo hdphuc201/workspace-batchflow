@@ -373,6 +373,9 @@ function normalizePublicResolveInput(value: unknown): {
 
   if (
     kind !== 'google-docs' &&
+    kind !== 'office-docx' &&
+    kind !== 'office-pptx' &&
+    kind !== 'office-xlsx' &&
     kind !== 'google-sheets' &&
     kind !== 'google-slides'
   ) {
@@ -394,6 +397,12 @@ function mapDriveFileKind(mimeType: PickerAllowedMimeType) {
       return 'google-slides';
     case 'application/vnd.google-apps.spreadsheet':
       return 'google-sheets';
+    case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      return 'office-docx';
+    case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+      return 'office-pptx';
+    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+      return 'office-xlsx';
   }
 }
 
@@ -877,7 +886,12 @@ export function createPickerBridgeApp(
         ? 200
         : result.error.code === 'bridge-unavailable'
           ? 503
+          : result.error.code === 'office-file-too-large'
+            ? 413
+            : result.error.code === 'download-disabled'
+              ? 403
           : result.error.code === 'unsupported-file-type'
+            || result.error.code === 'unsupported-or-corrupted-office-file'
             ? 422
             : 404,
       result,
