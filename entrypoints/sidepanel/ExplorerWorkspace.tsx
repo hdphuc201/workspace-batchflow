@@ -97,7 +97,14 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
   } | null;
   const structureResult = response.structure as {
     error: { code: string; message: string } | null;
-    kind: 'google-docs' | 'google-sheets' | 'google-slides' | null;
+    kind:
+      | 'google-docs'
+      | 'google-sheets'
+      | 'google-slides'
+      | 'office-docx'
+      | 'office-pptx'
+      | 'office-xlsx'
+      | null;
     ok: boolean;
     structure: unknown;
   } | null;
@@ -109,9 +116,34 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
           state: 'authenticated-accessible',
           message: resolution.message,
         };
+      case 'download-disabled':
+        return {
+          state: 'download-disabled',
+          message: resolution.message,
+        };
       case 'public-file':
         return {
           state: 'public-file',
+          message: resolution.message,
+        };
+      case 'office-authorization-required':
+        return {
+          state: 'office-authorization-required',
+          message: resolution.message,
+        };
+      case 'office-authorized':
+        return {
+          state: 'office-authorized',
+          message: resolution.message,
+        };
+      case 'office-file-too-large':
+        return {
+          state: 'office-file-too-large',
+          message: resolution.message,
+        };
+      case 'office-public':
+        return {
+          state: 'office-public',
           message: resolution.message,
         };
       case 'additional-oauth-consent-required':
@@ -149,6 +181,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
           state: 'unsupported-file-type',
           message: resolution.message,
         };
+      case 'unsupported-or-corrupted-office-file':
+        return {
+          state: 'unsupported-or-corrupted-office-file',
+          message: resolution.message,
+        };
       case 'unsupported-url':
         return {
           state: 'unsupported-url',
@@ -171,6 +208,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
           state: 'permission-denied',
           message: driveError.message,
         };
+      case 'download-disabled':
+        return {
+          state: 'download-disabled',
+          message: driveError.message,
+        };
       case 'not-found':
         return { state: 'file-not-found', message: driveError.message };
       case 'rate-limited':
@@ -188,6 +230,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
       case 'unsupported-file-type':
         return {
           state: 'unsupported-file-type',
+          message: driveError.message,
+        };
+      case 'unsupported-or-corrupted-office-file':
+        return {
+          state: 'unsupported-or-corrupted-office-file',
           message: driveError.message,
         };
       default:
@@ -246,6 +293,26 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
             structureResult.error?.message ??
             'This Workspace link points to an Office-format file.',
         };
+      case 'download-disabled':
+        return {
+          state: 'download-disabled',
+          message:
+            structureResult.error?.message ??
+            'Download is disabled for this Office file.',
+        };
+      case 'office-file-too-large':
+        return {
+          state: 'office-file-too-large',
+          message:
+            structureResult.error?.message ?? 'Office file is too large.',
+        };
+      case 'unsupported-or-corrupted-office-file':
+        return {
+          state: 'unsupported-or-corrupted-office-file',
+          message:
+            structureResult.error?.message ??
+            'Office file is unsupported or corrupted.',
+        };
       default:
         return {
           state: 'failed',
@@ -261,7 +328,9 @@ function isReadyExplorerState(state: ExplorerStatus) {
   return (
     state === 'ready' ||
     state === 'authenticated-accessible' ||
-    state === 'public-file'
+    state === 'public-file' ||
+    state === 'office-authorized' ||
+    state === 'office-public'
   );
 }
 
@@ -326,6 +395,59 @@ function buildSlidesNodes(
     badge: slide.hasNotes ? 'Notes' : slide.isActive ? 'Active' : undefined,
     id: slide.id,
     isActive: slide.isActive,
+    label: slide.title,
+    link: slide.webViewLink,
+    selected: selectedIds.has(slide.id),
+  }));
+}
+
+function buildOfficeOutlineNodes(
+  outline: readonly any[],
+  selectedIds: Set<string>,
+): ExplorerTreeNode[] {
+  return outline.map((node) => ({
+    badge:
+      node.kind === 'bookmark'
+        ? 'Bookmark'
+        : node.kind === 'section'
+          ? 'Section'
+          : `H${node.level}`,
+    children: buildOfficeOutlineNodes(node.children ?? [], selectedIds),
+    id: node.id,
+    label: node.title,
+    link: node.webViewLink,
+    selected: selectedIds.has(node.id),
+  }));
+}
+
+function buildOfficeWorksheetNodes(
+  result: any,
+  selectedIds: Set<string>,
+): ExplorerTreeNode[] {
+  if (!result.ok) {
+    return [];
+  }
+
+  return (result.structure.worksheets ?? []).map((worksheet: any) => ({
+    badge: worksheet.isHidden ? 'Hidden' : `Sheet ${worksheet.order + 1}`,
+    id: worksheet.id,
+    label: worksheet.title,
+    link: worksheet.webViewLink,
+    selected: selectedIds.has(worksheet.id),
+  }));
+}
+
+function buildOfficeSlideNodes(
+  result: any,
+  selectedIds: Set<string>,
+): ExplorerTreeNode[] {
+  if (!result.ok) {
+    return [];
+  }
+
+  return (result.structure.slides ?? []).map((slide: any) => ({
+    badge: `Slide ${slide.order + 1}`,
+    id: slide.id,
     label: slide.title,
     link: slide.webViewLink,
     selected: selectedIds.has(slide.id),
@@ -412,6 +534,8 @@ function statusLabel(state: ExplorerStatus) {
   switch (state) {
     case 'authenticated-accessible':
       return 'Ready - authenticated';
+    case 'download-disabled':
+      return 'Download disabled';
     case 'additional-oauth-consent-required':
       return 'Additional OAuth consent required';
     case 'bridge-unavailable':
@@ -424,6 +548,14 @@ function statusLabel(state: ExplorerStatus) {
       return 'Authorization required';
     case 'not-supported':
       return 'Not supported';
+    case 'office-authorization-required':
+      return 'Authorize Office file';
+    case 'office-authorized':
+      return 'Ready - Office authorized';
+    case 'office-file-too-large':
+      return 'Office file too large';
+    case 'office-public':
+      return 'Ready - Office public';
     case 'permission-denied':
       return 'Permission denied';
     case 'public-file':
@@ -432,6 +564,8 @@ function statusLabel(state: ExplorerStatus) {
       return 'Sign in required';
     case 'unsupported-file-type':
       return 'Office file unsupported';
+    case 'unsupported-or-corrupted-office-file':
+      return 'Unsupported or corrupted Office file';
     case 'unsupported-url':
       return 'Unsupported URL';
     case 'rate-limited':
@@ -861,6 +995,79 @@ export function ExplorerWorkspaceView() {
     }
   }
 
+  async function handleAuthorizeOfficeFile(file: CollectorTabRecord) {
+    if (!fileSelectionProvider) {
+      setFileMessages((current) => ({
+        ...current,
+        [file.recordId]: 'Picker is unavailable.',
+      }));
+      return;
+    }
+
+    setPickerSelectionState('opening');
+    setFileMessages((current) => ({
+      ...current,
+      [file.recordId]:
+        'Select the same Office file in Picker to authorize downloads.',
+    }));
+
+    try {
+      setPickerSelectionState('awaiting-selection');
+      const selection = await fileSelectionProvider.selectFiles();
+      if (!selection.ok) {
+        setPickerSelectionState(
+          selection.error.code === 'cancelled'
+            ? 'cancelled'
+            : selection.error.code === 'expired'
+              ? 'expired'
+              : 'failed',
+        );
+        setFileMessages((current) => ({
+          ...current,
+          [file.recordId]: selection.error.message,
+        }));
+        return;
+      }
+
+      const matchedFile = selection.files.find(
+        (selectedFile) => selectedFile.fileId === file.fileId,
+      );
+      if (!matchedFile) {
+        setPickerSelectionState('selected');
+        setFileMessages((current) => ({
+          ...current,
+          [file.recordId]:
+            'Picker did not authorize the expected Office file. Select the same file and try again.',
+        }));
+        return;
+      }
+
+      const pickerRecord = createPickerCollectorTabRecord(
+        matchedFile,
+        file.browserOrder,
+      );
+      const authorizedRecord = {
+        ...pickerRecord,
+        browserOrder: file.browserOrder,
+        recordId: file.recordId,
+      };
+      setBrowserFiles((current) =>
+        current.map((currentFile) =>
+          currentFile.recordId === file.recordId ? authorizedRecord : currentFile,
+        ),
+      );
+      setPickerSelectionState('selected');
+      await resolveFile(authorizedRecord);
+    } catch (error) {
+      setPickerSelectionState('failed');
+      setFileMessages((current) => ({
+        ...current,
+        [file.recordId]:
+          error instanceof Error ? error.message : 'Office authorization failed.',
+      }));
+    }
+  }
+
   async function resolveFile(file: CollectorTabRecord) {
     if (!runtime?.sendMessage) {
       setFileMessages((current) => ({
@@ -1074,6 +1281,31 @@ export function ExplorerWorkspaceView() {
           }
         }
       }
+      if (structure.kind === 'office-docx') {
+        const walk = (outline: readonly any[]) => {
+          for (const node of outline) {
+            if (selected.has(node.id) && node.webViewLink) {
+              links.push(node.webViewLink);
+            }
+            walk(node.children ?? []);
+          }
+        };
+        walk(structure.structure.outline ?? []);
+      }
+      if (structure.kind === 'office-pptx') {
+        for (const slide of structure.structure.slides ?? []) {
+          if (selected.has(slide.id) && slide.webViewLink) {
+            links.push(slide.webViewLink);
+          }
+        }
+      }
+      if (structure.kind === 'office-xlsx') {
+        for (const worksheet of structure.structure.worksheets ?? []) {
+          if (selected.has(worksheet.id) && worksheet.webViewLink) {
+            links.push(worksheet.webViewLink);
+          }
+        }
+      }
     }
 
     if (links.length === 0) {
@@ -1122,6 +1354,27 @@ export function ExplorerWorkspaceView() {
             ...(structure.structure.slides ?? []).map((slide: any) => slide.id),
           );
         }
+        if (structure.kind === 'office-docx') {
+          const walk = (outline: readonly any[]) => {
+            for (const node of outline) {
+              ids.push(node.id);
+              walk(node.children ?? []);
+            }
+          };
+          walk(structure.structure.outline ?? []);
+        }
+        if (structure.kind === 'office-pptx') {
+          ids.push(
+            ...(structure.structure.slides ?? []).map((slide: any) => slide.id),
+          );
+        }
+        if (structure.kind === 'office-xlsx') {
+          ids.push(
+            ...(structure.structure.worksheets ?? []).map(
+              (worksheet: any) => worksheet.id,
+            ),
+          );
+        }
 
         next[file.recordId] = new Set(ids);
       }
@@ -1153,6 +1406,12 @@ export function ExplorerWorkspaceView() {
           ? buildSheetsNodes(structure, selected)
           : structure?.kind === 'google-slides'
             ? buildSlidesNodes(structure, selected)
+            : structure?.kind === 'office-docx'
+              ? buildOfficeOutlineNodes(structure.structure.outline ?? [], selected)
+              : structure?.kind === 'office-pptx'
+                ? buildOfficeSlideNodes(structure, selected)
+                : structure?.kind === 'office-xlsx'
+                  ? buildOfficeWorksheetNodes(structure, selected)
             : [];
     const allNodeIds = flattenTree(nodes).map((node) => node.id);
     const allSelected =
@@ -1205,6 +1464,19 @@ export function ExplorerWorkspaceView() {
           >
             {state === 'unresolved' ? 'Resolve file' : 'Refresh metadata'}
           </button>
+          {state === 'office-authorization-required' ? (
+            <button
+              type="button"
+              onClick={() => void handleAuthorizeOfficeFile(file)}
+              disabled={
+                pickerSelectionState === 'opening' ||
+                pickerSelectionState === 'awaiting-selection' ||
+                pickerAvailability?.status !== 'ready'
+              }
+            >
+              Authorize Office file
+            </button>
+          ) : null}
           <button type="button" onClick={() => removeFile(file.recordId)}>
             Remove
           </button>
@@ -1263,6 +1535,54 @@ export function ExplorerWorkspaceView() {
               />
             ) : null}
             {structure.kind === 'google-slides' ? (
+              <ExplorerTree
+                nodes={nodes}
+                onToggle={(id, checked) =>
+                  toggleInternalSelection(file.recordId, id, checked)
+                }
+                onCopyLink={async (link) => {
+                  await copyTextToClipboard({
+                    text: link,
+                    document,
+                    navigatorClipboard: getCopyAdapter(),
+                  });
+                  setScanMessage('Link copied.');
+                }}
+              />
+            ) : null}
+            {structure.kind === 'office-docx' ? (
+              <ExplorerTree
+                nodes={nodes}
+                onToggle={(id, checked) =>
+                  toggleInternalSelection(file.recordId, id, checked)
+                }
+                onCopyLink={async (link) => {
+                  await copyTextToClipboard({
+                    text: link,
+                    document,
+                    navigatorClipboard: getCopyAdapter(),
+                  });
+                  setScanMessage('Link copied.');
+                }}
+              />
+            ) : null}
+            {structure.kind === 'office-pptx' ? (
+              <ExplorerTree
+                nodes={nodes}
+                onToggle={(id, checked) =>
+                  toggleInternalSelection(file.recordId, id, checked)
+                }
+                onCopyLink={async (link) => {
+                  await copyTextToClipboard({
+                    text: link,
+                    document,
+                    navigatorClipboard: getCopyAdapter(),
+                  });
+                  setScanMessage('Link copied.');
+                }}
+              />
+            ) : null}
+            {structure.kind === 'office-xlsx' ? (
               <ExplorerTree
                 nodes={nodes}
                 onToggle={(id, checked) =>

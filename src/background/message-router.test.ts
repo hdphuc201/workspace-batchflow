@@ -655,17 +655,44 @@ describe('background message router', () => {
     });
   });
 
-  it('classifies Office-format browser links without treating them as permission denied', async () => {
-    const fetchMock = vi.fn(async () => {
+  it('returns office authorization required for private Office browser links without app authorization', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://bridge.example/api/public/workspace/resolve') {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: 'file-not-public',
+              message: 'File is not public.',
+            },
+            resolution: {
+              mode: 'public',
+              status: 'file-not-public',
+              message: 'File is not public.',
+            },
+          }),
+          { status: 404, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('sheets.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              errors: [{ reason: 'forbidden' }],
+              message:
+                'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+            },
+          }),
+          { status: 403, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
       return new Response(
         JSON.stringify({
-          error: {
-            errors: [{ reason: 'forbidden' }],
-            message:
-              'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
-          },
+          error: { errors: [{ reason: 'notFound' }], message: 'File not found.' },
         }),
-        { status: 403, headers: { 'content-type': 'application/json' } },
+        { status: 404, headers: { 'content-type': 'application/json' } },
       );
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -676,6 +703,7 @@ describe('background message router', () => {
         invalidateToken: vi.fn(async () => undefined),
       }),
       logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
       runtime: createRuntime(),
     });
 
@@ -693,7 +721,7 @@ describe('background message router', () => {
       ok: true,
       payload: {
         resolution: {
-          status: 'unsupported-file-type',
+          status: 'office-authorization-required',
         },
       },
     });

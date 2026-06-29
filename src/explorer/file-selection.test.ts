@@ -71,6 +71,18 @@ describe('file selection provider', () => {
     expect(record.recordId).toMatch(/^tab:/);
   });
 
+  it('creates drive file records for picker-authorized office files', () => {
+    const record = createPickerCollectorTabRecord({
+      fileId: 'xlsx-1',
+      kind: 'office-xlsx',
+      name: 'Workbook.xlsx',
+      source: 'picker',
+    });
+
+    expect(record.fileId).toBe('xlsx-1');
+    expect(record.sourceUrl).toBe('https://drive.google.com/file/d/xlsx-1/view');
+  });
+
   it('returns static picker files through the provider abstraction', async () => {
     const provider = createStaticFileSelectionProvider([
       {
@@ -164,6 +176,9 @@ describe('file selection provider', () => {
     expect(isPickerSupportedDriveKind('google-docs')).toBe(true);
     expect(isPickerSupportedDriveKind('google-sheets')).toBe(true);
     expect(isPickerSupportedDriveKind('google-slides')).toBe(true);
+    expect(isPickerSupportedDriveKind('office-docx')).toBe(true);
+    expect(isPickerSupportedDriveKind('office-pptx')).toBe(true);
+    expect(isPickerSupportedDriveKind('office-xlsx')).toBe(true);
     expect(isPickerSupportedDriveKind('unsupported')).toBe(false);
   });
 });

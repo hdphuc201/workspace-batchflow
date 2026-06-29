@@ -28,6 +28,7 @@ import {
 import { createDriveMetadataResolver } from '../drive/metadata';
 import { createGoogleApiClient } from '../google/client';
 import { createDocsTabsResolver } from '../docs/tabs';
+import { createOfficeStructureResolver, isOfficeFileKind } from '../office/resolve';
 import { createPickerBridgeClient } from '../picker-bridge/client';
 import { createSheetsStructureResolver } from '../sheets/structure';
 import { createSlidesStructureResolver } from '../slides/structure';
@@ -280,9 +281,17 @@ function createDefaultPickerSelectFilesHandler(
   };
 }
 
-type WorkspaceFileKind = 'google-docs' | 'google-sheets' | 'google-slides';
+type WorkspaceFileKind =
+  | 'google-docs'
+  | 'google-sheets'
+  | 'google-slides'
+  | 'office-docx'
+  | 'office-pptx'
+  | 'office-xlsx';
 
-function resolveWorkspaceScope(kind: WorkspaceFileKind) {
+function resolveWorkspaceScope(
+  kind: 'google-docs' | 'google-sheets' | 'google-slides',
+) {
   switch (kind) {
     case 'google-docs':
       return GOOGLE_PRODUCT_RESOLVER_SCOPES['google-docs'];
@@ -307,10 +316,24 @@ function createExplorerResolution(
 
 function mapBrowserResolutionStatus(errorCode: string) {
   switch (errorCode) {
+    case 'download-disabled':
+      return 'download-disabled';
+    case 'office-authorization-required':
+      return 'office-authorization-required';
+    case 'office-file-too-large':
+      return 'office-file-too-large';
+    case 'office-public':
+      return 'office-public';
+    case 'office-authorized':
+      return 'office-authorized';
     case 'unsupported-file-type':
       return 'unsupported-file-type';
+    case 'unsupported-or-corrupted-office-file':
+      return 'unsupported-or-corrupted-office-file';
     case 'insufficient-scope':
       return 'additional-oauth-consent-required';
+    case 'authorization-required':
+      return 'sign-in-required';
     case 'auth-required':
     case 'auth-denied':
     case 'auth-cancelled':
@@ -357,10 +380,23 @@ function mapBrowserResolutionStatus(errorCode: string) {
 
 function mapBrowserDriveErrorCode(errorCode: string) {
   switch (errorCode) {
+    case 'download-disabled':
+      return 'permission-denied';
+    case 'office-authorization-required':
+      return 'authorization-required';
+    case 'office-file-too-large':
+      return 'invalid-response';
+    case 'office-public':
+    case 'office-authorized':
+      return 'invalid-response';
     case 'unsupported-file-type':
+      return 'invalid-response';
+    case 'unsupported-or-corrupted-office-file':
       return 'invalid-response';
     case 'insufficient-scope':
       return 'insufficient-scope';
+    case 'authorization-required':
+      return 'authorization-required';
     case 'auth-required':
     case 'auth-denied':
     case 'auth-cancelled':
@@ -404,8 +440,16 @@ function mapBrowserDriveErrorCode(errorCode: string) {
 
 function mapBrowserPublicResolutionStatus(errorCode: string) {
   switch (errorCode) {
+    case 'download-disabled':
+      return 'download-disabled';
+    case 'office-file-too-large':
+      return 'office-file-too-large';
+    case 'office-public':
+      return 'office-public';
     case 'unsupported-file-type':
       return 'unsupported-file-type';
+    case 'unsupported-or-corrupted-office-file':
+      return 'unsupported-or-corrupted-office-file';
     case 'bridge-unavailable':
       return 'bridge-unavailable';
     case 'file-not-found':
@@ -426,7 +470,15 @@ function mapBrowserPublicResolutionStatus(errorCode: string) {
 
 function mapBrowserPublicDriveErrorCode(errorCode: string) {
   switch (errorCode) {
+    case 'download-disabled':
+      return 'permission-denied';
+    case 'office-file-too-large':
+      return 'invalid-response';
+    case 'office-public':
+      return 'invalid-response';
     case 'unsupported-file-type':
+      return 'invalid-response';
+    case 'unsupported-or-corrupted-office-file':
       return 'invalid-response';
     case 'bridge-unavailable':
     case 'invalid-response':
@@ -449,11 +501,27 @@ function createSyntheticDriveMetadata(
   fileId: string,
   kind: WorkspaceFileKind,
   sourceUrl?: string,
+  options?: {
+    name?: string;
+    webViewLink?: string | null;
+  },
 ) {
+  const mimeType =
+    kind === 'google-docs'
+      ? 'application/vnd.google-apps.document'
+      : kind === 'google-sheets'
+        ? 'application/vnd.google-apps.spreadsheet'
+        : kind === 'google-slides'
+          ? 'application/vnd.google-apps.presentation'
+          : kind === 'office-docx'
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : kind === 'office-pptx'
+              ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   return {
     capabilities: {
       canCopy: true,
-      canDownload: false,
+      canDownload: kind.startsWith('office-'),
       canEdit: false,
       canModifyContent: false,
       canShare: false,
@@ -462,27 +530,18 @@ function createSyntheticDriveMetadata(
     isReadOnly: true,
     isSharedDriveItem: false,
     kind,
-    mimeType:
-      kind === 'google-docs'
-        ? 'application/vnd.google-apps.document'
-        : kind === 'google-sheets'
-          ? 'application/vnd.google-apps.spreadsheet'
-          : 'application/vnd.google-apps.presentation',
+    mimeType,
     modifiedTime: null,
-    name: sourceUrl
-      ? (new URL(sourceUrl).pathname.split('/').pop() ?? fileId)
-      : fileId,
+    name:
+      options?.name ??
+      (sourceUrl ? (new URL(sourceUrl).pathname.split('/').pop() ?? fileId) : fileId),
     revisionId: null,
+    sizeBytes: null,
     shortcut: null,
     sourceFileId: fileId,
-    sourceMimeType:
-      kind === 'google-docs'
-        ? 'application/vnd.google-apps.document'
-        : kind === 'google-sheets'
-          ? 'application/vnd.google-apps.spreadsheet'
-          : 'application/vnd.google-apps.presentation',
-    sourceName: fileId,
-    webViewLink: sourceUrl ?? null,
+    sourceMimeType: mimeType,
+    sourceName: options?.name ?? fileId,
+    webViewLink: options?.webViewLink ?? sourceUrl ?? null,
   };
 }
 
@@ -508,33 +567,36 @@ function createDefaultExplorerResolveFileHandler(
         ? parsedUrl.fileType
         : null;
 
+    const createAuthedApiClient = (defaultScopes: readonly string[]) =>
+      createGoogleApiClient({
+        auth: {
+          async getAccessToken(options) {
+            const tokenResult = await dependencies.authService!.getAccessToken({
+              interactive: options?.interactive,
+              invalidateCachedToken: options?.invalidateCachedToken,
+              scopes: options?.scopes ?? defaultScopes,
+            });
+
+            return { token: tokenResult.token };
+          },
+          invalidateToken: (token: string) =>
+            dependencies.authService!.invalidateToken(token),
+        },
+        logger: dependencies.logger,
+      });
+
     if (browserKind) {
       const browserFileId = parsedUrl?.fileId ?? request.payload.fileId;
       const scope = resolveWorkspaceScope(browserKind);
-      const authenticated = dependencies.authService
+      const productApiClient = dependencies.authService
+        ? createAuthedApiClient([scope])
+        : null;
+      const authenticated = productApiClient
         ? await (async () => {
-            const apiClient = createGoogleApiClient({
-              auth: {
-                async getAccessToken(options) {
-                  const tokenResult =
-                    await dependencies.authService!.getAccessToken({
-                      interactive: options?.interactive,
-                      invalidateCachedToken: options?.invalidateCachedToken,
-                      scopes: options?.scopes ?? [scope],
-                    });
-
-                  return { token: tokenResult.token };
-                },
-                invalidateToken: (token: string) =>
-                  dependencies.authService!.invalidateToken(token),
-              },
-              logger: dependencies.logger,
-            });
-
             switch (browserKind) {
               case 'google-docs':
                 return createDocsTabsResolver({
-                  apiClient,
+                  apiClient: productApiClient,
                   logger: dependencies.logger,
                 }).resolveStructure({
                   file: {
@@ -545,7 +607,7 @@ function createDefaultExplorerResolveFileHandler(
                 });
               case 'google-sheets':
                 return createSheetsStructureResolver({
-                  apiClient,
+                  apiClient: productApiClient,
                   logger: dependencies.logger,
                 }).resolveStructure({
                   file: {
@@ -556,7 +618,7 @@ function createDefaultExplorerResolveFileHandler(
                 });
               case 'google-slides':
                 return createSlidesStructureResolver({
-                  apiClient,
+                  apiClient: productApiClient,
                   logger: dependencies.logger,
                 }).resolveStructure({
                   file: {
@@ -598,9 +660,43 @@ function createDefaultExplorerResolveFileHandler(
         };
       }
 
-      const authStatus = authenticated
-        ? mapBrowserResolutionStatus(authenticated.error.code)
+      const officeCandidate = authenticated?.error.code === 'unsupported-file-type';
+      const driveApiClient = dependencies.authService
+        ? createAuthedApiClient([GOOGLE_PICKER_SCOPE])
         : null;
+      const officeAuthorizedDrive = officeCandidate && driveApiClient
+        ? await createDriveMetadataResolver({
+            apiClient: driveApiClient,
+            logger: dependencies.logger,
+          }).resolveFile({
+            fileId: browserFileId,
+            resourceKey: request.payload.resourceKey,
+            source: request.payload.source,
+          })
+        : null;
+      const officeAuthorizedStructure =
+        officeAuthorizedDrive?.ok && isOfficeFileKind(officeAuthorizedDrive.metadata.kind)
+          ? await createOfficeStructureResolver({
+              apiClient: driveApiClient!,
+              logger: dependencies.logger,
+            }).resolveStructure({
+              file: officeAuthorizedDrive.metadata,
+            })
+          : null;
+
+      if (officeAuthorizedDrive?.ok && officeAuthorizedStructure?.ok) {
+        return {
+          drive: officeAuthorizedDrive,
+          resolution: createExplorerResolution('picker', 'office-authorized', null),
+          structure: {
+            error: null,
+            kind: officeAuthorizedStructure.structure.kind,
+            ok: true,
+            structure: officeAuthorizedStructure.structure,
+          },
+        };
+      }
+
       const bridgeUrl = dependencies.pickerBridgeConfig?.publicUrl?.trim();
       const extensionId = dependencies.runtime.id?.trim();
       const publicResult =
@@ -622,8 +718,12 @@ function createDefaultExplorerResolveFileHandler(
             error: null,
             metadata: createSyntheticDriveMetadata(
               browserFileId,
-              browserKind,
+              publicResult.file.kind,
               request.payload.sourceUrl,
+              {
+                name: publicResult.file.title,
+                webViewLink: publicResult.file.webViewLink,
+              },
             ),
             ok: true,
             reference: {
@@ -632,11 +732,15 @@ function createDefaultExplorerResolveFileHandler(
               resourceKey: request.payload.resourceKey,
             },
           },
-          resolution: createExplorerResolution('public', 'public-file', null),
+          resolution: createExplorerResolution(
+            'public',
+            publicResult.file.kind.startsWith('office-') ? 'office-public' : 'public-file',
+            null,
+          ),
           structure: publicResult.structure
             ? {
                 error: null,
-                kind: browserKind,
+                kind: publicResult.file.kind,
                 ok: true,
                 structure: publicResult.structure,
               }
@@ -644,31 +748,71 @@ function createDefaultExplorerResolveFileHandler(
         };
       }
 
+      const authStatus = authenticated
+        ? mapBrowserResolutionStatus(authenticated.error.code)
+        : null;
+      const officeDriveStatus = officeAuthorizedDrive?.ok
+        ? null
+        : officeAuthorizedDrive && officeAuthorizedDrive.error
+          ? mapBrowserResolutionStatus(officeAuthorizedDrive.error.code)
+          : null;
+      const officeStructureStatus =
+        officeAuthorizedStructure && !officeAuthorizedStructure.ok
+          ? mapBrowserResolutionStatus(officeAuthorizedStructure.error.code)
+          : null;
       const publicStatus = publicResult
         ? mapBrowserPublicResolutionStatus(publicResult.error.code)
         : null;
-      const resolutionStatus =
-        !dependencies.authService && publicStatus === 'file-not-public'
+      const officeAuthorizationRequired =
+        officeCandidate &&
+        publicResult?.error.code === 'file-not-public' &&
+        (officeDriveStatus === 'sign-in-required' ||
+          officeAuthorizedDrive?.error?.code === 'authorization-required' ||
+          officeAuthorizedDrive?.error?.code === 'not-found' ||
+          officeDriveStatus === 'file-not-found' ||
+          officeDriveStatus === null);
+      const resolutionStatus = officeAuthorizationRequired
+        ? 'office-authorization-required'
+        : !dependencies.authService &&
+            publicResult?.error.code === 'file-not-public'
           ? 'sign-in-required'
-          : authStatus && authStatus !== 'sign-in-required'
-            ? authStatus
-            : publicStatus && publicStatus !== 'bridge-unavailable'
-              ? publicStatus
-              : (authStatus ?? publicStatus ?? 'bridge-unavailable');
-      const resolutionMessage =
-        authenticated?.error.message ??
-        publicResult?.error.message ??
-        'Workspace file could not be resolved.';
-      const driveErrorCode =
-        authenticated?.error.code &&
-        authStatus &&
-        authStatus !== 'sign-in-required'
-          ? mapBrowserDriveErrorCode(authenticated.error.code)
-          : publicResult
-            ? mapBrowserPublicDriveErrorCode(publicResult.error.code)
-            : 'invalid-response';
+        : officeStructureStatus && officeStructureStatus !== 'sign-in-required'
+          ? officeStructureStatus
+          : officeDriveStatus && officeDriveStatus !== 'sign-in-required'
+            ? officeDriveStatus
+            : authStatus && authStatus !== 'sign-in-required'
+              ? authStatus
+              : publicStatus && publicStatus !== 'bridge-unavailable'
+                ? publicStatus
+                : (officeStructureStatus ??
+                    officeDriveStatus ??
+                    authStatus ??
+                    publicStatus ??
+                    'bridge-unavailable');
+      const resolutionMessage = officeAuthorizationRequired
+        ? 'Authorize this Office file with Picker before resolving its internal structure.'
+        : officeAuthorizedStructure && !officeAuthorizedStructure.ok
+          ? officeAuthorizedStructure.error.message
+          : officeAuthorizedDrive && !officeAuthorizedDrive.ok && officeAuthorizedDrive.error
+            ? officeAuthorizedDrive.error.message
+            : authenticated?.error.message ??
+              publicResult?.error.message ??
+              'Workspace file could not be resolved.';
+      const driveErrorCode = officeAuthorizationRequired
+        ? 'authorization-required'
+        : officeAuthorizedStructure && !officeAuthorizedStructure.ok
+          ? mapBrowserDriveErrorCode(officeAuthorizedStructure.error.code)
+          : officeAuthorizedDrive && !officeAuthorizedDrive.ok && officeAuthorizedDrive.error
+            ? mapBrowserDriveErrorCode(officeAuthorizedDrive.error.code)
+            : authenticated?.error.code &&
+                authStatus &&
+                authStatus !== 'sign-in-required'
+              ? mapBrowserDriveErrorCode(authenticated.error.code)
+              : publicResult
+                ? mapBrowserPublicDriveErrorCode(publicResult.error.code)
+                : 'invalid-response';
 
-      if (publicResult || authenticated) {
+      if (publicResult || authenticated || officeAuthorizedDrive || officeAuthorizedStructure) {
         return {
           drive: {
             error: {
@@ -684,7 +828,13 @@ function createDefaultExplorerResolveFileHandler(
             },
           },
           resolution: createExplorerResolution(
-            publicResult ? 'public' : 'authenticated',
+            officeAuthorizationRequired
+              ? 'picker'
+              : publicResult
+                ? 'public'
+                : officeAuthorizedDrive || officeAuthorizedStructure
+                  ? 'picker'
+                  : 'authenticated',
             resolutionStatus,
             resolutionMessage,
           ),
@@ -722,22 +872,7 @@ function createDefaultExplorerResolveFileHandler(
       );
     }
 
-    const apiClient = createGoogleApiClient({
-      auth: {
-        async getAccessToken(options) {
-          const tokenResult = await dependencies.authService!.getAccessToken({
-            interactive: options?.interactive,
-            invalidateCachedToken: options?.invalidateCachedToken,
-            scopes: options?.scopes ?? [GOOGLE_PICKER_SCOPE],
-          });
-
-          return { token: tokenResult.token };
-        },
-        invalidateToken: (token: string) =>
-          dependencies.authService!.invalidateToken(token),
-      },
-      logger: dependencies.logger,
-    });
+    const apiClient = createAuthedApiClient([GOOGLE_PICKER_SCOPE]);
     const driveResolver = createDriveMetadataResolver({
       apiClient,
       logger: dependencies.logger,
@@ -813,6 +948,24 @@ function createDefaultExplorerResolveFileHandler(
           };
           break;
         }
+        case 'office-docx':
+        case 'office-pptx':
+        case 'office-xlsx': {
+          const officeKind = drive.metadata.kind;
+          const result = await createOfficeStructureResolver({
+            apiClient,
+            logger: dependencies.logger,
+          }).resolveStructure({
+            file: drive.metadata,
+          });
+          structure = {
+            error: result.ok ? null : result.error,
+            kind: result.ok ? result.structure.kind : officeKind,
+            ok: result.ok,
+            structure: result.ok ? result.structure : null,
+          };
+          break;
+        }
         default:
           structure = null;
           break;
@@ -822,7 +975,13 @@ function createDefaultExplorerResolveFileHandler(
     return {
       drive,
       resolution: drive.ok
-        ? createExplorerResolution('picker', 'authenticated-accessible', null)
+        ? createExplorerResolution(
+            'picker',
+            drive.metadata.kind.startsWith('office-')
+              ? 'office-authorized'
+              : 'authenticated-accessible',
+            null,
+          )
         : createExplorerResolution(
             'picker',
             mapBrowserResolutionStatus(drive.error.code),

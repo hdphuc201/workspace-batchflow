@@ -100,6 +100,18 @@ describe('drive metadata resolver', () => {
       ['application/vnd.google-apps.spreadsheet', 'google-sheets'],
       ['application/vnd.google-apps.document', 'google-docs'],
       ['application/vnd.google-apps.presentation', 'google-slides'],
+      [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'office-xlsx',
+      ],
+      [
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'office-docx',
+      ],
+      [
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'office-pptx',
+      ],
       ['application/pdf', 'unsupported'],
     ] as const;
 

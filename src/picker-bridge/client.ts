@@ -56,7 +56,13 @@ export type PickerBridgePublicResolveResponse =
       file: {
         fileId: string;
         isReadOnly: boolean;
-        kind: 'google-docs' | 'google-sheets' | 'google-slides';
+        kind:
+          | 'google-docs'
+          | 'google-sheets'
+          | 'google-slides'
+          | 'office-docx'
+          | 'office-pptx'
+          | 'office-xlsx';
         title: string;
         webViewLink: string;
       };
@@ -64,7 +70,7 @@ export type PickerBridgePublicResolveResponse =
       resolution: {
         message: string | null;
         mode: 'public';
-        status: 'public-file';
+        status: 'office-public' | 'public-file';
       };
       structure: unknown;
     }
@@ -155,6 +161,9 @@ export function createPickerBridgeClient(
               'application/vnd.google-apps.document',
               'application/vnd.google-apps.presentation',
               'application/vnd.google-apps.spreadsheet',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ],
           }),
           headers: {

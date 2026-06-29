@@ -8,6 +8,12 @@ const GOOGLE_DOCS_MIME_TYPE = 'application/vnd.google-apps.document';
 const GOOGLE_SHEETS_MIME_TYPE = 'application/vnd.google-apps.spreadsheet';
 const GOOGLE_SLIDES_MIME_TYPE = 'application/vnd.google-apps.presentation';
 const GOOGLE_SHORTCUT_MIME_TYPE = 'application/vnd.google-apps.shortcut';
+const OFFICE_XLSX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const OFFICE_DOCX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const OFFICE_PPTX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 export const DRIVE_FILE_SOURCE_TYPES = [
   'browser-tab',
@@ -20,6 +26,9 @@ export const DRIVE_FILE_KINDS = [
   'google-docs',
   'google-sheets',
   'google-slides',
+  'office-xlsx',
+  'office-docx',
+  'office-pptx',
   'unsupported',
 ] as const;
 
@@ -37,7 +46,7 @@ export const DRIVE_METADATA_ERROR_CODES = [
 ] as const;
 
 export const DRIVE_FILE_SOURCE_FIELDS =
-  'id,name,mimeType,modifiedTime,version,headRevisionId,webViewLink,driveId,' +
+  'id,name,mimeType,modifiedTime,size,version,headRevisionId,webViewLink,driveId,' +
   'capabilities(canEdit,canModifyContent,canCopy,canDownload,canShare),' +
   'shortcutDetails(targetId,targetMimeType)';
 
@@ -63,6 +72,7 @@ const driveApiFileSchema = z
     mimeType: z.string().min(1),
     modifiedTime: z.string().datetime({ offset: true }).optional(),
     name: z.string().min(1),
+    size: z.string().regex(/^\d+$/).optional(),
     shortcutDetails: z
       .object({
         targetId: z.string().min(1).optional(),
@@ -115,6 +125,7 @@ const driveResolvedMetadataSchema = z
     modifiedTime: z.string().datetime({ offset: true }).nullable(),
     name: z.string().min(1),
     revisionId: z.string().min(1).nullable(),
+    sizeBytes: z.number().int().nonnegative().nullable(),
     shortcut: driveResolvedShortcutSchema.nullable(),
     sourceFileId: z.string().min(1),
     sourceMimeType: z.string().min(1),
@@ -216,6 +227,12 @@ function mapDriveFileKind(mimeType: string): DriveFileKind {
       return 'google-sheets';
     case GOOGLE_SLIDES_MIME_TYPE:
       return 'google-slides';
+    case OFFICE_XLSX_MIME_TYPE:
+      return 'office-xlsx';
+    case OFFICE_DOCX_MIME_TYPE:
+      return 'office-docx';
+    case OFFICE_PPTX_MIME_TYPE:
+      return 'office-pptx';
     default:
       return 'unsupported';
   }
@@ -464,6 +481,7 @@ export function createDriveMetadataResolver(
         modifiedTime: sourceFile.modifiedTime ?? null,
         name: sourceFile.name,
         revisionId: resolveRevisionId(sourceFile),
+        sizeBytes: sourceFile.size ? Number(sourceFile.size) : null,
         shortcut: null,
         sourceFileId: sourceFile.id,
         sourceMimeType: sourceFile.mimeType,
@@ -526,6 +544,7 @@ export function createDriveMetadataResolver(
       sourceFileId: sourceFile.id,
       sourceMimeType: sourceFile.mimeType,
       sourceName: sourceFile.name,
+      sizeBytes: targetFile.sizeBytes,
     };
   }
 

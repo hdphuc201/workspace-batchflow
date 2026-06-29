@@ -26,6 +26,9 @@ const pickerFileKindSchema = z.enum([
   'google-docs',
   'google-sheets',
   'google-slides',
+  'office-docx',
+  'office-pptx',
+  'office-xlsx',
 ]);
 const fileSelectionProviderStatusSchema = z.enum(
   FILE_SELECTION_PROVIDER_STATUS,
@@ -216,6 +219,10 @@ function pickerFileWebViewLink(file: PickerSelectedFile) {
       return `https://docs.google.com/spreadsheets/d/${file.fileId}/edit`;
     case 'google-slides':
       return `https://docs.google.com/presentation/d/${file.fileId}/edit`;
+    case 'office-docx':
+    case 'office-pptx':
+    case 'office-xlsx':
+      return `https://drive.google.com/file/d/${file.fileId}/view`;
     default:
       return `https://docs.google.com/file/d/${file.fileId}/edit`;
   }
@@ -288,6 +295,9 @@ export function isPickerSupportedDriveKind(
   return (
     kind === 'google-docs' ||
     kind === 'google-sheets' ||
-    kind === 'google-slides'
+    kind === 'google-slides' ||
+    kind === 'office-docx' ||
+    kind === 'office-pptx' ||
+    kind === 'office-xlsx'
   );
 }

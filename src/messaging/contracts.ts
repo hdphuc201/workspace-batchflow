@@ -78,10 +78,16 @@ const explorerResolutionStatusSchema = z.enum([
   'bridge-unavailable',
   'file-not-found',
   'file-not-public',
+  'office-authorization-required',
+  'office-authorized',
+  'office-file-too-large',
+  'office-public',
   'permission-denied',
+  'download-disabled',
   'public-file',
   'sign-in-required',
   'unsupported-file-type',
+  'unsupported-or-corrupted-office-file',
   'unsupported-url',
 ]);
 
@@ -276,7 +282,14 @@ export const explorerResolveFileSuccessResponseSchema = z
               .passthrough()
               .nullable(),
             kind: z
-              .enum(['google-docs', 'google-sheets', 'google-slides'])
+              .enum([
+                'google-docs',
+                'google-sheets',
+                'google-slides',
+                'office-docx',
+                'office-pptx',
+                'office-xlsx',
+              ])
               .nullable(),
             ok: z.boolean(),
             structure: z.unknown().nullable(),

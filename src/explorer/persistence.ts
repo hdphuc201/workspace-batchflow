@@ -15,8 +15,13 @@ const EXPLORER_STATUS_VALUES = [
   'authenticated-accessible',
   'additional-oauth-consent-required',
   'bridge-unavailable',
+  'download-disabled',
   'file-not-found',
   'file-not-public',
+  'office-authorization-required',
+  'office-authorized',
+  'office-file-too-large',
+  'office-public',
   'unresolved',
   'loading',
   'ready',
@@ -29,6 +34,7 @@ const EXPLORER_STATUS_VALUES = [
   'failed',
   'stale',
   'unsupported-file-type',
+  'unsupported-or-corrupted-office-file',
   'unsupported-url',
 ] as const;
 
