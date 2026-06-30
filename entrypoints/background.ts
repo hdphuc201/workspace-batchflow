@@ -20,6 +20,7 @@ export default defineBackground(() => {
     identity: browser.identity,
     runtime: browser.runtime,
     sidePanel: browser.sidePanel,
+    scripting: browser.scripting,
     tabs: browser.tabs,
     windows: browser.windows,
     logger: createLogger({

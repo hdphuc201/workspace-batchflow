@@ -19,9 +19,10 @@ export default defineConfig({
       },
       host_permissions: [
         ...GOOGLE_API_HOST_PERMISSIONS,
+        'https://docs.google.com/spreadsheets/*',
         ...(pickerBridge.hostPermission ? [pickerBridge.hostPermission] : []),
       ],
-      permissions: ['sidePanel', 'tabs', 'identity'],
+      permissions: ['identity', 'sidePanel', 'scripting', 'tabs'],
       ...(googleOAuth
         ? {
             oauth2: googleOAuth,

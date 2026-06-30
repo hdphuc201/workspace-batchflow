@@ -9,6 +9,7 @@ import {
   OFFICE_PPTX_MIME_TYPE,
   OFFICE_XLSX_MIME_TYPE,
   createOfficeStructureResolver,
+  enrichOfficeWorksheetLinks,
 } from './resolve';
 
 function createResolver(binary: Uint8Array) {
@@ -301,6 +302,58 @@ describe('office structure resolver', () => {
       error: { code: 'unsupported-or-corrupted-office-file' },
     });
     expect(JSON.stringify(result)).not.toContain('access-token-123');
+  });
+
+  it('enriches captured office worksheet links by worksheet title', async () => {
+    const { resolver } = createResolver(await createArchive(createXlsxFiles()));
+
+    const result = await resolver.resolveStructure({
+      file: createOfficeFile({}),
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.structure.kind !== 'office-xlsx') {
+      throw new Error('expected office xlsx structure');
+    }
+
+    const enriched = enrichOfficeWorksheetLinks(result.structure, [
+      {
+        gid: 101,
+        isHidden: false,
+        title: 'Summary',
+        webViewLink:
+          'https://docs.google.com/spreadsheets/d/office-1/edit#gid=101',
+      },
+      {
+        gid: 202,
+        isHidden: true,
+        title: 'Hidden Data',
+        webViewLink:
+          'https://docs.google.com/spreadsheets/d/office-1/edit#gid=202',
+      },
+    ]);
+
+    expect(enriched).toMatchObject({
+      kind: 'office-xlsx',
+      worksheets: [
+        {
+          id: 'office-worksheet:1',
+          isHidden: false,
+          linkCapability: 'deep-link',
+          title: 'Summary',
+          webViewLink:
+            'https://docs.google.com/spreadsheets/d/office-1/edit#gid=101',
+        },
+        {
+          id: 'office-worksheet:2',
+          isHidden: true,
+          linkCapability: 'deep-link',
+          title: 'Hidden Data',
+          webViewLink:
+            'https://docs.google.com/spreadsheets/d/office-1/edit#gid=202',
+        },
+      ],
+    });
   });
 
   it('rejects archives missing required OOXML entries', async () => {

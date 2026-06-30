@@ -92,6 +92,25 @@ function createExplorerScanPayload() {
 }
 
 function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
+  let copiedText = '';
+  const writeText = vi.fn(async () => {
+    throw new Error('clipboard unavailable');
+  });
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    get: () => ({ writeText }),
+  });
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: vi.fn((command: string) => {
+      if (command !== 'copy') {
+        return false;
+      }
+      copiedText = document.querySelector('textarea')?.value ?? '';
+      return true;
+    }),
+  });
+
   (
     globalThis as typeof globalThis & {
       browser?: {
@@ -296,14 +315,27 @@ function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
     },
   };
 
-  return storageLocal;
+  return { storageLocal, writeText, getCopiedText: () => copiedText };
 }
 
 function installOfficeBrowserRuntime(storageLocal = createMemoryStorageArea()) {
-  const writeText = vi.fn(async () => undefined);
+  let copiedText = '';
+  const writeText = vi.fn(async () => {
+    throw new Error('clipboard unavailable');
+  });
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
-    value: { writeText },
+    get: () => ({ writeText }),
+  });
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: vi.fn((command: string) => {
+      if (command !== 'copy') {
+        return false;
+      }
+      copiedText = document.querySelector('textarea')?.value ?? '';
+      return true;
+    }),
   });
 
   (
@@ -439,6 +471,70 @@ function installOfficeBrowserRuntime(storageLocal = createMemoryStorageArea()) {
           });
         }
 
+        if (
+          message.type === 'explorer/resolve-file' &&
+          message.payload.fileId === 'office-deep'
+        ) {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              drive: {
+                error: null,
+                metadata: {
+                  fileId: 'office-deep',
+                  isReadOnly: false,
+                  isSharedDriveItem: false,
+                  kind: 'office-xlsx',
+                  shortcut: null,
+                },
+                ok: true,
+                reference: {
+                  fileId: 'office-deep',
+                  source: 'browser-tab',
+                },
+              },
+              resolution: {
+                message: null,
+                mode: 'public',
+                status: 'office-public',
+              },
+              structure: {
+                error: null,
+                kind: 'office-xlsx',
+                ok: true,
+                structure: {
+                  kind: 'office-xlsx',
+                  title: 'Workbook deep.xlsx',
+                  webViewLink:
+                    'https://drive.google.com/file/d/office-deep/view',
+                  worksheets: [
+                    {
+                      id: 'office-worksheet:1',
+                      isHidden: false,
+                      linkCapability: 'deep-link',
+                      order: 0,
+                      title: 'Summary',
+                      webViewLink:
+                        'https://docs.google.com/spreadsheets/d/office-deep/edit#gid=101',
+                    },
+                    {
+                      id: 'office-worksheet:2',
+                      isHidden: true,
+                      linkCapability: 'deep-link',
+                      order: 1,
+                      title: 'Details',
+                      webViewLink:
+                        'https://docs.google.com/spreadsheets/d/office-deep/edit#gid=202',
+                    },
+                  ],
+                },
+              },
+            },
+            type: 'explorer/resolve-file',
+          });
+        }
+
         return Promise.resolve({
           requestId: message.requestId,
           ok: false,
@@ -454,7 +550,181 @@ function installOfficeBrowserRuntime(storageLocal = createMemoryStorageArea()) {
     },
   };
 
-  return { storageLocal, writeText };
+  return { storageLocal, writeText, getCopiedText: () => copiedText };
+}
+
+function installDeepOfficeBrowserRuntime(
+  storageLocal = createMemoryStorageArea(),
+) {
+  let copiedText = '';
+  const writeText = vi.fn(async () => {
+    throw new Error('clipboard unavailable');
+  });
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    get: () => ({ writeText }),
+  });
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: vi.fn((command: string) => {
+      if (command !== 'copy') {
+        return false;
+      }
+      copiedText = document.querySelector('textarea')?.value ?? '';
+      return true;
+    }),
+  });
+
+  (
+    globalThis as typeof globalThis & {
+      browser?: {
+        runtime?: {
+          sendMessage?: (message: {
+            requestId: string;
+            type: string;
+            payload: unknown;
+          }) => Promise<unknown>;
+        };
+        storage?: {
+          local?: typeof storageLocal;
+        };
+      };
+    }
+  ).browser = {
+    runtime: {
+      sendMessage: vi.fn((message) => {
+        if (message.type === 'core/ping') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              status: 'ok',
+              version: '0.0.0',
+            },
+            type: 'core/ping',
+          });
+        }
+
+        if (message.type === 'collector/scan-tabs') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              metadata: {
+                activeTabId: null,
+                currentGroupId: null,
+                currentWindowId: null,
+                unsupportedWindowIds: [],
+                windowCount: 1,
+              },
+              scannedAt: '2026-06-25T00:00:00.000Z',
+              scope: {
+                scope: 'current-window',
+              },
+              tabs: [
+                {
+                  active: true,
+                  browserOrder: 1,
+                  favIconUrl: undefined,
+                  groupId: null,
+                  highlighted: true,
+                  isChromeInternal: false,
+                  isExtensionPage: false,
+                  pinned: false,
+                  status: 'complete',
+                  tabId: 20,
+                  tabIndex: 0,
+                  title: 'Workbook deep.xlsx',
+                  url: 'https://docs.google.com/spreadsheets/d/office-deep/edit',
+                  windowId: 1,
+                  windowIndex: 0,
+                },
+              ],
+            },
+            type: 'collector/scan-tabs',
+          });
+        }
+
+        if (
+          message.type === 'explorer/resolve-file' &&
+          message.payload.fileId === 'office-deep'
+        ) {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              drive: {
+                error: null,
+                metadata: {
+                  fileId: 'office-deep',
+                  isReadOnly: false,
+                  isSharedDriveItem: false,
+                  kind: 'office-xlsx',
+                  shortcut: null,
+                },
+                ok: true,
+                reference: {
+                  fileId: 'office-deep',
+                  source: 'browser-tab',
+                },
+              },
+              resolution: {
+                message: null,
+                mode: 'public',
+                status: 'office-public',
+              },
+              structure: {
+                error: null,
+                kind: 'office-xlsx',
+                ok: true,
+                structure: {
+                  kind: 'office-xlsx',
+                  title: 'Workbook deep.xlsx',
+                  webViewLink:
+                    'https://drive.google.com/file/d/office-deep/view',
+                  worksheets: [
+                    {
+                      id: 'office-worksheet:1',
+                      isHidden: false,
+                      linkCapability: 'deep-link',
+                      order: 0,
+                      title: 'Summary',
+                      webViewLink:
+                        'https://docs.google.com/spreadsheets/d/office-deep/edit#gid=101',
+                    },
+                    {
+                      id: 'office-worksheet:2',
+                      isHidden: true,
+                      linkCapability: 'deep-link',
+                      order: 1,
+                      title: 'Details',
+                      webViewLink:
+                        'https://docs.google.com/spreadsheets/d/office-deep/edit#gid=202',
+                    },
+                  ],
+                },
+              },
+            },
+            type: 'explorer/resolve-file',
+          });
+        }
+
+        return Promise.resolve({
+          requestId: message.requestId,
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'No mock response.',
+          },
+        });
+      }),
+    },
+    storage: {
+      local: storageLocal,
+    },
+  };
+
+  return { storageLocal, writeText, getCopiedText: () => copiedText };
 }
 
 describe('ExplorerWorkspaceView', () => {
@@ -468,10 +738,6 @@ describe('ExplorerWorkspaceView', () => {
   });
 
   it('shows picker unavailable, resolves files, and renders nested Docs tabs', async () => {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: vi.fn(async () => undefined) },
-    });
     installBrowserRuntime();
     const user = userEvent.setup();
 
@@ -641,9 +907,7 @@ describe('ExplorerWorkspaceView', () => {
         name: 'Copy file link',
       }),
     );
-    expect(
-      screen.getByText('Copied file link for Workbook.xlsx.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Copied link.')).toBeInTheDocument();
 
     const summarySection = screen.getByRole('region', {
       name: 'Explorer summary',
@@ -658,9 +922,62 @@ describe('ExplorerWorkspaceView', () => {
     );
 
     expect(
-      screen.getByText(
-        'Copied 1 links. 1 Office selection groups use a shared file link.',
-      ),
+      screen.getByText('Select internal items with links before copying.'),
     ).toBeInTheDocument();
+  });
+
+  it('copies exact deep links for Office worksheets without labels', async () => {
+    installDeepOfficeBrowserRuntime();
+    const user = userEvent.setup();
+
+    render(<ExplorerWorkspaceView />);
+    await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
+
+    const officeCard = screen
+      .getByText('Workbook deep.xlsx')
+      .closest('.explorer-file-card');
+    expect(officeCard).not.toBeNull();
+    await user.click(
+      within(officeCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
+
+    expect(await screen.findByText('Summary')).toBeInTheDocument();
+    expect(
+      within(officeCard as HTMLElement).getAllByRole('button', {
+        name: 'Copy link',
+      }),
+    ).toHaveLength(2);
+
+    await user.click(
+      within(officeCard as HTMLElement).getByRole('checkbox', {
+        name: 'Select Summary',
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Copy selected links' }),
+      ).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Copy selected links' }));
+    await waitFor(() => {
+      expect(screen.getByText('Copied 1 links.')).toBeInTheDocument();
+    });
+
+    await user.click(
+      within(officeCard as HTMLElement).getByRole('checkbox', {
+        name: 'Select Details',
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Copy selected links' }),
+      ).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Copy selected links' }));
+    await waitFor(() => {
+      expect(screen.getByText('Copied 2 links.')).toBeInTheDocument();
+    });
   });
 });

@@ -137,6 +137,12 @@ const officeStructureFailureSchema = z
 export type OfficeFileKind = (typeof OFFICE_FILE_KINDS)[number];
 export type OfficeItemLinkCapability =
   (typeof OFFICE_ITEM_LINK_CAPABILITIES)[number];
+export type OfficeWorksheetLinkCapture = {
+  gid: number;
+  isHidden: boolean;
+  title: string;
+  webViewLink: string;
+};
 export type OfficeWorksheet = z.infer<typeof officeWorksheetSchema>;
 export type OfficeOutlineNode = {
   children: OfficeOutlineNode[];
@@ -233,6 +239,46 @@ function getOfficeItemLinkCapability(
   webViewLink: string | null,
 ): OfficeItemLinkCapability {
   return webViewLink ? 'file-link-only' : 'no-link';
+}
+
+function normalizeOfficeWorksheetTitle(title: string) {
+  return title.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+export function enrichOfficeWorksheetLinks(
+  structure: OfficeStructure,
+  worksheetLinks: readonly OfficeWorksheetLinkCapture[],
+): OfficeStructure {
+  if (structure.kind !== 'office-xlsx' || worksheetLinks.length === 0) {
+    return structure;
+  }
+
+  const byTitle = new Map(
+    worksheetLinks.map((link) => [
+      normalizeOfficeWorksheetTitle(link.title),
+      link,
+    ]),
+  );
+
+  return officeSpreadsheetStructureSchema.parse({
+    ...structure,
+    worksheets: structure.worksheets.map((worksheet) => {
+      const captured = byTitle.get(
+        normalizeOfficeWorksheetTitle(worksheet.title),
+      );
+
+      if (!captured) {
+        return worksheet;
+      }
+
+      return officeWorksheetSchema.parse({
+        ...worksheet,
+        isHidden: worksheet.isHidden || captured.isHidden,
+        linkCapability: 'deep-link',
+        webViewLink: captured.webViewLink,
+      });
+    }),
+  });
 }
 
 function getOfficeMimeType(kind: OfficeFileKind) {

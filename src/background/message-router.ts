@@ -30,9 +30,11 @@ import { createGoogleApiClient } from '../google/client';
 import { createDocsTabsResolver } from '../docs/tabs';
 import {
   createOfficeStructureResolver,
+  enrichOfficeWorksheetLinks,
   isOfficeFileKind,
 } from '../office/resolve';
 import { createPickerBridgeClient } from '../picker-bridge/client';
+import { createSheetsEditorLinkCapture } from '../sheets/editor-links';
 import { createSheetsStructureResolver } from '../sheets/structure';
 import { createSlidesStructureResolver } from '../slides/structure';
 import type {
@@ -64,6 +66,7 @@ type BackgroundAuthService = {
 type MessageRouterDependencies = {
   logger: Logger;
   runtime: Pick<RuntimeApi, 'getManifest' | 'id' | 'lastError'>;
+  scripting?: typeof browser.scripting;
   tabs?: TabsApi;
   windows?: WindowsApi;
   authService?: BackgroundAuthService;
@@ -601,7 +604,7 @@ function createSyntheticDriveMetadata(
 function createDefaultExplorerResolveFileHandler(
   dependencies: Pick<
     MessageRouterDependencies,
-    'authService' | 'logger' | 'pickerBridgeConfig' | 'runtime'
+    'authService' | 'logger' | 'pickerBridgeConfig' | 'runtime' | 'scripting' | 'tabs'
   >,
 ) {
   return async (
@@ -640,6 +643,45 @@ function createDefaultExplorerResolveFileHandler(
         logger: dependencies.logger,
       });
 
+    const captureOfficeWorksheetLinks =
+      dependencies.tabs && dependencies.scripting
+        ? createSheetsEditorLinkCapture({
+            scripting: dependencies.scripting,
+            tabs: dependencies.tabs,
+          })
+        : null;
+
+    async function maybeEnrichOfficeWorksheetLinks(
+      sourceUrl: string | undefined,
+      structure:
+        | ExplorerResolveFileResponsePayload['structure']
+        | null
+        | undefined,
+    ) {
+      if (
+        !structure ||
+        !structure.ok ||
+        structure.kind !== 'office-xlsx' ||
+        !captureOfficeWorksheetLinks ||
+        !sourceUrl
+      ) {
+        return structure ?? null;
+      }
+
+      const captureResult = await captureOfficeWorksheetLinks(sourceUrl);
+      if (!captureResult?.ok || captureResult.worksheets.length === 0) {
+        return structure;
+      }
+
+      return {
+        ...structure,
+        structure: enrichOfficeWorksheetLinks(
+          structure.structure as Parameters<typeof enrichOfficeWorksheetLinks>[0],
+          captureResult.worksheets,
+        ),
+      };
+    }
+
     if (browserKind) {
       const browserFileId = parsedUrl?.fileId ?? request.payload.fileId;
       const scope = resolveWorkspaceScope(browserKind);
@@ -660,6 +702,18 @@ function createDefaultExplorerResolveFileHandler(
           : null;
 
       if (publicResult?.ok) {
+        const structure = await maybeEnrichOfficeWorksheetLinks(
+          request.payload.sourceUrl,
+          publicResult.structure
+            ? {
+                error: null,
+                kind: publicResult.file.kind,
+                ok: true,
+                structure: publicResult.structure,
+              }
+            : null,
+        );
+
         return {
           drive: {
             error: null,
@@ -686,14 +740,7 @@ function createDefaultExplorerResolveFileHandler(
               : 'public-file',
             null,
           ),
-          structure: publicResult.structure
-            ? {
-                error: null,
-                kind: publicResult.file.kind,
-                ok: true,
-                structure: publicResult.structure,
-              }
-            : null,
+          structure,
         };
       }
 
@@ -740,6 +787,16 @@ function createDefaultExplorerResolveFileHandler(
           })()
         : null;
       if (authenticated?.ok) {
+        const structure = await maybeEnrichOfficeWorksheetLinks(
+          request.payload.sourceUrl,
+          {
+            error: null,
+            kind: browserKind,
+            ok: true,
+            structure: authenticated.structure,
+          },
+        );
+
         return {
           drive: {
             error: null,
@@ -760,12 +817,7 @@ function createDefaultExplorerResolveFileHandler(
             'authenticated-accessible',
             null,
           ),
-          structure: {
-            error: null,
-            kind: browserKind,
-            ok: true,
-            structure: authenticated.structure,
-          },
+          structure,
         };
       }
 
@@ -797,6 +849,16 @@ function createDefaultExplorerResolveFileHandler(
           : null;
 
       if (officeAuthorizedDrive?.ok && officeAuthorizedStructure?.ok) {
+        const structure = await maybeEnrichOfficeWorksheetLinks(
+          request.payload.sourceUrl,
+          {
+            error: null,
+            kind: officeAuthorizedStructure.structure.kind,
+            ok: true,
+            structure: officeAuthorizedStructure.structure,
+          },
+        );
+
         return {
           drive: officeAuthorizedDrive,
           resolution: createExplorerResolution(
@@ -804,12 +866,7 @@ function createDefaultExplorerResolveFileHandler(
             'office-authorized',
             null,
           ),
-          structure: {
-            error: null,
-            kind: officeAuthorizedStructure.structure.kind,
-            ok: true,
-            structure: officeAuthorizedStructure.structure,
-          },
+          structure,
         };
       }
 

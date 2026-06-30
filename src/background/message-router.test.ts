@@ -746,6 +746,136 @@ describe('background message router', () => {
     });
   });
 
+  it('enriches office worksheet links from the captured Sheets editor tab', async () => {
+    const tabsQuery = vi.fn(async () => [
+      {
+        id: 42,
+        url: 'https://docs.google.com/spreadsheets/d/sheet-office/edit?resourcekey=rk-public-1',
+      },
+    ]);
+    const scripting = {
+      executeScript: vi.fn(async () => [
+        {
+          result: {
+            error: null,
+            ok: true,
+            originalActiveSheetId: 101,
+            worksheets: [
+              {
+                gid: 101,
+                isHidden: false,
+                title: 'Summary',
+                webViewLink:
+                  'https://docs.google.com/spreadsheets/d/sheet-office/edit#gid=101',
+              },
+              {
+                gid: 202,
+                isHidden: true,
+                title: 'Hidden Data',
+                webViewLink:
+                  'https://docs.google.com/spreadsheets/d/sheet-office/edit#gid=202',
+              },
+            ],
+          },
+        },
+      ]),
+    } as const;
+
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          file: {
+            fileId: 'sheet-office',
+            isReadOnly: true,
+            kind: 'office-xlsx',
+            title: 'Workbook.xlsx',
+            webViewLink: 'https://drive.google.com/file/d/sheet-office/view',
+          },
+          resolution: {
+            mode: 'public',
+            status: 'office_public_ready',
+            message: null,
+          },
+          structure: {
+            kind: 'office-xlsx',
+            title: 'Workbook.xlsx',
+            webViewLink: 'https://drive.google.com/file/d/sheet-office/view',
+            worksheets: [
+              {
+                id: 'office-worksheet:1',
+                isHidden: false,
+                linkCapability: 'file-link-only',
+                order: 0,
+                title: 'Summary',
+                webViewLink:
+                  'https://drive.google.com/file/d/sheet-office/view',
+              },
+              {
+                id: 'office-worksheet:2',
+                isHidden: true,
+                linkCapability: 'file-link-only',
+                order: 1,
+                title: 'Hidden Data',
+                webViewLink:
+                  'https://drive.google.com/file/d/sheet-office/view',
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
+      runtime: createRuntime(),
+      scripting: scripting as unknown as typeof browser.scripting,
+      tabs: { query: tabsQuery } as unknown as typeof browser.tabs,
+    });
+
+    const response = await router({
+      requestId: 'request-office-capture-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'sheet-office',
+        source: 'browser-tab',
+        sourceUrl:
+          'https://docs.google.com/spreadsheets/d/sheet-office/edit?resourcekey=rk-public-1',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        structure: {
+          ok: true,
+          structure: {
+            kind: 'office-xlsx',
+            worksheets: [
+              {
+                linkCapability: 'deep-link',
+                webViewLink:
+                  'https://docs.google.com/spreadsheets/d/sheet-office/edit#gid=101',
+              },
+              {
+                linkCapability: 'deep-link',
+                webViewLink:
+                  'https://docs.google.com/spreadsheets/d/sheet-office/edit#gid=202',
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(tabsQuery).toHaveBeenCalledWith({
+      url: 'https://docs.google.com/spreadsheets/d/sheet-office/edit?resourcekey=rk-public-1',
+    });
+    expect(scripting.executeScript).toHaveBeenCalled();
+  });
+
   it('returns office authorization required for private Office browser links without app authorization', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

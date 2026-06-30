@@ -20,6 +20,7 @@ import {
   type FileSelectionAvailability,
   createPickerCollectorTabRecord,
 } from '../../src/explorer/file-selection';
+import { collectExplorerSelectedLinks } from '../../src/explorer/link-copy';
 import {
   createExplorerDraftRepository,
   type ExplorerDraft,
@@ -1299,175 +1300,42 @@ export function ExplorerWorkspaceView() {
     if (!node.link || node.linkCapability !== 'deep-link') {
       return;
     }
+
     await copyTextToClipboard({
-      text: `${node.label}: ${node.link}`,
+      text: node.link,
       document,
       navigatorClipboard: getCopyAdapter(),
     });
-    setScanMessage(`Copied link for ${node.label}.`);
+    setScanMessage('Copied link.');
   }
 
   async function copyFileLink(fileTitle: string, link: string) {
     await copyTextToClipboard({
-      text: `${fileTitle} (file link): ${link}`,
+      text: link,
       document,
       navigatorClipboard: getCopyAdapter(),
     });
-    setScanMessage(`Copied file link for ${fileTitle}.`);
+    setScanMessage('Copied link.');
   }
 
   async function copySelectedLinks() {
-    const lines: string[] = [];
-    const seenLinks = new Set<string>();
-    let sharedFileLinkSelections = 0;
+    const links = collectExplorerSelectedLinks({
+      browserFiles,
+      resolvedFiles: resolvedFiles as Record<string, any>,
+      selectedInternalIds,
+    });
 
-    for (const file of browserFiles) {
-      const resolved = resolvedFiles[file.recordId] as any;
-      if (!resolved?.structure || !resolved.structure.ok) {
-        continue;
-      }
-
-      const selected = selectedInternalIds[file.recordId] ?? new Set<string>();
-      const structure = resolved.structure as any;
-
-      if (structure.kind === 'google-docs') {
-        const walk = (tabs: readonly any[]) => {
-          for (const tab of tabs) {
-            if (selected.has(tab.id)) {
-              if (!seenLinks.has(tab.webViewLink)) {
-                seenLinks.add(tab.webViewLink);
-                lines.push(`${tab.title}: ${tab.webViewLink}`);
-              }
-            }
-            walk(tab.children ?? []);
-          }
-        };
-
-        walk(structure.structure.tabs ?? []);
-      }
-
-      if (structure.kind === 'google-sheets') {
-        for (const sheet of structure.structure.sheets ?? []) {
-          if (selected.has(sheet.id)) {
-            if (!seenLinks.has(sheet.webViewLink)) {
-              seenLinks.add(sheet.webViewLink);
-              lines.push(`${sheet.title}: ${sheet.webViewLink}`);
-            }
-          }
-        }
-        for (const namedRange of structure.structure.namedRanges ?? []) {
-          if (selected.has(namedRange.id)) {
-            if (!seenLinks.has(namedRange.webViewLink)) {
-              seenLinks.add(namedRange.webViewLink);
-              lines.push(`${namedRange.name}: ${namedRange.webViewLink}`);
-            }
-          }
-        }
-      }
-
-      if (structure.kind === 'google-slides') {
-        for (const slide of structure.structure.slides ?? []) {
-          if (selected.has(slide.id)) {
-            if (!seenLinks.has(slide.webViewLink)) {
-              seenLinks.add(slide.webViewLink);
-              lines.push(`${slide.title}: ${slide.webViewLink}`);
-            }
-          }
-        }
-      }
-      if (structure.kind === 'office-docx') {
-        const fileLink = getResolvedStructureFileLink(structure);
-        let includedFileLink = false;
-        const walk = (outline: readonly any[]) => {
-          for (const node of outline) {
-            if (selected.has(node.id)) {
-              if (node.linkCapability === 'deep-link' && node.webViewLink) {
-                if (!seenLinks.has(node.webViewLink)) {
-                  seenLinks.add(node.webViewLink);
-                  lines.push(`${node.title}: ${node.webViewLink}`);
-                }
-              } else if (!includedFileLink && fileLink) {
-                includedFileLink = true;
-                sharedFileLinkSelections += 1;
-                if (!seenLinks.has(fileLink)) {
-                  seenLinks.add(fileLink);
-                  lines.push(
-                    `${file.title || 'Untitled file'} (file link): ${fileLink}`,
-                  );
-                }
-              }
-            }
-            walk(node.children ?? []);
-          }
-        };
-        walk(structure.structure.outline ?? []);
-      }
-      if (structure.kind === 'office-pptx') {
-        const fileLink = getResolvedStructureFileLink(structure);
-        let includedFileLink = false;
-        for (const slide of structure.structure.slides ?? []) {
-          if (selected.has(slide.id)) {
-            if (slide.linkCapability === 'deep-link' && slide.webViewLink) {
-              if (!seenLinks.has(slide.webViewLink)) {
-                seenLinks.add(slide.webViewLink);
-                lines.push(`${slide.title}: ${slide.webViewLink}`);
-              }
-            } else if (!includedFileLink && fileLink) {
-              includedFileLink = true;
-              sharedFileLinkSelections += 1;
-              if (!seenLinks.has(fileLink)) {
-                seenLinks.add(fileLink);
-                lines.push(
-                  `${file.title || 'Untitled file'} (file link): ${fileLink}`,
-                );
-              }
-            }
-          }
-        }
-      }
-      if (structure.kind === 'office-xlsx') {
-        const fileLink = getResolvedStructureFileLink(structure);
-        let includedFileLink = false;
-        for (const worksheet of structure.structure.worksheets ?? []) {
-          if (selected.has(worksheet.id)) {
-            if (
-              worksheet.linkCapability === 'deep-link' &&
-              worksheet.webViewLink
-            ) {
-              if (!seenLinks.has(worksheet.webViewLink)) {
-                seenLinks.add(worksheet.webViewLink);
-                lines.push(`${worksheet.title}: ${worksheet.webViewLink}`);
-              }
-            } else if (!includedFileLink && fileLink) {
-              includedFileLink = true;
-              sharedFileLinkSelections += 1;
-              if (!seenLinks.has(fileLink)) {
-                seenLinks.add(fileLink);
-                lines.push(
-                  `${file.title || 'Untitled file'} (file link): ${fileLink}`,
-                );
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (lines.length === 0) {
-      setScanMessage('Select internal items before copying links.');
+    if (links.length === 0) {
+      setScanMessage('Select internal items with links before copying.');
       return;
     }
 
     await copyTextToClipboard({
-      text: lines.join('\n'),
+      text: links.join('\n'),
       document,
       navigatorClipboard: getCopyAdapter(),
     });
-    setScanMessage(
-      sharedFileLinkSelections > 0
-        ? `Copied ${lines.length} links. ${sharedFileLinkSelections} Office selection groups use a shared file link.`
-        : `Copied ${lines.length} links.`,
-    );
+    setScanMessage(`Copied ${links.length} links.`);
   }
 
   function selectVisibleInternalItems() {
