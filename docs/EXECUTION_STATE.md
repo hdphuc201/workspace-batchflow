@@ -5,9 +5,9 @@
 - Phase: Phase 4 - File resolver and internal structure explorer
 - Task: `P04-T02 - Google Picker integration`
 - Status: `BLOCKED`
-- Latest completed: `P04-T07 - Selection persistence`
-- Blocker: Browser-tab resolution needs deployed proof under the reopened auth model, plus real bridge deployment and credentials
-- Exact next action: Deploy the bridge with real credentials, reconnect the extension with the added read-only scopes, and manually verify `Open Workspace browser tab -> Scan browser tabs -> Resolve file -> Internal items appear`
+- Latest completed: `Public Office link-shared resolution checkpoint committed`
+- Blocker: Manual proof is still pending on a real deployed bridge with real Google credentials, including public link-shared Office files and browser-tab resolution under the reopened auth model
+- Exact next action: Deploy the bridge with real credentials, reconnect the extension with the added read-only scopes, and manually verify `Open Workspace browser tab -> Scan browser tabs -> Resolve file -> Internal items appear` for native Workspace files plus public `.xlsx`, `.docx`, and `.pptx` links
 
 ## Current phase
 
@@ -36,6 +36,8 @@ Main task status: `BLOCKED`.
 - Added a narrow hosted public Workspace resolver route on the bridge plus a server-only `GOOGLE_PUBLIC_API_KEY` configuration path. The bridge still returns only normalized structure payloads and never exposes the key, OAuth code, or tokens to the extension.
 - Updated Explorer scan behavior so unsupported tabs are ignored by default, browser-tab resolution no longer implies “use Picker” as the only fix, and scan summaries distinguish supported Workspace files from ignored tabs.
 - Added focused coverage for the new public bridge client path, bridge route handling, browser-tab public fallback in the background router, and updated Explorer status assertions.
+- Preserved `resourceKey` from browser-scanned URLs through normalization, messaging, Explorer requests, persistence, and bridge public resolution so link-shared Office files can resolve anonymously when Google Drive requires the resource key.
+- Reordered browser Office resolution so the hosted public bridge runs before Picker authorization fallback, and added typed public Office failures for `resource_key_required`, `api_key_misconfigured`, `download_disabled`, `office_authorization_required`, and corrupted Office blobs.
 
 - Converted `apps/picker-bridge` into a deployable Node.js bridge app for Vercel with `server.ts`, real HTTP routes, signed session binding, signed OAuth state, server-side code exchange, MIME-filtered Drive metadata validation, and token/code-free extension responses.
 - Replaced production in-memory session assumptions with a `PickerSessionStore` abstraction plus:

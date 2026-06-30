@@ -927,6 +927,24 @@
   - Deploy the hosted bridge and run the `P04-T02` manual verification matrix.
 # Session Log
 
+## 2026-06-30 - P04-T02 public Office link-shared resolution checkpoint
+
+- Preserved `resourceKey` from browser-scanned Workspace URLs through `parseWorkspaceUrl`, collector normalization, Explorer resolution requests, persistence snapshots, and the hosted bridge client.
+- Reordered browser Office resolution so anonymous hosted-bridge resolution runs before Picker authorization fallback for `.xlsx`, `.docx`, and `.pptx` files opened in Google editors.
+- Updated the hosted bridge public Office resolver to send `X-Goog-Drive-Resource-Keys` on both Drive metadata and `alt=media` download requests, while keeping the API key server-only and still returning normalized structure payloads only.
+- Added typed public Office failure states for missing resource keys, API-key misconfiguration, download-disabled files, corrupted Office blobs, and genuine Office authorization fallback.
+- Verification:
+  - `pnpm exec vitest run --pool threads --maxWorkers 1 src/collector/url-parser.test.ts src/explorer/persistence.test.ts src/picker-bridge/client.test.ts apps/picker-bridge/src/public.test.ts apps/picker-bridge/src/app.test.ts src/background/message-router.test.ts entrypoints/sidepanel/ExplorerWorkspace.test.tsx`.
+  - `pnpm typecheck`.
+  - `pnpm --dir apps/picker-bridge run build`.
+  - `pnpm run build`.
+  - `git diff --check`.
+- Notes:
+  - Public link-shared Office files should now resolve without Picker when anonymous Drive download is allowed and the correct resource key is present.
+  - `P04-T02` remains `BLOCKED` on real bridge deployment, real Google credentials, and manual proof for both native Workspace and public Office browser-tab resolution.
+- Next:
+  - Deploy the bridge with real credentials and manually verify browser-tab resolution for native Workspace files plus public `.xlsx`, `.docx`, and `.pptx` links.
+
 ## 2026-06-25 - P04-T02 deployable bridge implementation
 
 - Converted `apps/picker-bridge` from a pure scaffold into a deployable Node.js bridge app for Vercel using `apps/picker-bridge/server.ts` plus `apps/picker-bridge/src/app.ts`.
