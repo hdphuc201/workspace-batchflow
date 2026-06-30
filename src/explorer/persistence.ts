@@ -15,6 +15,7 @@ const EXPLORER_STATUS_VALUES = [
   'authenticated-accessible',
   'additional-oauth-consent-required',
   'bridge-unavailable',
+  'configuration-error',
   'download-disabled',
   'file-not-found',
   'file-not-public',
@@ -30,6 +31,7 @@ const EXPLORER_STATUS_VALUES = [
   'not-supported',
   'permission-denied',
   'public-file',
+  'resource-key-required',
   'rate-limited',
   'failed',
   'stale',
@@ -45,6 +47,7 @@ const explorerTabSnapshotSchema = scannedBrowserTabSchema
     browserOrder: z.number().int().positive(),
     domain: z.string(),
     fileId: z.string().optional(),
+    resourceKey: z.string().optional(),
     fileType: z.enum([
       'google-docs',
       'google-drive',

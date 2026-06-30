@@ -26,12 +26,13 @@ describe('parseWorkspaceUrl', () => {
     {
       name: 'preserves document tab identifiers',
       input:
-        'https://docs.google.com/document/d/doc-123/edit?usp=sharing&tab=tab-a%2Fb&tab=ignored',
+        'https://docs.google.com/document/d/doc-123/edit?usp=sharing&resourcekey=doc-key-1&tab=tab-a%2Fb&tab=ignored',
       expected: {
         normalizedUrl:
-          'https://docs.google.com/document/d/doc-123/edit?tab=tab-a%2Fb',
+          'https://docs.google.com/document/d/doc-123/edit?resourcekey=doc-key-1&tab=tab-a%2Fb',
         fileType: 'google-docs',
         fileId: 'doc-123',
+        resourceKey: 'doc-key-1',
         internalItemId: 'tab-a/b',
         internalItemKind: 'document-tab',
         isWorkspaceUrl: true,
@@ -52,13 +53,14 @@ describe('parseWorkspaceUrl', () => {
     {
       name: 'parses a Sheets URL with gid from the hash',
       input:
-        'https://docs.google.com/spreadsheets/d/sheet-123/edit#gid=456&range=A1',
+        'https://docs.google.com/spreadsheets/d/sheet-123/edit?resourcekey=sheet-key-1#gid=456&range=A1',
       expected: {
         normalizedUrl:
-          'https://docs.google.com/spreadsheets/d/sheet-123/edit#gid=456',
+          'https://docs.google.com/spreadsheets/d/sheet-123/edit?resourcekey=sheet-key-1#gid=456',
         fileType: 'google-sheets',
         urlKind: 'google-sheets',
         fileId: 'sheet-123',
+        resourceKey: 'sheet-key-1',
         internalItemId: '456',
         internalItemKind: 'sheet',
         isWorkspaceUrl: true,
@@ -83,13 +85,14 @@ describe('parseWorkspaceUrl', () => {
     {
       name: 'parses a Slides page object identifier',
       input:
-        'https://docs.google.com/presentation/d/slide-123/edit#slide=id.p987',
+        'https://docs.google.com/presentation/d/slide-123/edit?resourcekey=slide-key-1#slide=id.p987',
       expected: {
         normalizedUrl:
-          'https://docs.google.com/presentation/d/slide-123/edit#slide=id.p987',
+          'https://docs.google.com/presentation/d/slide-123/edit?resourcekey=slide-key-1#slide=id.p987',
         fileType: 'google-slides',
         urlKind: 'google-slides',
         fileId: 'slide-123',
+        resourceKey: 'slide-key-1',
         internalItemId: 'p987',
         internalItemKind: 'slide',
         isWorkspaceUrl: true,
@@ -169,6 +172,7 @@ describe('parseWorkspaceUrl', () => {
         fileType: 'google-drive',
         urlKind: 'google-drive-open',
         fileId: 'open-123',
+        resourceKey: 'key-1',
         isWorkspaceUrl: true,
         isSupported: true,
       },

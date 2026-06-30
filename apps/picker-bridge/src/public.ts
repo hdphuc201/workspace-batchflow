@@ -20,14 +20,18 @@ export type PublicWorkspaceKind = (typeof PUBLIC_WORKSPACE_KINDS)[number];
 
 export type PublicWorkspaceResolutionStatus =
   | 'public-file'
-  | 'office-public'
-  | 'file-not-public'
+  | 'office_public_ready'
+  | 'office_authorization_required'
+  | 'resource_key_required'
+  | 'not_public'
+  | 'not_found'
+  | 'api_key_misconfigured'
   | 'file-not-found'
   | 'bridge-unavailable'
-  | 'download-disabled'
-  | 'office-file-too-large'
+  | 'download_disabled'
+  | 'office_file_too_large'
   | 'unsupported-file-type'
-  | 'unsupported-or-corrupted-office-file'
+  | 'corrupted_office_file'
   | 'unsupported-url';
 
 export type PublicWorkspaceResolution = {
@@ -68,6 +72,7 @@ export type PublicWorkspaceResolveInput = {
   apiKey?: string;
   fileId: string;
   kind: PublicWorkspaceKind;
+  resourceKey?: string;
   sourceUrl?: string;
 };
 
@@ -197,6 +202,7 @@ const drivePublicFileSchema = z
     id: z.string().min(1),
     mimeType: z.string().min(1),
     name: z.string().min(1),
+    resourceKey: z.string().min(1).optional(),
     size: z.string().regex(/^\d+$/).optional(),
     webViewLink: z.string().url().optional(),
   })
@@ -272,7 +278,64 @@ function buildPublicUrl(
   return url;
 }
 
+function createDriveResourceKeyHeader(fileId: string, resourceKey?: string) {
+  const trimmed = resourceKey?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
 
+  return `${fileId}/${trimmed}`;
+}
+
+function createPublicRequestHeaders(
+  fileId: string,
+  resourceKey?: string,
+  accept?: string,
+) {
+  const headers = new Headers();
+  if (accept) {
+    headers.set('accept', accept);
+  }
+  const driveResourceKey = createDriveResourceKeyHeader(fileId, resourceKey);
+  if (driveResourceKey) {
+    headers.set('X-Goog-Drive-Resource-Keys', driveResourceKey);
+  }
+  return headers;
+}
+
+function classifyPublicOfficeError(
+  status: number,
+  message: string,
+): Exclude<PublicWorkspaceResolutionStatus, 'public-file' | 'office_public_ready'> {
+  const normalizedMessage = message.toLowerCase();
+
+  if (
+    normalizedMessage.includes('api key') ||
+    normalizedMessage.includes('api_key') ||
+    normalizedMessage.includes('referer') ||
+    normalizedMessage.includes('request is missing a valid api key')
+  ) {
+    return 'api_key_misconfigured';
+  }
+
+  if (normalizedMessage.includes('resource key')) {
+    return 'resource_key_required';
+  }
+
+  if (status === 429 || status >= 500) {
+    return 'bridge-unavailable';
+  }
+
+  if (status === 404) {
+    return normalizedMessage.includes('not found') ? 'not_found' : 'not_public';
+  }
+
+  if (status === 401 || status === 403) {
+    return 'not_public';
+  }
+
+  return 'bridge-unavailable';
+}
 
 function normalizeTitle(title: string | undefined, fallback: string) {
   const trimmed = title?.trim();
@@ -533,11 +596,19 @@ function createSlidesStructure(
   };
 }
 
-async function fetchPublicJson<T>(url: URL): Promise<T> {
+async function fetchPublicJson<T>(
+  url: URL,
+  options?: { fileId?: string; resourceKey?: string },
+): Promise<T> {
   const response = await fetch(url.toString(), {
-    headers: {
-      accept: 'application/json',
-    },
+    headers:
+      options?.fileId != null
+        ? createPublicRequestHeaders(
+            options.fileId,
+            options.resourceKey,
+            'application/json',
+          )
+        : { accept: 'application/json' },
     signal: AbortSignal.timeout(PUBLIC_OFFICE_DOWNLOAD_TIMEOUT_MS),
   });
 
@@ -546,6 +617,10 @@ async function fetchPublicJson<T>(url: URL): Promise<T> {
     const message =
       extractGoogleErrorMessage(payload) ??
       `Public Google API request failed with status ${response.status}.`;
+
+    if (message.toLowerCase().includes('api key')) {
+      throw new PublicWorkspaceApiError('api_key_misconfigured', message);
+    }
 
     if (isOfficeFileMessage(message)) {
       throw new PublicWorkspaceApiError(
@@ -560,14 +635,18 @@ async function fetchPublicJson<T>(url: URL): Promise<T> {
       throw new PublicWorkspaceApiError('bridge-unavailable', message);
     }
 
-    throw new PublicWorkspaceApiError('file-not-public', message);
+    throw new PublicWorkspaceApiError('not_public', message);
   }
 
   return payload;
 }
 
-async function fetchPublicBinary(url: URL): Promise<Uint8Array> {
+async function fetchPublicBinary(
+  url: URL,
+  options: { fileId: string; resourceKey?: string },
+): Promise<Uint8Array> {
   const response = await fetch(url.toString(), {
+    headers: createPublicRequestHeaders(options.fileId, options.resourceKey),
     signal: AbortSignal.timeout(PUBLIC_OFFICE_DOWNLOAD_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -575,13 +654,10 @@ async function fetchPublicBinary(url: URL): Promise<Uint8Array> {
     const message =
       extractGoogleErrorMessage(payload) ??
       `Public Google API request failed with status ${response.status}.`;
-    if (response.status === 404) {
-      throw new PublicWorkspaceApiError('file-not-found', message);
-    }
-    if (response.status === 429 || response.status >= 500) {
-      throw new PublicWorkspaceApiError('bridge-unavailable', message);
-    }
-    throw new PublicWorkspaceApiError('file-not-public', message);
+    throw new PublicWorkspaceApiError(
+      classifyPublicOfficeError(response.status, message),
+      message,
+    );
   }
 
   const buffer = new Uint8Array(await response.arrayBuffer());
@@ -592,19 +668,48 @@ async function resolvePublicOfficeFile(
   input: PublicWorkspaceResolveInput,
   fallbackKind: OfficeFileKind,
 ): Promise<PublicWorkspaceResolveResult> {
-  const metadata = drivePublicFileSchema.parse(
-    await fetchPublicJson(
-      buildPublicUrl(
-        input.apiKey!.trim(),
-        'www.googleapis.com',
-        `/drive/v3/files/${encodeURIComponent(input.fileId)}`,
+  let metadata: z.infer<typeof drivePublicFileSchema>;
+  try {
+    metadata = drivePublicFileSchema.parse(
+      await fetchPublicJson(
+        buildPublicUrl(
+          input.apiKey!.trim(),
+          'www.googleapis.com',
+          `/drive/v3/files/${encodeURIComponent(input.fileId)}`,
+          {
+            fields:
+              'id,name,mimeType,size,resourceKey,webViewLink,capabilities(canDownload)',
+            supportsAllDrives: 'true',
+          },
+        ),
         {
-          fields: 'id,name,mimeType,size,webViewLink,capabilities(canDownload)',
-          supportsAllDrives: 'true',
+          fileId: input.fileId,
+          resourceKey: input.resourceKey,
         },
       ),
-    ),
-  );
+    );
+  } catch (error) {
+    if (error instanceof PublicWorkspaceApiError) {
+      if (error.code === 'file-not-found') {
+        const classified = classifyPublicOfficeError(404, error.message);
+        throw new PublicWorkspaceApiError(
+          classified === 'not_public'
+            ? 'office_authorization_required'
+            : classified,
+          error.message,
+        );
+      }
+      if (error.code === 'not_public') {
+        throw new PublicWorkspaceApiError(
+          classifyPublicOfficeError(403, error.message) === 'not_public'
+            ? 'office_authorization_required'
+            : classifyPublicOfficeError(403, error.message),
+          error.message,
+        );
+      }
+    }
+    throw error;
+  }
   const officeKind = mapOfficeMimeTypeToKind(metadata.mimeType);
   if (!officeKind || officeKind !== fallbackKind) {
     throw new PublicWorkspaceApiError(
@@ -614,7 +719,7 @@ async function resolvePublicOfficeFile(
   }
   if (!metadata.capabilities?.canDownload) {
     throw new PublicWorkspaceApiError(
-      'download-disabled',
+      'download_disabled',
       'Download is disabled for this Office file.',
     );
   }
@@ -623,25 +728,40 @@ async function resolvePublicOfficeFile(
     Number(metadata.size) > PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES
   ) {
     throw new PublicWorkspaceApiError(
-      'office-file-too-large',
+      'office_file_too_large',
       `Office files larger than ${PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES} bytes are not supported.`,
     );
   }
 
-  const binary = await fetchPublicBinary(
-    buildPublicUrl(
-      input.apiKey!.trim(),
-      'www.googleapis.com',
-      `/drive/v3/files/${encodeURIComponent(input.fileId)}`,
+  let binary: Uint8Array;
+  try {
+    binary = await fetchPublicBinary(
+      buildPublicUrl(
+        input.apiKey!.trim(),
+        'www.googleapis.com',
+        `/drive/v3/files/${encodeURIComponent(input.fileId)}`,
+        {
+          alt: 'media',
+          supportsAllDrives: 'true',
+        },
+      ),
       {
-        alt: 'media',
-        supportsAllDrives: 'true',
+        fileId: input.fileId,
+        resourceKey: input.resourceKey,
       },
-    ),
-  );
+    );
+  } catch (error) {
+    if (error instanceof PublicWorkspaceApiError && error.code === 'not_public') {
+      throw new PublicWorkspaceApiError(
+        'office_authorization_required',
+        error.message,
+      );
+    }
+    throw error;
+  }
   if (binary.byteLength > PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES) {
     throw new PublicWorkspaceApiError(
-      'office-file-too-large',
+      'office_file_too_large',
       `Office files larger than ${PUBLIC_OFFICE_MAX_FILE_SIZE_BYTES} bytes are not supported.`,
     );
   }
@@ -664,7 +784,7 @@ async function resolvePublicOfficeFile(
     );
   } catch (error) {
     throw new PublicWorkspaceApiError(
-      'unsupported-or-corrupted-office-file',
+      'corrupted_office_file',
       error instanceof Error
         ? error.message
         : 'Office file structure could not be parsed.',
@@ -682,7 +802,7 @@ async function resolvePublicOfficeFile(
         `https://drive.google.com/file/d/${encodeURIComponent(metadata.id)}/view`,
     },
     ok: true,
-    resolution: createResolution('office-public', null),
+    resolution: createResolution('office_public_ready', null),
     structure,
   };
 }
@@ -694,11 +814,11 @@ export async function resolvePublicWorkspaceFile(
     return {
       ok: false,
       error: {
-        code: 'bridge-unavailable',
+        code: 'api_key_misconfigured',
         message: 'Public Workspace resolver is not configured.',
       },
       resolution: createResolution(
-        'bridge-unavailable',
+        'api_key_misconfigured',
         'Public Workspace resolver is not configured.',
       ),
     };

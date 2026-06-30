@@ -554,12 +554,12 @@ describe('background message router', () => {
           JSON.stringify({
             ok: false,
             error: {
-              code: 'file-not-public',
+              code: 'not_public',
               message: 'File is not public.',
             },
             resolution: {
               mode: 'public',
-              status: 'file-not-public',
+              status: 'not_public',
               message: 'File is not public.',
             },
           }),
@@ -615,12 +615,12 @@ describe('background message router', () => {
         JSON.stringify({
           ok: false,
           error: {
-            code: 'file-not-public',
+            code: 'not_public',
             message: 'File is not public.',
           },
           resolution: {
             mode: 'public',
-            status: 'file-not-public',
+            status: 'not_public',
             message: 'File is not public.',
           },
         }),
@@ -655,6 +655,91 @@ describe('background message router', () => {
     });
   });
 
+  it('resolves public Office browser links before requiring Picker authorization', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'https://bridge.example/api/public/workspace/resolve') {
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          fileId: 'sheet-office',
+          kind: 'google-sheets',
+          resourceKey: 'rk-public-1',
+        });
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            file: {
+              fileId: 'sheet-office',
+              isReadOnly: true,
+              kind: 'office-xlsx',
+              title: 'Workbook.xlsx',
+              webViewLink: 'https://drive.google.com/file/d/sheet-office/view',
+            },
+            resolution: {
+              mode: 'public',
+              status: 'office_public_ready',
+              message: null,
+            },
+            structure: {
+              kind: 'office-xlsx',
+              worksheets: [],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('sheets.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              errors: [{ reason: 'forbidden' }],
+              message:
+                'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+            },
+          }),
+          { status: 403, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          error: { errors: [{ reason: 'notFound' }], message: 'File not found.' },
+        }),
+        { status: 404, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      authService: createAuthService({
+        getAccessToken: vi.fn(async () => ({ token: 'access-token-123' })),
+        invalidateToken: vi.fn(async () => undefined),
+      }),
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
+      runtime: createRuntime(),
+    });
+
+    const response = await router({
+      requestId: 'request-office-public-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'sheet-office',
+        source: 'browser-tab',
+        sourceUrl:
+          'https://docs.google.com/spreadsheets/d/sheet-office/edit?resourcekey=rk-public-1',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        resolution: {
+          status: 'office-public',
+        },
+      },
+    });
+  });
+
   it('returns office authorization required for private Office browser links without app authorization', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -663,12 +748,12 @@ describe('background message router', () => {
           JSON.stringify({
             ok: false,
             error: {
-              code: 'file-not-public',
+              code: 'office_authorization_required',
               message: 'File is not public.',
             },
             resolution: {
               mode: 'public',
-              status: 'file-not-public',
+              status: 'office_authorization_required',
               message: 'File is not public.',
             },
           }),
@@ -713,7 +798,8 @@ describe('background message router', () => {
       payload: {
         fileId: 'sheet-office',
         source: 'browser-tab',
-        sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-office/edit',
+        sourceUrl:
+          'https://docs.google.com/spreadsheets/d/sheet-office/edit?resourcekey=rk-private-1',
       },
     });
 
@@ -722,6 +808,52 @@ describe('background message router', () => {
       payload: {
         resolution: {
           status: 'office-authorization-required',
+        },
+      },
+    });
+  });
+
+  it('keeps public Office configuration failures distinct from Picker authorization', async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: {
+            code: 'api_key_misconfigured',
+            message: 'Public Workspace resolver is not configured.',
+          },
+          resolution: {
+            mode: 'public',
+            status: 'api_key_misconfigured',
+            message: 'Public Workspace resolver is not configured.',
+          },
+        }),
+        { status: 500, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const router = createBackgroundMessageRouter({
+      logger: createLoggerSpy(),
+      pickerBridgeConfig: { publicUrl: 'https://bridge.example' },
+      runtime: createRuntime(),
+    });
+
+    const response = await router({
+      requestId: 'request-office-config-1',
+      type: 'explorer/resolve-file',
+      payload: {
+        fileId: 'sheet-office',
+        source: 'browser-tab',
+        sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-office/edit',
+      },
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      payload: {
+        resolution: {
+          status: 'configuration-error',
         },
       },
     });

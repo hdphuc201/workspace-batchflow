@@ -48,6 +48,7 @@ export type PickerBridgeConsumeResponse = {
 export type PickerBridgePublicResolveRequest = {
   fileId: string;
   kind: 'google-docs' | 'google-sheets' | 'google-slides';
+  resourceKey?: string;
   sourceUrl?: string;
 };
 
@@ -70,7 +71,7 @@ export type PickerBridgePublicResolveResponse =
       resolution: {
         message: string | null;
         mode: 'public';
-        status: 'office-public' | 'public-file';
+        status: 'office_public_ready' | 'public-file';
       };
       structure: unknown;
     }

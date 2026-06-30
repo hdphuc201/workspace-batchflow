@@ -251,6 +251,7 @@ describe('picker bridge app routes', () => {
         body: JSON.stringify({
           fileId: 'sheet-office',
           kind: 'google-sheets',
+          resourceKey: 'rk-office-1',
           sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-office/edit',
         }),
       }),
@@ -260,7 +261,7 @@ describe('picker bridge app routes', () => {
     await expect(response.json()).resolves.toMatchObject({
       ok: false,
       error: {
-        code: 'unsupported-or-corrupted-office-file',
+        code: 'corrupted_office_file',
       },
     });
   });

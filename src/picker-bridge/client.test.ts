@@ -137,6 +137,14 @@ describe('picker bridge client', () => {
         expect(init?.headers).toMatchObject({
           origin: 'chrome-extension://extension-123',
         });
+        expect(init?.body).toBe(
+          JSON.stringify({
+            fileId: 'sheet-1',
+            kind: 'google-sheets',
+            resourceKey: 'sheet-key-1',
+            sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-1/edit',
+          }),
+        );
 
         return new Response(
           JSON.stringify({
@@ -184,6 +192,7 @@ describe('picker bridge client', () => {
       client.resolvePublicWorkspaceFile({
         fileId: 'sheet-1',
         kind: 'google-sheets',
+        resourceKey: 'sheet-key-1',
         sourceUrl: 'https://docs.google.com/spreadsheets/d/sheet-1/edit',
       }),
     ).resolves.toMatchObject({

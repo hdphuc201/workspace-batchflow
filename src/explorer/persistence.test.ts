@@ -16,6 +16,7 @@ function createDraft(overrides: Partial<ExplorerDraft> = {}): ExplorerDraft {
           browserOrder: 1,
           domain: 'docs.google.com',
           fileId: 'doc-1',
+          resourceKey: 'doc-key-1',
           fileType: 'google-docs',
           groupId: null,
           highlighted: true,
@@ -77,6 +78,7 @@ function createDraft(overrides: Partial<ExplorerDraft> = {}): ExplorerDraft {
             ok: true,
             reference: {
               fileId: 'doc-1',
+              resourceKey: 'doc-key-1',
               source: 'browser-tab',
             },
           },

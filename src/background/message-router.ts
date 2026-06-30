@@ -317,10 +317,19 @@ function createExplorerResolution(
 function mapBrowserResolutionStatus(errorCode: string) {
   switch (errorCode) {
     case 'download-disabled':
+    case 'download_disabled':
       return 'download-disabled';
+    case 'api_key_misconfigured':
+      return 'configuration-error';
+    case 'resource_key_required':
+      return 'resource-key-required';
+    case 'office_public_ready':
+      return 'office-public';
     case 'office-authorization-required':
+    case 'office_authorization_required':
       return 'office-authorization-required';
     case 'office-file-too-large':
+    case 'office_file_too_large':
       return 'office-file-too-large';
     case 'office-public':
       return 'office-public';
@@ -329,6 +338,7 @@ function mapBrowserResolutionStatus(errorCode: string) {
     case 'unsupported-file-type':
       return 'unsupported-file-type';
     case 'unsupported-or-corrupted-office-file':
+    case 'corrupted_office_file':
       return 'unsupported-or-corrupted-office-file';
     case 'insufficient-scope':
       return 'additional-oauth-consent-required';
@@ -353,7 +363,10 @@ function mapBrowserResolutionStatus(errorCode: string) {
     case 'invalid-response':
       return 'bridge-unavailable';
     case 'file-not-public':
+    case 'not_public':
       return 'file-not-public';
+    case 'not_found':
+      return 'file-not-found';
     case 'bridge-unavailable':
       return 'bridge-unavailable';
     case 'unsupported-url':
@@ -381,17 +394,26 @@ function mapBrowserResolutionStatus(errorCode: string) {
 function mapBrowserDriveErrorCode(errorCode: string) {
   switch (errorCode) {
     case 'download-disabled':
+    case 'download_disabled':
       return 'permission-denied';
     case 'office-authorization-required':
+    case 'office_authorization_required':
       return 'authorization-required';
     case 'office-file-too-large':
+    case 'office_file_too_large':
       return 'invalid-response';
+    case 'api_key_misconfigured':
+      return 'invalid-response';
+    case 'resource_key_required':
+      return 'invalid-response';
+    case 'office_public_ready':
     case 'office-public':
     case 'office-authorized':
       return 'invalid-response';
     case 'unsupported-file-type':
       return 'invalid-response';
     case 'unsupported-or-corrupted-office-file':
+    case 'corrupted_office_file':
       return 'invalid-response';
     case 'insufficient-scope':
       return 'insufficient-scope';
@@ -416,9 +438,12 @@ function mapBrowserDriveErrorCode(errorCode: string) {
     case 'invalid-response':
       return 'invalid-response';
     case 'file-not-public':
+    case 'not_public':
     case 'bridge-unavailable':
     case 'unsupported-url':
       return 'auth-required';
+    case 'not_found':
+      return 'not-found';
     case 'INSUFFICIENT_SCOPE':
       return 'insufficient-scope';
     case 'FILE_NOT_FOUND':
@@ -440,21 +465,33 @@ function mapBrowserDriveErrorCode(errorCode: string) {
 
 function mapBrowserPublicResolutionStatus(errorCode: string) {
   switch (errorCode) {
+    case 'office_authorization_required':
+      return 'office-authorization-required';
     case 'download-disabled':
+    case 'download_disabled':
       return 'download-disabled';
     case 'office-file-too-large':
+    case 'office_file_too_large':
       return 'office-file-too-large';
     case 'office-public':
+    case 'office_public_ready':
       return 'office-public';
+    case 'api_key_misconfigured':
+      return 'configuration-error';
+    case 'resource_key_required':
+      return 'resource-key-required';
     case 'unsupported-file-type':
       return 'unsupported-file-type';
     case 'unsupported-or-corrupted-office-file':
+    case 'corrupted_office_file':
       return 'unsupported-or-corrupted-office-file';
     case 'bridge-unavailable':
       return 'bridge-unavailable';
     case 'file-not-found':
+    case 'not_found':
       return 'file-not-found';
     case 'file-not-public':
+    case 'not_public':
       return 'file-not-public';
     case 'permission-denied':
       return 'permission-denied';
@@ -470,22 +507,33 @@ function mapBrowserPublicResolutionStatus(errorCode: string) {
 
 function mapBrowserPublicDriveErrorCode(errorCode: string) {
   switch (errorCode) {
+    case 'office_authorization_required':
+      return 'authorization-required';
     case 'download-disabled':
+    case 'download_disabled':
       return 'permission-denied';
     case 'office-file-too-large':
+    case 'office_file_too_large':
       return 'invalid-response';
     case 'office-public':
+    case 'office_public_ready':
+      return 'invalid-response';
+    case 'api_key_misconfigured':
+    case 'resource_key_required':
       return 'invalid-response';
     case 'unsupported-file-type':
       return 'invalid-response';
     case 'unsupported-or-corrupted-office-file':
+    case 'corrupted_office_file':
       return 'invalid-response';
     case 'bridge-unavailable':
     case 'invalid-response':
       return 'invalid-response';
     case 'file-not-found':
+    case 'not_found':
       return 'not-found';
     case 'file-not-public':
+    case 'not_public':
     case 'permission-denied':
       return 'permission-denied';
     case 'rate-limited':
@@ -557,6 +605,8 @@ function createDefaultExplorerResolveFileHandler(
     const parsedUrl = request.payload.sourceUrl
       ? parseWorkspaceUrl(request.payload.sourceUrl)
       : null;
+    const resolvedResourceKey =
+      request.payload.resourceKey ?? parsedUrl?.resourceKey;
     const browserKind =
       request.payload.source === 'browser-tab' &&
       parsedUrl &&
@@ -588,6 +638,58 @@ function createDefaultExplorerResolveFileHandler(
     if (browserKind) {
       const browserFileId = parsedUrl?.fileId ?? request.payload.fileId;
       const scope = resolveWorkspaceScope(browserKind);
+      const bridgeUrl = dependencies.pickerBridgeConfig?.publicUrl?.trim();
+      const extensionId = dependencies.runtime.id?.trim();
+      const publicResult =
+        bridgeUrl && extensionId
+          ? await createPickerBridgeClient({
+              bridgeUrl,
+              extensionId,
+              logger: dependencies.logger,
+            }).resolvePublicWorkspaceFile({
+              fileId: browserFileId,
+              kind: browserKind,
+              resourceKey: resolvedResourceKey,
+              sourceUrl: request.payload.sourceUrl,
+            })
+          : null;
+
+      if (publicResult?.ok) {
+        return {
+          drive: {
+            error: null,
+            metadata: createSyntheticDriveMetadata(
+              browserFileId,
+              publicResult.file.kind,
+              request.payload.sourceUrl,
+              {
+                name: publicResult.file.title,
+                webViewLink: publicResult.file.webViewLink,
+              },
+            ),
+            ok: true,
+            reference: {
+              fileId: browserFileId,
+              source: request.payload.source,
+              resourceKey: resolvedResourceKey,
+            },
+          },
+          resolution: createExplorerResolution(
+            'public',
+            publicResult.file.kind.startsWith('office-') ? 'office-public' : 'public-file',
+            null,
+          ),
+          structure: publicResult.structure
+            ? {
+                error: null,
+                kind: publicResult.file.kind,
+                ok: true,
+                structure: publicResult.structure,
+              }
+            : null,
+        };
+      }
+
       const productApiClient = dependencies.authService
         ? createAuthedApiClient([scope])
         : null;
@@ -643,7 +745,7 @@ function createDefaultExplorerResolveFileHandler(
             reference: {
               fileId: browserFileId,
               source: request.payload.source,
-              resourceKey: request.payload.resourceKey,
+              resourceKey: resolvedResourceKey,
             },
           },
           resolution: createExplorerResolution(
@@ -670,7 +772,7 @@ function createDefaultExplorerResolveFileHandler(
             logger: dependencies.logger,
           }).resolveFile({
             fileId: browserFileId,
-            resourceKey: request.payload.resourceKey,
+            resourceKey: resolvedResourceKey,
             source: request.payload.source,
           })
         : null;
@@ -697,57 +799,6 @@ function createDefaultExplorerResolveFileHandler(
         };
       }
 
-      const bridgeUrl = dependencies.pickerBridgeConfig?.publicUrl?.trim();
-      const extensionId = dependencies.runtime.id?.trim();
-      const publicResult =
-        bridgeUrl && extensionId
-          ? await createPickerBridgeClient({
-              bridgeUrl,
-              extensionId,
-              logger: dependencies.logger,
-            }).resolvePublicWorkspaceFile({
-              fileId: browserFileId,
-              kind: browserKind,
-              sourceUrl: request.payload.sourceUrl,
-            })
-          : null;
-
-      if (publicResult?.ok) {
-        return {
-          drive: {
-            error: null,
-            metadata: createSyntheticDriveMetadata(
-              browserFileId,
-              publicResult.file.kind,
-              request.payload.sourceUrl,
-              {
-                name: publicResult.file.title,
-                webViewLink: publicResult.file.webViewLink,
-              },
-            ),
-            ok: true,
-            reference: {
-              fileId: browserFileId,
-              source: request.payload.source,
-              resourceKey: request.payload.resourceKey,
-            },
-          },
-          resolution: createExplorerResolution(
-            'public',
-            publicResult.file.kind.startsWith('office-') ? 'office-public' : 'public-file',
-            null,
-          ),
-          structure: publicResult.structure
-            ? {
-                error: null,
-                kind: publicResult.file.kind,
-                ok: true,
-                structure: publicResult.structure,
-              }
-            : null,
-        };
-      }
-
       const authStatus = authenticated
         ? mapBrowserResolutionStatus(authenticated.error.code)
         : null;
@@ -764,17 +815,19 @@ function createDefaultExplorerResolveFileHandler(
         ? mapBrowserPublicResolutionStatus(publicResult.error.code)
         : null;
       const officeAuthorizationRequired =
-        officeCandidate &&
-        publicResult?.error.code === 'file-not-public' &&
-        (officeDriveStatus === 'sign-in-required' ||
-          officeAuthorizedDrive?.error?.code === 'authorization-required' ||
-          officeAuthorizedDrive?.error?.code === 'not-found' ||
-          officeDriveStatus === 'file-not-found' ||
-          officeDriveStatus === null);
+        publicResult?.error.code === 'office_authorization_required' ||
+        (officeCandidate &&
+          publicResult?.error.code === 'not_public' &&
+          (officeDriveStatus === 'sign-in-required' ||
+            officeAuthorizedDrive?.error?.code === 'authorization-required' ||
+            officeAuthorizedDrive?.error?.code === 'not-found' ||
+            officeDriveStatus === 'file-not-found' ||
+            officeDriveStatus === null));
       const resolutionStatus = officeAuthorizationRequired
         ? 'office-authorization-required'
         : !dependencies.authService &&
-            publicResult?.error.code === 'file-not-public'
+            (publicResult?.error.code === 'file-not-public' ||
+              publicResult?.error.code === 'not_public')
           ? 'sign-in-required'
         : officeStructureStatus && officeStructureStatus !== 'sign-in-required'
           ? officeStructureStatus
@@ -824,7 +877,7 @@ function createDefaultExplorerResolveFileHandler(
             reference: {
               fileId: browserFileId,
               source: request.payload.source,
-              resourceKey: request.payload.resourceKey,
+              resourceKey: resolvedResourceKey,
             },
           },
           resolution: createExplorerResolution(
@@ -853,7 +906,7 @@ function createDefaultExplorerResolveFileHandler(
           reference: {
             fileId: browserFileId,
             source: request.payload.source,
-            resourceKey: request.payload.resourceKey,
+            resourceKey: resolvedResourceKey,
           },
         },
         resolution: createExplorerResolution(

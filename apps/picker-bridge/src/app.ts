@@ -354,6 +354,7 @@ function normalizeCreateSessionInput(
 function normalizePublicResolveInput(value: unknown): {
   fileId: string;
   kind: PublicWorkspaceKind;
+  resourceKey?: string;
   sourceUrl?: string;
 } | null {
   if (value == null || typeof value !== 'object' || Array.isArray(value)) {
@@ -364,6 +365,8 @@ function normalizePublicResolveInput(value: unknown): {
   const fileId =
     typeof payload.fileId === 'string' ? payload.fileId.trim() : '';
   const kind = payload.kind;
+  const resourceKey =
+    typeof payload.resourceKey === 'string' ? payload.resourceKey.trim() : '';
   const sourceUrl =
     typeof payload.sourceUrl === 'string' ? payload.sourceUrl.trim() : '';
 
@@ -385,6 +388,7 @@ function normalizePublicResolveInput(value: unknown): {
   return {
     fileId,
     kind,
+    resourceKey: resourceKey || undefined,
     sourceUrl: sourceUrl || undefined,
   };
 }
@@ -878,20 +882,24 @@ export function createPickerBridgeApp(
       apiKey: config.googlePublicApiKey,
       fileId: body.fileId,
       kind: body.kind,
+      resourceKey: body.resourceKey,
       sourceUrl: body.sourceUrl,
     });
 
     return jsonResponse(
       result.ok
         ? 200
-        : result.error.code === 'bridge-unavailable'
+        : result.error.code === 'api_key_misconfigured'
+          ? 500
+          : result.error.code === 'bridge-unavailable'
           ? 503
-          : result.error.code === 'office-file-too-large'
+          : result.error.code === 'office_file_too_large'
             ? 413
-            : result.error.code === 'download-disabled'
+            : result.error.code === 'download_disabled'
               ? 403
-          : result.error.code === 'unsupported-file-type'
-            || result.error.code === 'unsupported-or-corrupted-office-file'
+          : result.error.code === 'resource_key_required'
+            ? 400
+            : result.error.code === 'corrupted_office_file'
             ? 422
             : 404,
       result,

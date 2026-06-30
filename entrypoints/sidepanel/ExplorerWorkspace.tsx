@@ -121,6 +121,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
           state: 'download-disabled',
           message: resolution.message,
         };
+      case 'configuration-error':
+        return {
+          state: 'configuration-error',
+          message: resolution.message,
+        };
       case 'public-file':
         return {
           state: 'public-file',
@@ -164,6 +169,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
       case 'file-not-public':
         return {
           state: 'file-not-public',
+          message: resolution.message,
+        };
+      case 'resource-key-required':
+        return {
+          state: 'resource-key-required',
           message: resolution.message,
         };
       case 'permission-denied':
@@ -211,6 +221,11 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
       case 'download-disabled':
         return {
           state: 'download-disabled',
+          message: driveError.message,
+        };
+      case 'configuration-error':
+        return {
+          state: 'configuration-error',
           message: driveError.message,
         };
       case 'not-found':
@@ -300,11 +315,25 @@ function mapExplorerStatus(response: ExplorerResolveFileResponsePayload): {
             structureResult.error?.message ??
             'Download is disabled for this Office file.',
         };
+      case 'configuration-error':
+        return {
+          state: 'configuration-error',
+          message:
+            structureResult.error?.message ??
+            'Public Office resolver is misconfigured.',
+        };
       case 'office-file-too-large':
         return {
           state: 'office-file-too-large',
           message:
             structureResult.error?.message ?? 'Office file is too large.',
+        };
+      case 'resource-key-required':
+        return {
+          state: 'resource-key-required',
+          message:
+            structureResult.error?.message ??
+            'This public Office link requires a resource key.',
         };
       case 'unsupported-or-corrupted-office-file':
         return {
@@ -536,6 +565,8 @@ function statusLabel(state: ExplorerStatus) {
       return 'Ready - authenticated';
     case 'download-disabled':
       return 'Download disabled';
+    case 'configuration-error':
+      return 'Configuration error';
     case 'additional-oauth-consent-required':
       return 'Additional OAuth consent required';
     case 'bridge-unavailable':
@@ -544,6 +575,8 @@ function statusLabel(state: ExplorerStatus) {
       return 'File not found';
     case 'file-not-public':
       return 'File not public';
+    case 'resource-key-required':
+      return 'Public link requires resource key';
     case 'authorization-required':
       return 'Authorization required';
     case 'not-supported':
@@ -1085,7 +1118,7 @@ export function ExplorerWorkspaceView() {
         { sendMessage: runtime.sendMessage },
         {
           fileId: file.fileId ?? file.recordId,
-          resourceKey: undefined,
+          resourceKey: file.resourceKey ?? file.parsedUrl?.resourceKey,
           source: file.windowId === 0 ? 'picker' : 'browser-tab',
           sourceUrl: file.sourceUrl,
         },
