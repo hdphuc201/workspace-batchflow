@@ -3,23 +3,23 @@
 ## Current State
 
 - Phase: Phase 4 - File resolver and internal structure explorer
-- Task: `P04-T02 - Google Picker integration`
-- Status: `BLOCKED`
-- Latest completed: `Public Office link-shared resolution checkpoint committed`
-- Blocker: Manual proof is still pending on a real deployed bridge with real Google credentials, including public link-shared Office files and browser-tab resolution under the reopened auth model
-- Exact next action: Deploy the bridge with real credentials, reconnect the extension with the added read-only scopes, and manually verify `Open Workspace browser tab -> Scan browser tabs -> Resolve file -> Internal items appear` for native Workspace files plus public `.xlsx`, `.docx`, and `.pptx` links
+- Task: `P05-T01 - Export domain model`
+- Status: `READY`
+- Latest completed: `P04-T02 - Google Picker integration`
+- Blocker: None
+- Exact next action: Start `P05-T01 - Export domain model` without beginning implementation for later Phase 5 tasks.
 
 ## Current phase
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 remains in progress on branch `phase/04-file-resolver-explorer`. `P04-T02` still has a deployable hosted Picker bridge app, but manual testing reopened the authorization architecture: browser-tab Workspace resolution now requires product-specific read-only scopes plus a typed public-bridge fallback, so Phase 4 remains blocked on deployment and manual proof under the updated model.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 is now complete on branch `phase/04-file-resolver-explorer`. Browser-tab Workspace resolution, public Office link-shared resolution, Picker-backed private Office authorization, Explorer deduplication, copy-link actions, and persistence all passed manual verification. Phase 5 has not started; only `P05-T01` is `READY`.
 
 ## Current task
 
-`P04-T02 - Google Picker integration`
+`P05-T01 - Export domain model`
 
-Main task status: `BLOCKED`.
+Main task status: `READY`.
 
 ## Completed this session
 
@@ -38,6 +38,21 @@ Main task status: `BLOCKED`.
 - Added focused coverage for the new public bridge client path, bridge route handling, browser-tab public fallback in the background router, and updated Explorer status assertions.
 - Preserved `resourceKey` from browser-scanned URLs through normalization, messaging, Explorer requests, persistence, and bridge public resolution so link-shared Office files can resolve anonymously when Google Drive requires the resource key.
 - Reordered browser Office resolution so the hosted public bridge runs before Picker authorization fallback, and added typed public Office failures for `resource_key_required`, `api_key_misconfigured`, `download_disabled`, `office_authorization_required`, and corrupted Office blobs.
+- Completed manual verification for:
+  - native Google Sheets, Docs, and Slides browser-tab resolution without Picker;
+  - public link-shared `.xlsx`, `.docx`, and `.pptx` resolution;
+  - private Office authorization through Picker;
+  - unsupported-tab ignore behavior;
+  - browser/Picker deduplication;
+  - copy-link actions and persistence;
+  - secret-free UI, storage, and logs.
+- Passed the Phase 4 closing quality gate:
+  - `pnpm format:check`
+  - `pnpm lint`
+  - `pnpm typecheck`
+  - `pnpm test`
+  - `pnpm run build`
+  - `git diff --check`
 
 - Converted `apps/picker-bridge` into a deployable Node.js bridge app for Vercel with `server.ts`, real HTTP routes, signed session binding, signed OAuth state, server-side code exchange, MIME-filtered Drive metadata validation, and token/code-free extension responses.
 - Replaced production in-memory session assumptions with a `PickerSessionStore` abstraction plus:

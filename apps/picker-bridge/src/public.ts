@@ -306,7 +306,10 @@ function createPublicRequestHeaders(
 function classifyPublicOfficeError(
   status: number,
   message: string,
-): Exclude<PublicWorkspaceResolutionStatus, 'public-file' | 'office_public_ready'> {
+): Exclude<
+  PublicWorkspaceResolutionStatus,
+  'public-file' | 'office_public_ready'
+> {
   const normalizedMessage = message.toLowerCase();
 
   if (
@@ -751,7 +754,10 @@ async function resolvePublicOfficeFile(
       },
     );
   } catch (error) {
-    if (error instanceof PublicWorkspaceApiError && error.code === 'not_public') {
+    if (
+      error instanceof PublicWorkspaceApiError &&
+      error.code === 'not_public'
+    ) {
       throw new PublicWorkspaceApiError(
         'office_authorization_required',
         error.message,
@@ -906,7 +912,9 @@ export async function resolvePublicWorkspaceFile(
       }
       case 'google-slides': {
         try {
-          const payload = await fetchPublicJson<z.infer<typeof slidesApiSchema>>(
+          const payload = await fetchPublicJson<
+            z.infer<typeof slidesApiSchema>
+          >(
             buildPublicUrl(
               input.apiKey,
               'slides.googleapis.com',

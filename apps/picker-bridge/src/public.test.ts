@@ -208,40 +208,42 @@ describe('resolvePublicWorkspaceFile', () => {
       mimeType,
       officeKind,
     }) => {
-      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url.includes(metadataUrlFragment)) {
-          return createJsonResponse(
-            {
-              error: {
-                message: `This operation is not supported because it is a Microsoft Office file.`,
+      const fetchMock = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          if (url.includes(metadataUrlFragment)) {
+            return createJsonResponse(
+              {
+                error: {
+                  message: `This operation is not supported because it is a Microsoft Office file.`,
+                },
               },
-            },
-            403,
-          );
-        }
-        if (url.includes('alt=media')) {
-          expect(new Headers(init?.headers).get('X-Goog-Drive-Resource-Keys')).toBe(
-            `${fileId}/rk-office-1`,
-          );
-          return new Response(await createOfficeArchive({ ...archive }), {
-            status: 200,
-          });
-        }
+              403,
+            );
+          }
+          if (url.includes('alt=media')) {
+            expect(
+              new Headers(init?.headers).get('X-Goog-Drive-Resource-Keys'),
+            ).toBe(`${fileId}/rk-office-1`);
+            return new Response(await createOfficeArchive({ ...archive }), {
+              status: 200,
+            });
+          }
 
-        expect(new Headers(init?.headers).get('X-Goog-Drive-Resource-Keys')).toBe(
-          `${fileId}/rk-office-1`,
-        );
-        return createJsonResponse({
-          capabilities: { canDownload: true },
-          id: fileId,
-          mimeType,
-          name: fileName,
-          resourceKey: 'rk-office-1',
-          size: '1024',
-          webViewLink: `https://drive.google.com/file/d/${fileId}/view`,
-        });
-      });
+          expect(
+            new Headers(init?.headers).get('X-Goog-Drive-Resource-Keys'),
+          ).toBe(`${fileId}/rk-office-1`);
+          return createJsonResponse({
+            capabilities: { canDownload: true },
+            id: fileId,
+            mimeType,
+            name: fileName,
+            resourceKey: 'rk-office-1',
+            size: '1024',
+            webViewLink: `https://drive.google.com/file/d/${fileId}/view`,
+          });
+        },
+      );
       vi.stubGlobal('fetch', fetchMock);
 
       await expect(

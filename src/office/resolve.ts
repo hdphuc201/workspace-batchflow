@@ -25,8 +25,6 @@ const OFFICE_MAX_ZIP_ENTRY_COUNT = 200;
 const OFFICE_MAX_ENTRY_UNCOMPRESSED_BYTES = 4 * 1024 * 1024;
 const OFFICE_MAX_TOTAL_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
 
-const officeFileKindSchema = z.enum(OFFICE_FILE_KINDS);
-
 const officeWorksheetSchema = z
   .object({
     id: z.string().min(1),
@@ -127,7 +125,7 @@ const officeStructureFailureSchema = z
   })
   .strict();
 
-export type OfficeFileKind = z.infer<typeof officeFileKindSchema>;
+export type OfficeFileKind = (typeof OFFICE_FILE_KINDS)[number];
 export type OfficeWorksheet = z.infer<typeof officeWorksheetSchema>;
 export type OfficeOutlineNode = {
   children: OfficeOutlineNode[];
@@ -140,11 +138,19 @@ export type OfficeOutlineNode = {
 export type OfficeSlide = z.infer<typeof officeSlideSchema>;
 export type OfficeStructure = z.infer<typeof officeStructureSchema>;
 export type OfficeStructureError = z.infer<typeof officeStructureErrorSchema>;
-export type OfficeStructureSuccess = z.infer<typeof officeStructureSuccessSchema>;
-export type OfficeStructureFailure = z.infer<typeof officeStructureFailureSchema>;
+export type OfficeStructureSuccess = z.infer<
+  typeof officeStructureSuccessSchema
+>;
+export type OfficeStructureFailure = z.infer<
+  typeof officeStructureFailureSchema
+>;
 export type OfficeStructureResult =
   | OfficeStructureSuccess
   | OfficeStructureFailure;
+
+// fast-xml-parser returns schema-less nested objects for OOXML documents.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ParsedXml = Record<string, any>;
 
 type GoogleApiClient = ReturnType<typeof createGoogleApiClient>;
 type Logger = ReturnType<typeof createLogger>;
@@ -255,7 +261,7 @@ function parseXml(xml: string) {
     ignoreAttributes: false,
     parseTagValue: false,
     trimValues: false,
-  }).parse(xml) as Record<string, any>;
+  }).parse(xml) as ParsedXml;
 }
 
 function decodeText(data: Uint8Array) {
@@ -322,7 +328,8 @@ function getNestedText(value: unknown): string[] {
   }
   if (typeof value === 'object') {
     return Object.entries(value as Record<string, unknown>).flatMap(
-      ([key, child]) => (key === '#text' ? getNestedText(child) : getNestedText(child)),
+      ([key, child]) =>
+        key === '#text' ? getNestedText(child) : getNestedText(child),
     );
   }
   return [];
@@ -341,15 +348,17 @@ function collectXmlTextNodes(value: unknown): string[] {
   if (typeof value !== 'object') {
     return [];
   }
-  return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => {
-    if (key === '#text' || key === 'a:t' || key === 'w:t' || key === 't') {
+  return Object.entries(value as Record<string, unknown>).flatMap(
+    ([key, child]) => {
+      if (key === '#text' || key === 'a:t' || key === 'w:t' || key === 't') {
+        return collectXmlTextNodes(child);
+      }
+      if (key.startsWith('?') || key.startsWith('xmlns')) {
+        return [];
+      }
       return collectXmlTextNodes(child);
-    }
-    if (key.startsWith('?') || key.startsWith('xmlns')) {
-      return [];
-    }
-    return collectXmlTextNodes(child);
-  });
+    },
+  );
 }
 
 function normalizeZipEntryTarget(basePath: string, target: string) {
@@ -461,7 +470,9 @@ function createHeadingLevelMap(archive: OfficeArchive) {
     return new Map<string, number>();
   }
   const parsed = parseXml(decodeText(stylesXml));
-  const styles = toArray(parsed['w:styles']?.['w:style'] ?? parsed.styles?.style);
+  const styles = toArray(
+    parsed['w:styles']?.['w:style'] ?? parsed.styles?.style,
+  );
   const levels = new Map<string, number>();
   for (const style of styles) {
     const styleId =
@@ -488,7 +499,9 @@ function createHeadingLevelMap(archive: OfficeArchive) {
       levels.set(styleId, Number(outlineLevel) + 1);
       continue;
     }
-    const headingMatch = String(nameValue || styleId).match(/heading\s*([1-6])/i);
+    const headingMatch = String(nameValue || styleId).match(
+      /heading\s*([1-6])/i,
+    );
     if (headingMatch) {
       levels.set(styleId, Number(headingMatch[1]));
     }
@@ -496,6 +509,7 @@ function createHeadingLevelMap(archive: OfficeArchive) {
   return levels;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function extractParagraphText(paragraph: Record<string, any>) {
   const runs = toArray(paragraph['w:r'] ?? paragraph.r);
   const texts = runs.flatMap((run) => getNestedText(run['w:t'] ?? run.t));
@@ -534,7 +548,7 @@ function parseOfficeDocument(
       paragraph?.pPr?.pStyle?.val ??
       '';
     const headingLevel =
-      typeof styleId === 'string' ? headingLevels.get(styleId) ?? null : null;
+      typeof styleId === 'string' ? (headingLevels.get(styleId) ?? null) : null;
     if (headingLevel && text) {
       rawNodes.push({
         kind: 'heading',
@@ -554,11 +568,7 @@ function parseOfficeDocument(
         bookmark?.['w:val'] ??
         bookmark?.val ??
         '';
-      if (
-        typeof name === 'string' &&
-        name.trim() &&
-        !name.startsWith('_')
-      ) {
+      if (typeof name === 'string' && name.trim() && !name.startsWith('_')) {
         rawNodes.push({
           kind: 'bookmark',
           level: 1,
@@ -663,8 +673,7 @@ function parseOfficePresentation(
       throw new Error('PowerPoint slide relationship is missing.');
     }
     const slidePath = normalizeZipEntryTarget('ppt/presentation.xml', target);
-    const title =
-      extractSlideTitle(archive, slidePath) ?? `Slide ${index + 1}`;
+    const title = extractSlideTitle(archive, slidePath) ?? `Slide ${index + 1}`;
     return officeSlideSchema.parse({
       id: `office-slide:${index + 1}`,
       order: index,
@@ -728,7 +737,11 @@ function mapOfficeApiError(
           error.message,
         );
       case 'FILE_NOT_FOUND':
-        return createOfficeStructureError('not-found', correlationId, error.message);
+        return createOfficeStructureError(
+          'not-found',
+          correlationId,
+          error.message,
+        );
       case 'RATE_LIMITED':
       case 'QUOTA_EXCEEDED':
       case 'REQUEST_TIMEOUT':
@@ -774,11 +787,13 @@ export function createOfficeStructureResolver(
   dependencies: OfficeStructureResolverDependencies,
 ) {
   const maxEntryUncompressedBytes =
-    dependencies.maxEntryUncompressedBytes ?? OFFICE_MAX_ENTRY_UNCOMPRESSED_BYTES;
+    dependencies.maxEntryUncompressedBytes ??
+    OFFICE_MAX_ENTRY_UNCOMPRESSED_BYTES;
   const maxFileSizeBytes =
     dependencies.maxFileSizeBytes ?? OFFICE_MAX_FILE_SIZE_BYTES;
   const maxTotalUncompressedBytes =
-    dependencies.maxTotalUncompressedBytes ?? OFFICE_MAX_TOTAL_UNCOMPRESSED_BYTES;
+    dependencies.maxTotalUncompressedBytes ??
+    OFFICE_MAX_TOTAL_UNCOMPRESSED_BYTES;
   const maxZipEntryCount =
     dependencies.maxZipEntryCount ?? OFFICE_MAX_ZIP_ENTRY_COUNT;
 

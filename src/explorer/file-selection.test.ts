@@ -80,7 +80,9 @@ describe('file selection provider', () => {
     });
 
     expect(record.fileId).toBe('xlsx-1');
-    expect(record.sourceUrl).toBe('https://drive.google.com/file/d/xlsx-1/view');
+    expect(record.sourceUrl).toBe(
+      'https://drive.google.com/file/d/xlsx-1/view',
+    );
   });
 
   it('returns static picker files through the provider abstraction', async () => {

@@ -927,6 +927,18 @@
   - Deploy the hosted bridge and run the `P04-T02` manual verification matrix.
 # Session Log
 
+## 2026-06-30 - Phase 4 closure checkpoint
+
+- Manual verification passed for native Workspace browser-tab resolution, public Office link-shared `.xlsx`, `.docx`, and `.pptx` resolution, Picker-backed private Office authorization, unsupported-tab ignore behavior, deduplication, copy-link actions, persistence, and secret-free UI/storage/logs.
+- Phase 4 closing quality gate passed:
+  - `pnpm format:check`
+  - `pnpm lint`
+  - `pnpm typecheck`
+  - `pnpm test`
+  - `pnpm run build`
+  - `git diff --check`
+- Phase 4 is complete. `P05-T01 - Export domain model` is the only `READY` task.
+
 ## 2026-06-30 - P04-T02 public Office link-shared resolution checkpoint
 
 - Preserved `resourceKey` from browser-scanned Workspace URLs through `parseWorkspaceUrl`, collector normalization, Explorer resolution requests, persistence snapshots, and the hosted bridge client.

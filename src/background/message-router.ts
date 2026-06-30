@@ -28,7 +28,10 @@ import {
 import { createDriveMetadataResolver } from '../drive/metadata';
 import { createGoogleApiClient } from '../google/client';
 import { createDocsTabsResolver } from '../docs/tabs';
-import { createOfficeStructureResolver, isOfficeFileKind } from '../office/resolve';
+import {
+  createOfficeStructureResolver,
+  isOfficeFileKind,
+} from '../office/resolve';
 import { createPickerBridgeClient } from '../picker-bridge/client';
 import { createSheetsStructureResolver } from '../sheets/structure';
 import { createSlidesStructureResolver } from '../slides/structure';
@@ -582,7 +585,9 @@ function createSyntheticDriveMetadata(
     modifiedTime: null,
     name:
       options?.name ??
-      (sourceUrl ? (new URL(sourceUrl).pathname.split('/').pop() ?? fileId) : fileId),
+      (sourceUrl
+        ? (new URL(sourceUrl).pathname.split('/').pop() ?? fileId)
+        : fileId),
     revisionId: null,
     sizeBytes: null,
     shortcut: null,
@@ -676,7 +681,9 @@ function createDefaultExplorerResolveFileHandler(
           },
           resolution: createExplorerResolution(
             'public',
-            publicResult.file.kind.startsWith('office-') ? 'office-public' : 'public-file',
+            publicResult.file.kind.startsWith('office-')
+              ? 'office-public'
+              : 'public-file',
             null,
           ),
           structure: publicResult.structure
@@ -762,22 +769,25 @@ function createDefaultExplorerResolveFileHandler(
         };
       }
 
-      const officeCandidate = authenticated?.error.code === 'unsupported-file-type';
+      const officeCandidate =
+        authenticated?.error.code === 'unsupported-file-type';
       const driveApiClient = dependencies.authService
         ? createAuthedApiClient([GOOGLE_PICKER_SCOPE])
         : null;
-      const officeAuthorizedDrive = officeCandidate && driveApiClient
-        ? await createDriveMetadataResolver({
-            apiClient: driveApiClient,
-            logger: dependencies.logger,
-          }).resolveFile({
-            fileId: browserFileId,
-            resourceKey: resolvedResourceKey,
-            source: request.payload.source,
-          })
-        : null;
+      const officeAuthorizedDrive =
+        officeCandidate && driveApiClient
+          ? await createDriveMetadataResolver({
+              apiClient: driveApiClient,
+              logger: dependencies.logger,
+            }).resolveFile({
+              fileId: browserFileId,
+              resourceKey: resolvedResourceKey,
+              source: request.payload.source,
+            })
+          : null;
       const officeAuthorizedStructure =
-        officeAuthorizedDrive?.ok && isOfficeFileKind(officeAuthorizedDrive.metadata.kind)
+        officeAuthorizedDrive?.ok &&
+        isOfficeFileKind(officeAuthorizedDrive.metadata.kind)
           ? await createOfficeStructureResolver({
               apiClient: driveApiClient!,
               logger: dependencies.logger,
@@ -789,7 +799,11 @@ function createDefaultExplorerResolveFileHandler(
       if (officeAuthorizedDrive?.ok && officeAuthorizedStructure?.ok) {
         return {
           drive: officeAuthorizedDrive,
-          resolution: createExplorerResolution('picker', 'office-authorized', null),
+          resolution: createExplorerResolution(
+            'picker',
+            'office-authorized',
+            null,
+          ),
           structure: {
             error: null,
             kind: officeAuthorizedStructure.structure.kind,
@@ -829,15 +843,16 @@ function createDefaultExplorerResolveFileHandler(
             (publicResult?.error.code === 'file-not-public' ||
               publicResult?.error.code === 'not_public')
           ? 'sign-in-required'
-        : officeStructureStatus && officeStructureStatus !== 'sign-in-required'
-          ? officeStructureStatus
-          : officeDriveStatus && officeDriveStatus !== 'sign-in-required'
-            ? officeDriveStatus
-            : authStatus && authStatus !== 'sign-in-required'
-              ? authStatus
-              : publicStatus && publicStatus !== 'bridge-unavailable'
-                ? publicStatus
-                : (officeStructureStatus ??
+          : officeStructureStatus &&
+              officeStructureStatus !== 'sign-in-required'
+            ? officeStructureStatus
+            : officeDriveStatus && officeDriveStatus !== 'sign-in-required'
+              ? officeDriveStatus
+              : authStatus && authStatus !== 'sign-in-required'
+                ? authStatus
+                : publicStatus && publicStatus !== 'bridge-unavailable'
+                  ? publicStatus
+                  : (officeStructureStatus ??
                     officeDriveStatus ??
                     authStatus ??
                     publicStatus ??
@@ -846,16 +861,20 @@ function createDefaultExplorerResolveFileHandler(
         ? 'Authorize this Office file with Picker before resolving its internal structure.'
         : officeAuthorizedStructure && !officeAuthorizedStructure.ok
           ? officeAuthorizedStructure.error.message
-          : officeAuthorizedDrive && !officeAuthorizedDrive.ok && officeAuthorizedDrive.error
+          : officeAuthorizedDrive &&
+              !officeAuthorizedDrive.ok &&
+              officeAuthorizedDrive.error
             ? officeAuthorizedDrive.error.message
-            : authenticated?.error.message ??
+            : (authenticated?.error.message ??
               publicResult?.error.message ??
-              'Workspace file could not be resolved.';
+              'Workspace file could not be resolved.');
       const driveErrorCode = officeAuthorizationRequired
         ? 'authorization-required'
         : officeAuthorizedStructure && !officeAuthorizedStructure.ok
           ? mapBrowserDriveErrorCode(officeAuthorizedStructure.error.code)
-          : officeAuthorizedDrive && !officeAuthorizedDrive.ok && officeAuthorizedDrive.error
+          : officeAuthorizedDrive &&
+              !officeAuthorizedDrive.ok &&
+              officeAuthorizedDrive.error
             ? mapBrowserDriveErrorCode(officeAuthorizedDrive.error.code)
             : authenticated?.error.code &&
                 authStatus &&
@@ -865,7 +884,12 @@ function createDefaultExplorerResolveFileHandler(
                 ? mapBrowserPublicDriveErrorCode(publicResult.error.code)
                 : 'invalid-response';
 
-      if (publicResult || authenticated || officeAuthorizedDrive || officeAuthorizedStructure) {
+      if (
+        publicResult ||
+        authenticated ||
+        officeAuthorizedDrive ||
+        officeAuthorizedStructure
+      ) {
         return {
           drive: {
             error: {

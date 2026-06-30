@@ -892,16 +892,16 @@ export function createPickerBridgeApp(
         : result.error.code === 'api_key_misconfigured'
           ? 500
           : result.error.code === 'bridge-unavailable'
-          ? 503
-          : result.error.code === 'office_file_too_large'
-            ? 413
-            : result.error.code === 'download_disabled'
-              ? 403
-          : result.error.code === 'resource_key_required'
-            ? 400
-            : result.error.code === 'corrupted_office_file'
-            ? 422
-            : 404,
+            ? 503
+            : result.error.code === 'office_file_too_large'
+              ? 413
+              : result.error.code === 'download_disabled'
+                ? 403
+                : result.error.code === 'resource_key_required'
+                  ? 400
+                  : result.error.code === 'corrupted_office_file'
+                    ? 422
+                    : 404,
       result,
     );
   }

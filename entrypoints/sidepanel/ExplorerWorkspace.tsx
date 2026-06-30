@@ -1086,7 +1086,9 @@ export function ExplorerWorkspaceView() {
       };
       setBrowserFiles((current) =>
         current.map((currentFile) =>
-          currentFile.recordId === file.recordId ? authorizedRecord : currentFile,
+          currentFile.recordId === file.recordId
+            ? authorizedRecord
+            : currentFile,
         ),
       );
       setPickerSelectionState('selected');
@@ -1096,7 +1098,9 @@ export function ExplorerWorkspaceView() {
       setFileMessages((current) => ({
         ...current,
         [file.recordId]:
-          error instanceof Error ? error.message : 'Office authorization failed.',
+          error instanceof Error
+            ? error.message
+            : 'Office authorization failed.',
       }));
     }
   }
@@ -1440,12 +1444,15 @@ export function ExplorerWorkspaceView() {
           : structure?.kind === 'google-slides'
             ? buildSlidesNodes(structure, selected)
             : structure?.kind === 'office-docx'
-              ? buildOfficeOutlineNodes(structure.structure.outline ?? [], selected)
+              ? buildOfficeOutlineNodes(
+                  structure.structure.outline ?? [],
+                  selected,
+                )
               : structure?.kind === 'office-pptx'
                 ? buildOfficeSlideNodes(structure, selected)
                 : structure?.kind === 'office-xlsx'
                   ? buildOfficeWorksheetNodes(structure, selected)
-            : [];
+                  : [];
     const allNodeIds = flattenTree(nodes).map((node) => node.id);
     const allSelected =
       allNodeIds.length > 0 && allNodeIds.every((id) => selected.has(id));

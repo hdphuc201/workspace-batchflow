@@ -15,8 +15,6 @@ export const OFFICE_FILE_KINDS = [
   'office-pptx',
 ] as const;
 
-const officeFileKindSchema = z.enum(OFFICE_FILE_KINDS);
-
 const officeWorksheetSchema = z
   .object({
     id: z.string().min(1),
@@ -91,7 +89,7 @@ export const officeStructureSchema = z.discriminatedUnion('kind', [
   officePresentationStructureSchema,
 ]);
 
-export type OfficeFileKind = z.infer<typeof officeFileKindSchema>;
+export type OfficeFileKind = (typeof OFFICE_FILE_KINDS)[number];
 export type OfficeStructure = z.infer<typeof officeStructureSchema>;
 
 export type OfficeArchiveFile = {
@@ -100,6 +98,10 @@ export type OfficeArchiveFile = {
   name: string;
   webViewLink: string | null;
 };
+
+// fast-xml-parser returns schema-less nested objects for OOXML documents.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ParsedXml = Record<string, any>;
 
 export function mapOfficeMimeTypeToKind(
   mimeType: string,
@@ -134,7 +136,7 @@ function parseXml(xml: string) {
     ignoreAttributes: false,
     parseTagValue: false,
     trimValues: false,
-  }).parse(xml) as Record<string, any>;
+  }).parse(xml) as ParsedXml;
 }
 
 function decodeText(data: Uint8Array) {
@@ -201,7 +203,8 @@ function getNestedText(value: unknown): string[] {
   }
   if (typeof value === 'object') {
     return Object.entries(value as Record<string, unknown>).flatMap(
-      ([key, child]) => (key === '#text' ? getNestedText(child) : getNestedText(child)),
+      ([key, child]) =>
+        key === '#text' ? getNestedText(child) : getNestedText(child),
     );
   }
   return [];
@@ -220,15 +223,17 @@ function collectXmlTextNodes(value: unknown): string[] {
   if (typeof value !== 'object') {
     return [];
   }
-  return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => {
-    if (key === '#text' || key === 'a:t' || key === 'w:t' || key === 't') {
+  return Object.entries(value as Record<string, unknown>).flatMap(
+    ([key, child]) => {
+      if (key === '#text' || key === 'a:t' || key === 'w:t' || key === 't') {
+        return collectXmlTextNodes(child);
+      }
+      if (key.startsWith('?') || key.startsWith('xmlns')) {
+        return [];
+      }
       return collectXmlTextNodes(child);
-    }
-    if (key.startsWith('?') || key.startsWith('xmlns')) {
-      return [];
-    }
-    return collectXmlTextNodes(child);
-  });
+    },
+  );
 }
 
 function normalizeZipEntryTarget(basePath: string, target: string) {
@@ -260,7 +265,10 @@ function getRequiredZipEntry(
   return entry;
 }
 
-function parseOfficeSpreadsheet(archive: OfficeArchive, file: OfficeArchiveFile) {
+function parseOfficeSpreadsheet(
+  archive: OfficeArchive,
+  file: OfficeArchiveFile,
+) {
   const workbook = parseXml(
     decodeText(
       getRequiredZipEntry(
@@ -299,7 +307,9 @@ function createHeadingLevelMap(archive: OfficeArchive) {
     return new Map<string, number>();
   }
   const parsed = parseXml(decodeText(stylesXml));
-  const styles = toArray(parsed['w:styles']?.['w:style'] ?? parsed.styles?.style);
+  const styles = toArray(
+    parsed['w:styles']?.['w:style'] ?? parsed.styles?.style,
+  );
   const levels = new Map<string, number>();
   for (const style of styles) {
     const styleId =
@@ -324,7 +334,9 @@ function createHeadingLevelMap(archive: OfficeArchive) {
       levels.set(styleId, Number(outlineLevel) + 1);
       continue;
     }
-    const headingMatch = String(nameValue || styleId).match(/heading\s*([1-6])/i);
+    const headingMatch = String(nameValue || styleId).match(
+      /heading\s*([1-6])/i,
+    );
     if (headingMatch) {
       levels.set(styleId, Number(headingMatch[1]));
     }
@@ -332,6 +344,7 @@ function createHeadingLevelMap(archive: OfficeArchive) {
   return levels;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function extractParagraphText(paragraph: Record<string, any>) {
   const runs = toArray(paragraph['w:r'] ?? paragraph.r);
   const texts = runs.flatMap((run) => getNestedText(run['w:t'] ?? run.t));
@@ -367,7 +380,7 @@ function parseOfficeDocument(archive: OfficeArchive, file: OfficeArchiveFile) {
       paragraph?.['w:pPr']?.['w:pStyle']?.val ??
       '';
     const headingLevel =
-      typeof styleId === 'string' ? headingLevels.get(styleId) ?? null : null;
+      typeof styleId === 'string' ? (headingLevels.get(styleId) ?? null) : null;
     if (headingLevel && text) {
       rawNodes.push({ kind: 'heading', level: headingLevel, title: text });
       continue;
@@ -383,11 +396,7 @@ function parseOfficeDocument(archive: OfficeArchive, file: OfficeArchiveFile) {
         bookmark?.['w:val'] ??
         bookmark?.val ??
         '';
-      if (
-        typeof name === 'string' &&
-        name.trim() &&
-        !name.startsWith('_')
-      ) {
+      if (typeof name === 'string' && name.trim() && !name.startsWith('_')) {
         rawNodes.push({ kind: 'bookmark', level: 1, title: name.trim() });
       }
     }
@@ -463,7 +472,10 @@ function extractSlideTitle(archive: OfficeArchive, slidePath: string) {
   return title ?? null;
 }
 
-function parseOfficePresentation(archive: OfficeArchive, file: OfficeArchiveFile) {
+function parseOfficePresentation(
+  archive: OfficeArchive,
+  file: OfficeArchiveFile,
+) {
   const presentationXml = parseXml(
     decodeText(
       getRequiredZipEntry(

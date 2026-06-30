@@ -656,57 +656,63 @@ describe('background message router', () => {
   });
 
   it('resolves public Office browser links before requiring Picker authorization', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === 'https://bridge.example/api/public/workspace/resolve') {
-        expect(JSON.parse(String(init?.body))).toMatchObject({
-          fileId: 'sheet-office',
-          kind: 'google-sheets',
-          resourceKey: 'rk-public-1',
-        });
-        return new Response(
-          JSON.stringify({
-            ok: true,
-            file: {
-              fileId: 'sheet-office',
-              isReadOnly: true,
-              kind: 'office-xlsx',
-              title: 'Workbook.xlsx',
-              webViewLink: 'https://drive.google.com/file/d/sheet-office/view',
-            },
-            resolution: {
-              mode: 'public',
-              status: 'office_public_ready',
-              message: null,
-            },
-            structure: {
-              kind: 'office-xlsx',
-              worksheets: [],
-            },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      if (url.includes('sheets.googleapis.com')) {
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === 'https://bridge.example/api/public/workspace/resolve') {
+          expect(JSON.parse(String(init?.body))).toMatchObject({
+            fileId: 'sheet-office',
+            kind: 'google-sheets',
+            resourceKey: 'rk-public-1',
+          });
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              file: {
+                fileId: 'sheet-office',
+                isReadOnly: true,
+                kind: 'office-xlsx',
+                title: 'Workbook.xlsx',
+                webViewLink:
+                  'https://drive.google.com/file/d/sheet-office/view',
+              },
+              resolution: {
+                mode: 'public',
+                status: 'office_public_ready',
+                message: null,
+              },
+              structure: {
+                kind: 'office-xlsx',
+                worksheets: [],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (url.includes('sheets.googleapis.com')) {
+          return new Response(
+            JSON.stringify({
+              error: {
+                errors: [{ reason: 'forbidden' }],
+                message:
+                  'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+              },
+            }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
+          );
+        }
+
         return new Response(
           JSON.stringify({
             error: {
-              errors: [{ reason: 'forbidden' }],
-              message:
-                'This operation is not supported for this spreadsheet because it is an Excel .xlsx file.',
+              errors: [{ reason: 'notFound' }],
+              message: 'File not found.',
             },
           }),
-          { status: 403, headers: { 'content-type': 'application/json' } },
+          { status: 404, headers: { 'content-type': 'application/json' } },
         );
-      }
-
-      return new Response(
-        JSON.stringify({
-          error: { errors: [{ reason: 'notFound' }], message: 'File not found.' },
-        }),
-        { status: 404, headers: { 'content-type': 'application/json' } },
-      );
-    });
+      },
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const router = createBackgroundMessageRouter({
@@ -775,7 +781,10 @@ describe('background message router', () => {
 
       return new Response(
         JSON.stringify({
-          error: { errors: [{ reason: 'notFound' }], message: 'File not found.' },
+          error: {
+            errors: [{ reason: 'notFound' }],
+            message: 'File not found.',
+          },
         }),
         { status: 404, headers: { 'content-type': 'application/json' } },
       );
