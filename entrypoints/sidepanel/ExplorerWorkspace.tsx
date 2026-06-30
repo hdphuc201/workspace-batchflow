@@ -51,7 +51,8 @@ type ExplorerTreeNode = {
   isActive?: boolean;
   isHidden?: boolean;
   label: string;
-  link: string;
+  link?: string;
+  linkCapability?: 'deep-link' | 'file-link-only' | 'no-link';
   selected: boolean;
 };
 
@@ -378,6 +379,7 @@ function buildDocsNodes(
     isActive: tab.isActive,
     label: tab.title,
     link: tab.webViewLink,
+    linkCapability: 'deep-link',
     selected: selectedIds.has(tab.id),
   }));
 }
@@ -397,6 +399,7 @@ function buildSheetsNodes(
     isHidden: sheet.isHidden,
     label: sheet.title,
     link: sheet.webViewLink,
+    linkCapability: 'deep-link',
     selected: selectedIds.has(sheet.id),
   }));
   const namedRangeNodes = (result.structure.namedRanges ?? []).map(
@@ -405,6 +408,7 @@ function buildSheetsNodes(
       id: namedRange.id,
       label: namedRange.name,
       link: namedRange.webViewLink,
+      linkCapability: 'deep-link',
       selected: selectedIds.has(namedRange.id),
     }),
   );
@@ -426,6 +430,7 @@ function buildSlidesNodes(
     isActive: slide.isActive,
     label: slide.title,
     link: slide.webViewLink,
+    linkCapability: 'deep-link',
     selected: selectedIds.has(slide.id),
   }));
 }
@@ -445,6 +450,7 @@ function buildOfficeOutlineNodes(
     id: node.id,
     label: node.title,
     link: node.webViewLink,
+    linkCapability: node.linkCapability,
     selected: selectedIds.has(node.id),
   }));
 }
@@ -462,6 +468,7 @@ function buildOfficeWorksheetNodes(
     id: worksheet.id,
     label: worksheet.title,
     link: worksheet.webViewLink,
+    linkCapability: worksheet.linkCapability,
     selected: selectedIds.has(worksheet.id),
   }));
 }
@@ -479,8 +486,21 @@ function buildOfficeSlideNodes(
     id: slide.id,
     label: slide.title,
     link: slide.webViewLink,
+    linkCapability: slide.linkCapability,
     selected: selectedIds.has(slide.id),
   }));
+}
+
+function getResolvedStructureFileLink(structure: any): string | null {
+  return typeof structure?.structure?.webViewLink === 'string'
+    ? structure.structure.webViewLink
+    : null;
+}
+
+function isOfficeStructureKind(kind: string | null | undefined) {
+  return (
+    kind === 'office-docx' || kind === 'office-pptx' || kind === 'office-xlsx'
+  );
 }
 
 function flattenTree(nodes: ExplorerTreeNode[]): ExplorerTreeNode[] {
@@ -623,7 +643,7 @@ function ExplorerTree({
 }: {
   nodes: ExplorerTreeNode[];
   onToggle: (id: string, checked: boolean) => void;
-  onCopyLink: (link: string) => void;
+  onCopyLink: (node: ExplorerTreeNode) => void;
 }) {
   return (
     <ul className="explorer-tree">
@@ -640,9 +660,11 @@ function ExplorerTree({
             {node.badge ? (
               <span className="explorer-badge">{node.badge}</span>
             ) : null}
-            <button type="button" onClick={() => onCopyLink(node.link)}>
-              Copy link
-            </button>
+            {node.link && node.linkCapability === 'deep-link' ? (
+              <button type="button" onClick={() => onCopyLink(node)}>
+                Copy link
+              </button>
+            ) : null}
           </label>
           {node.children?.length ? (
             <div className="explorer-tree__children">
@@ -1273,8 +1295,31 @@ export function ExplorerWorkspaceView() {
     ? getPickerAvailabilityLabel(pickerAvailability)
     : 'Picker not configured';
 
+  async function copyNodeLink(node: ExplorerTreeNode) {
+    if (!node.link || node.linkCapability !== 'deep-link') {
+      return;
+    }
+    await copyTextToClipboard({
+      text: `${node.label}: ${node.link}`,
+      document,
+      navigatorClipboard: getCopyAdapter(),
+    });
+    setScanMessage(`Copied link for ${node.label}.`);
+  }
+
+  async function copyFileLink(fileTitle: string, link: string) {
+    await copyTextToClipboard({
+      text: `${fileTitle} (file link): ${link}`,
+      document,
+      navigatorClipboard: getCopyAdapter(),
+    });
+    setScanMessage(`Copied file link for ${fileTitle}.`);
+  }
+
   async function copySelectedLinks() {
-    const links: string[] = [];
+    const lines: string[] = [];
+    const seenLinks = new Set<string>();
+    let sharedFileLinkSelections = 0;
 
     for (const file of browserFiles) {
       const resolved = resolvedFiles[file.recordId] as any;
@@ -1289,7 +1334,10 @@ export function ExplorerWorkspaceView() {
         const walk = (tabs: readonly any[]) => {
           for (const tab of tabs) {
             if (selected.has(tab.id)) {
-              links.push(tab.webViewLink);
+              if (!seenLinks.has(tab.webViewLink)) {
+                seenLinks.add(tab.webViewLink);
+                lines.push(`${tab.title}: ${tab.webViewLink}`);
+              }
             }
             walk(tab.children ?? []);
           }
@@ -1301,12 +1349,18 @@ export function ExplorerWorkspaceView() {
       if (structure.kind === 'google-sheets') {
         for (const sheet of structure.structure.sheets ?? []) {
           if (selected.has(sheet.id)) {
-            links.push(sheet.webViewLink);
+            if (!seenLinks.has(sheet.webViewLink)) {
+              seenLinks.add(sheet.webViewLink);
+              lines.push(`${sheet.title}: ${sheet.webViewLink}`);
+            }
           }
         }
         for (const namedRange of structure.structure.namedRanges ?? []) {
           if (selected.has(namedRange.id)) {
-            links.push(namedRange.webViewLink);
+            if (!seenLinks.has(namedRange.webViewLink)) {
+              seenLinks.add(namedRange.webViewLink);
+              lines.push(`${namedRange.name}: ${namedRange.webViewLink}`);
+            }
           }
         }
       }
@@ -1314,15 +1368,34 @@ export function ExplorerWorkspaceView() {
       if (structure.kind === 'google-slides') {
         for (const slide of structure.structure.slides ?? []) {
           if (selected.has(slide.id)) {
-            links.push(slide.webViewLink);
+            if (!seenLinks.has(slide.webViewLink)) {
+              seenLinks.add(slide.webViewLink);
+              lines.push(`${slide.title}: ${slide.webViewLink}`);
+            }
           }
         }
       }
       if (structure.kind === 'office-docx') {
+        const fileLink = getResolvedStructureFileLink(structure);
+        let includedFileLink = false;
         const walk = (outline: readonly any[]) => {
           for (const node of outline) {
-            if (selected.has(node.id) && node.webViewLink) {
-              links.push(node.webViewLink);
+            if (selected.has(node.id)) {
+              if (node.linkCapability === 'deep-link' && node.webViewLink) {
+                if (!seenLinks.has(node.webViewLink)) {
+                  seenLinks.add(node.webViewLink);
+                  lines.push(`${node.title}: ${node.webViewLink}`);
+                }
+              } else if (!includedFileLink && fileLink) {
+                includedFileLink = true;
+                sharedFileLinkSelections += 1;
+                if (!seenLinks.has(fileLink)) {
+                  seenLinks.add(fileLink);
+                  lines.push(
+                    `${file.title || 'Untitled file'} (file link): ${fileLink}`,
+                  );
+                }
+              }
             }
             walk(node.children ?? []);
           }
@@ -1330,32 +1403,71 @@ export function ExplorerWorkspaceView() {
         walk(structure.structure.outline ?? []);
       }
       if (structure.kind === 'office-pptx') {
+        const fileLink = getResolvedStructureFileLink(structure);
+        let includedFileLink = false;
         for (const slide of structure.structure.slides ?? []) {
-          if (selected.has(slide.id) && slide.webViewLink) {
-            links.push(slide.webViewLink);
+          if (selected.has(slide.id)) {
+            if (slide.linkCapability === 'deep-link' && slide.webViewLink) {
+              if (!seenLinks.has(slide.webViewLink)) {
+                seenLinks.add(slide.webViewLink);
+                lines.push(`${slide.title}: ${slide.webViewLink}`);
+              }
+            } else if (!includedFileLink && fileLink) {
+              includedFileLink = true;
+              sharedFileLinkSelections += 1;
+              if (!seenLinks.has(fileLink)) {
+                seenLinks.add(fileLink);
+                lines.push(
+                  `${file.title || 'Untitled file'} (file link): ${fileLink}`,
+                );
+              }
+            }
           }
         }
       }
       if (structure.kind === 'office-xlsx') {
+        const fileLink = getResolvedStructureFileLink(structure);
+        let includedFileLink = false;
         for (const worksheet of structure.structure.worksheets ?? []) {
-          if (selected.has(worksheet.id) && worksheet.webViewLink) {
-            links.push(worksheet.webViewLink);
+          if (selected.has(worksheet.id)) {
+            if (
+              worksheet.linkCapability === 'deep-link' &&
+              worksheet.webViewLink
+            ) {
+              if (!seenLinks.has(worksheet.webViewLink)) {
+                seenLinks.add(worksheet.webViewLink);
+                lines.push(`${worksheet.title}: ${worksheet.webViewLink}`);
+              }
+            } else if (!includedFileLink && fileLink) {
+              includedFileLink = true;
+              sharedFileLinkSelections += 1;
+              if (!seenLinks.has(fileLink)) {
+                seenLinks.add(fileLink);
+                lines.push(
+                  `${file.title || 'Untitled file'} (file link): ${fileLink}`,
+                );
+              }
+            }
           }
         }
       }
     }
 
-    if (links.length === 0) {
+    if (lines.length === 0) {
       setScanMessage('Select internal items before copying links.');
       return;
     }
 
     await copyTextToClipboard({
-      text: links.join('\n'),
+      text: lines.join('\n'),
       document,
       navigatorClipboard: getCopyAdapter(),
     });
-    setScanMessage(`Copied ${links.length} links.`);
+    setScanMessage(
+      sharedFileLinkSelections > 0
+        ? `Copied ${lines.length} links. ${sharedFileLinkSelections} Office selection groups use a shared file link.`
+        : `Copied ${lines.length} links.`,
+    );
   }
 
   function selectVisibleInternalItems() {
@@ -1435,6 +1547,10 @@ export function ExplorerWorkspaceView() {
     const driveMetadata = resolved?.drive.ok
       ? (resolved.drive.metadata as any)
       : null;
+    const officeFileLink =
+      structure && isOfficeStructureKind(structure.kind)
+        ? getResolvedStructureFileLink(structure)
+        : null;
 
     const nodes =
       structure?.kind === 'google-docs'
@@ -1517,6 +1633,16 @@ export function ExplorerWorkspaceView() {
               Authorize Office file
             </button>
           ) : null}
+          {officeFileLink ? (
+            <button
+              type="button"
+              onClick={() =>
+                void copyFileLink(file.title || 'Untitled file', officeFileLink)
+              }
+            >
+              Copy file link
+            </button>
+          ) : null}
           <button type="button" onClick={() => removeFile(file.recordId)}>
             Remove
           </button>
@@ -1548,14 +1674,7 @@ export function ExplorerWorkspaceView() {
                 onToggle={(id, checked) =>
                   toggleInternalSelection(file.recordId, id, checked)
                 }
-                onCopyLink={async (link) => {
-                  await copyTextToClipboard({
-                    text: link,
-                    document,
-                    navigatorClipboard: getCopyAdapter(),
-                  });
-                  setScanMessage('Link copied.');
-                }}
+                onCopyLink={copyNodeLink}
               />
             ) : null}
             {structure.kind === 'google-sheets' ? (
@@ -1564,14 +1683,7 @@ export function ExplorerWorkspaceView() {
                 onToggle={(id, checked) =>
                   toggleInternalSelection(file.recordId, id, checked)
                 }
-                onCopyLink={async (link) => {
-                  await copyTextToClipboard({
-                    text: link,
-                    document,
-                    navigatorClipboard: getCopyAdapter(),
-                  });
-                  setScanMessage('Link copied.');
-                }}
+                onCopyLink={copyNodeLink}
               />
             ) : null}
             {structure.kind === 'google-slides' ? (
@@ -1580,14 +1692,7 @@ export function ExplorerWorkspaceView() {
                 onToggle={(id, checked) =>
                   toggleInternalSelection(file.recordId, id, checked)
                 }
-                onCopyLink={async (link) => {
-                  await copyTextToClipboard({
-                    text: link,
-                    document,
-                    navigatorClipboard: getCopyAdapter(),
-                  });
-                  setScanMessage('Link copied.');
-                }}
+                onCopyLink={copyNodeLink}
               />
             ) : null}
             {structure.kind === 'office-docx' ? (
@@ -1596,14 +1701,7 @@ export function ExplorerWorkspaceView() {
                 onToggle={(id, checked) =>
                   toggleInternalSelection(file.recordId, id, checked)
                 }
-                onCopyLink={async (link) => {
-                  await copyTextToClipboard({
-                    text: link,
-                    document,
-                    navigatorClipboard: getCopyAdapter(),
-                  });
-                  setScanMessage('Link copied.');
-                }}
+                onCopyLink={copyNodeLink}
               />
             ) : null}
             {structure.kind === 'office-pptx' ? (
@@ -1612,14 +1710,7 @@ export function ExplorerWorkspaceView() {
                 onToggle={(id, checked) =>
                   toggleInternalSelection(file.recordId, id, checked)
                 }
-                onCopyLink={async (link) => {
-                  await copyTextToClipboard({
-                    text: link,
-                    document,
-                    navigatorClipboard: getCopyAdapter(),
-                  });
-                  setScanMessage('Link copied.');
-                }}
+                onCopyLink={copyNodeLink}
               />
             ) : null}
             {structure.kind === 'office-xlsx' ? (
@@ -1628,14 +1719,7 @@ export function ExplorerWorkspaceView() {
                 onToggle={(id, checked) =>
                   toggleInternalSelection(file.recordId, id, checked)
                 }
-                onCopyLink={async (link) => {
-                  await copyTextToClipboard({
-                    text: link,
-                    document,
-                    navigatorClipboard: getCopyAdapter(),
-                  });
-                  setScanMessage('Link copied.');
-                }}
+                onCopyLink={copyNodeLink}
               />
             ) : null}
           </Fragment>

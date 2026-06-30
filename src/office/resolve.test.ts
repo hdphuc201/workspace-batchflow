@@ -144,11 +144,30 @@ describe('office structure resolver', () => {
       structure: {
         kind: 'office-xlsx',
         worksheets: [
-          { order: 0, title: 'Summary', isHidden: false },
-          { order: 1, title: 'Hidden Data', isHidden: true },
+          {
+            linkCapability: 'file-link-only',
+            order: 0,
+            title: 'Summary',
+            isHidden: false,
+            webViewLink: 'https://drive.google.com/file/d/office-1/view',
+          },
+          {
+            linkCapability: 'file-link-only',
+            order: 1,
+            title: 'Hidden Data',
+            isHidden: true,
+            webViewLink: 'https://drive.google.com/file/d/office-1/view',
+          },
         ],
       },
     });
+    if (result.ok && result.structure.kind === 'office-xlsx') {
+      expect(
+        result.structure.worksheets.every(
+          (worksheet) => !worksheet.webViewLink?.includes('#gid='),
+        ),
+      ).toBe(true);
+    }
     expect(JSON.stringify(result)).not.toContain('access-token-123');
   });
 
@@ -172,10 +191,12 @@ describe('office structure resolver', () => {
         outline: [
           {
             kind: 'heading',
+            linkCapability: 'file-link-only',
             title: 'Intro',
           },
           {
             kind: 'bookmark',
+            linkCapability: 'file-link-only',
             title: 'Appendix',
           },
         ],
@@ -210,8 +231,8 @@ describe('office structure resolver', () => {
       structure: {
         kind: 'office-pptx',
         slides: [
-          { order: 0, title: 'Overview' },
-          { order: 1, title: 'Details' },
+          { linkCapability: 'file-link-only', order: 0, title: 'Overview' },
+          { linkCapability: 'file-link-only', order: 1, title: 'Details' },
         ],
       },
     });

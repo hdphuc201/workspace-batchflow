@@ -19,6 +19,12 @@ export const OFFICE_FILE_KINDS = [
   'office-pptx',
 ] as const;
 
+export const OFFICE_ITEM_LINK_CAPABILITIES = [
+  'deep-link',
+  'file-link-only',
+  'no-link',
+] as const;
+
 const OFFICE_DOWNLOAD_TIMEOUT_MS = 10000;
 const OFFICE_MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const OFFICE_MAX_ZIP_ENTRY_COUNT = 200;
@@ -29,6 +35,7 @@ const officeWorksheetSchema = z
   .object({
     id: z.string().min(1),
     isHidden: z.boolean(),
+    linkCapability: z.enum(OFFICE_ITEM_LINK_CAPABILITIES),
     order: z.number().int().nonnegative(),
     title: z.string().min(1),
     webViewLink: z.string().url().nullable(),
@@ -42,6 +49,7 @@ const officeOutlineNodeSchema: z.ZodType<OfficeOutlineNode> = z.lazy(() =>
       id: z.string().min(1),
       kind: z.enum(['bookmark', 'heading', 'section']),
       level: z.number().int().positive(),
+      linkCapability: z.enum(OFFICE_ITEM_LINK_CAPABILITIES),
       title: z.string().min(1),
       webViewLink: z.string().url().nullable(),
     })
@@ -51,6 +59,7 @@ const officeOutlineNodeSchema: z.ZodType<OfficeOutlineNode> = z.lazy(() =>
 const officeSlideSchema = z
   .object({
     id: z.string().min(1),
+    linkCapability: z.enum(OFFICE_ITEM_LINK_CAPABILITIES),
     order: z.number().int().nonnegative(),
     title: z.string().min(1),
     webViewLink: z.string().url().nullable(),
@@ -126,12 +135,15 @@ const officeStructureFailureSchema = z
   .strict();
 
 export type OfficeFileKind = (typeof OFFICE_FILE_KINDS)[number];
+export type OfficeItemLinkCapability =
+  (typeof OFFICE_ITEM_LINK_CAPABILITIES)[number];
 export type OfficeWorksheet = z.infer<typeof officeWorksheetSchema>;
 export type OfficeOutlineNode = {
   children: OfficeOutlineNode[];
   id: string;
   kind: 'bookmark' | 'heading' | 'section';
   level: number;
+  linkCapability: OfficeItemLinkCapability;
   title: string;
   webViewLink: string | null;
 };
@@ -215,6 +227,12 @@ function createOfficeStructureFailure(
     ok: false,
     structure: null,
   });
+}
+
+function getOfficeItemLinkCapability(
+  webViewLink: string | null,
+): OfficeItemLinkCapability {
+  return webViewLink ? 'file-link-only' : 'no-link';
 }
 
 function getOfficeMimeType(kind: OfficeFileKind) {
@@ -450,6 +468,7 @@ function parseOfficeSpreadsheet(
       isHidden:
         typeof sheet?.state === 'string' &&
         sheet.state.toLowerCase() !== 'visible',
+      linkCapability: getOfficeItemLinkCapability(file.webViewLink ?? null),
       order: index,
       title: path ? title : title,
       webViewLink: file.webViewLink ?? null,
@@ -594,6 +613,7 @@ function parseOfficeDocument(
       id: `office-outline:${index + 1}`,
       kind: node.kind,
       level: node.level,
+      linkCapability: getOfficeItemLinkCapability(file.webViewLink ?? null),
       title: node.title,
       webViewLink: file.webViewLink ?? null,
     });
@@ -676,6 +696,7 @@ function parseOfficePresentation(
     const title = extractSlideTitle(archive, slidePath) ?? `Slide ${index + 1}`;
     return officeSlideSchema.parse({
       id: `office-slide:${index + 1}`,
+      linkCapability: getOfficeItemLinkCapability(file.webViewLink ?? null),
       order: index,
       title,
       webViewLink: file.webViewLink ?? null,

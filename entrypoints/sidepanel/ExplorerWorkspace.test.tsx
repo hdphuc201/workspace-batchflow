@@ -299,6 +299,164 @@ function installBrowserRuntime(storageLocal = createMemoryStorageArea()) {
   return storageLocal;
 }
 
+function installOfficeBrowserRuntime(storageLocal = createMemoryStorageArea()) {
+  const writeText = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+
+  (
+    globalThis as typeof globalThis & {
+      browser?: {
+        runtime?: {
+          sendMessage?: (message: {
+            requestId: string;
+            type: string;
+            payload: unknown;
+          }) => Promise<unknown>;
+        };
+        storage?: {
+          local?: typeof storageLocal;
+        };
+      };
+    }
+  ).browser = {
+    runtime: {
+      sendMessage: vi.fn((message) => {
+        if (message.type === 'core/ping') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              status: 'ok',
+              version: '0.0.0',
+            },
+            type: 'core/ping',
+          });
+        }
+
+        if (message.type === 'collector/scan-tabs') {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              metadata: {
+                activeTabId: null,
+                currentGroupId: null,
+                currentWindowId: null,
+                unsupportedWindowIds: [],
+                windowCount: 1,
+              },
+              scannedAt: '2026-06-25T00:00:00.000Z',
+              scope: {
+                scope: 'current-window',
+              },
+              tabs: [
+                {
+                  active: true,
+                  browserOrder: 1,
+                  favIconUrl: undefined,
+                  groupId: null,
+                  highlighted: true,
+                  isChromeInternal: false,
+                  isExtensionPage: false,
+                  pinned: false,
+                  status: 'complete',
+                  tabId: 10,
+                  tabIndex: 0,
+                  title: 'Workbook.xlsx',
+                  url: 'https://docs.google.com/spreadsheets/d/office-1/edit',
+                  windowId: 1,
+                  windowIndex: 0,
+                },
+              ],
+            },
+            type: 'collector/scan-tabs',
+          });
+        }
+
+        if (
+          message.type === 'explorer/resolve-file' &&
+          message.payload.fileId === 'office-1'
+        ) {
+          return Promise.resolve({
+            requestId: message.requestId,
+            ok: true,
+            payload: {
+              drive: {
+                error: null,
+                metadata: {
+                  fileId: 'office-1',
+                  isReadOnly: true,
+                  isSharedDriveItem: false,
+                  kind: 'office-xlsx',
+                  shortcut: null,
+                },
+                ok: true,
+                reference: {
+                  fileId: 'office-1',
+                  source: 'browser-tab',
+                },
+              },
+              resolution: {
+                message: null,
+                mode: 'public',
+                status: 'office-public',
+              },
+              structure: {
+                error: null,
+                kind: 'office-xlsx',
+                ok: true,
+                structure: {
+                  kind: 'office-xlsx',
+                  title: 'Workbook.xlsx',
+                  webViewLink: 'https://drive.google.com/file/d/office-1/view',
+                  worksheets: [
+                    {
+                      id: 'office-worksheet:1',
+                      isHidden: false,
+                      linkCapability: 'file-link-only',
+                      order: 0,
+                      title: 'Summary',
+                      webViewLink:
+                        'https://drive.google.com/file/d/office-1/view',
+                    },
+                    {
+                      id: 'office-worksheet:2',
+                      isHidden: false,
+                      linkCapability: 'file-link-only',
+                      order: 1,
+                      title: 'Details',
+                      webViewLink:
+                        'https://drive.google.com/file/d/office-1/view',
+                    },
+                  ],
+                },
+              },
+            },
+            type: 'explorer/resolve-file',
+          });
+        }
+
+        return Promise.resolve({
+          requestId: message.requestId,
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'No mock response.',
+          },
+        });
+      }),
+    },
+    storage: {
+      local: storageLocal,
+    },
+  };
+
+  return { storageLocal, writeText };
+}
+
 describe('ExplorerWorkspaceView', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -452,4 +610,57 @@ describe('ExplorerWorkspaceView', () => {
     expect(screen.getByText('Doc tab')).toBeInTheDocument();
     expect(screen.getByLabelText('Select Child Tab')).toBeChecked();
   }, 10000);
+
+  it('deduplicates Office file links and hides per-item copy actions', async () => {
+    installOfficeBrowserRuntime();
+    const user = userEvent.setup();
+
+    render(<ExplorerWorkspaceView />);
+    await user.click(screen.getByRole('button', { name: 'Scan browser tabs' }));
+
+    const officeCard = screen
+      .getByText('Workbook.xlsx')
+      .closest('.explorer-file-card');
+    expect(officeCard).not.toBeNull();
+    await user.click(
+      within(officeCard as HTMLElement).getByRole('button', {
+        name: 'Resolve file',
+      }),
+    );
+
+    expect(await screen.findByText('Summary')).toBeInTheDocument();
+    expect(screen.getByText('Ready - Office public')).toBeInTheDocument();
+    expect(
+      within(officeCard as HTMLElement).queryByRole('button', {
+        name: 'Copy link',
+      }),
+    ).toBeNull();
+
+    await user.click(
+      within(officeCard as HTMLElement).getByRole('button', {
+        name: 'Copy file link',
+      }),
+    );
+    expect(
+      screen.getByText('Copied file link for Workbook.xlsx.'),
+    ).toBeInTheDocument();
+
+    const summarySection = screen.getByRole('region', {
+      name: 'Explorer summary',
+    });
+    await user.click(
+      within(summarySection).getAllByRole('button', {
+        name: 'Select visible',
+      })[0],
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Copy selected links' }),
+    );
+
+    expect(
+      screen.getByText(
+        'Copied 1 links. 1 Office selection groups use a shared file link.',
+      ),
+    ).toBeInTheDocument();
+  });
 });

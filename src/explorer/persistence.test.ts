@@ -169,4 +169,86 @@ describe('createExplorerDraftRepository', () => {
 
     expect(await repository.loadDraft('window:10')).toBeNull();
   });
+
+  it('preserves Office item link capability through persistence', async () => {
+    const storage = createMemoryStorageArea();
+    const repository = createExplorerDraftRepository(storage);
+    const draft = createDraft({
+      files: [
+        {
+          ...createDraft().files[0],
+          activeInternalId: 'office-worksheet:1',
+          browserTab: {
+            ...createDraft().files[0]!.browserTab,
+            fileId: 'office-1',
+            fileType: 'google-sheets',
+            normalizedUrl: 'https://drive.google.com/file/d/office-1/view',
+            sourceUrl: 'https://drive.google.com/file/d/office-1/view',
+            title: 'Workbook.xlsx',
+            url: 'https://drive.google.com/file/d/office-1/view',
+            urlKind: 'drive-file',
+          },
+          resolved: {
+            drive: {
+              error: null,
+              metadata: {
+                capabilities: {
+                  canCopy: true,
+                  canDownload: true,
+                  canEdit: false,
+                  canModifyContent: false,
+                  canShare: false,
+                },
+                fileId: 'office-1',
+                isReadOnly: true,
+                isSharedDriveItem: false,
+                kind: 'office-xlsx',
+                mimeType:
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                modifiedTime: '2026-06-25T00:00:00.000Z',
+                name: 'Workbook.xlsx',
+                revisionId: '42',
+                shortcut: null,
+                sourceFileId: 'office-1',
+                sourceMimeType:
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                sourceName: 'Workbook.xlsx',
+                webViewLink: 'https://drive.google.com/file/d/office-1/view',
+              },
+              ok: true,
+              reference: {
+                fileId: 'office-1',
+                source: 'browser-tab',
+              },
+            },
+            structure: {
+              error: null,
+              kind: 'office-xlsx',
+              ok: true,
+              structure: {
+                kind: 'office-xlsx',
+                title: 'Workbook.xlsx',
+                webViewLink: 'https://drive.google.com/file/d/office-1/view',
+                worksheets: [
+                  {
+                    id: 'office-worksheet:1',
+                    isHidden: false,
+                    linkCapability: 'file-link-only',
+                    order: 0,
+                    title: 'Summary',
+                    webViewLink: 'https://drive.google.com/file/d/office-1/view',
+                  },
+                ],
+              },
+            },
+          },
+          selectedInternalIds: ['office-worksheet:1'],
+        },
+      ],
+    });
+
+    await repository.saveDraft(draft);
+
+    expect(await repository.loadDraft('window:10')).toEqual(draft);
+  });
 });
