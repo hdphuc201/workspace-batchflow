@@ -236,7 +236,8 @@ describe('createExplorerDraftRepository', () => {
                     linkCapability: 'file-link-only',
                     order: 0,
                     title: 'Summary',
-                    webViewLink: 'https://drive.google.com/file/d/office-1/view',
+                    webViewLink:
+                      'https://drive.google.com/file/d/office-1/view',
                   },
                 ],
               },

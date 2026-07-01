@@ -61,7 +61,12 @@ describe('wxt manifest oauth config', () => {
     const manifest = await getManifest();
 
     expect(manifest).not.toHaveProperty('oauth2');
-    expect(manifest.permissions).toEqual(['sidePanel', 'tabs', 'identity']);
+    expect(manifest.permissions).toEqual([
+      'identity',
+      'sidePanel',
+      'scripting',
+      'tabs',
+    ]);
   });
 
   it('includes oauth2 when a valid client ID is configured', async () => {

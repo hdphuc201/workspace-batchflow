@@ -604,7 +604,12 @@ function createSyntheticDriveMetadata(
 function createDefaultExplorerResolveFileHandler(
   dependencies: Pick<
     MessageRouterDependencies,
-    'authService' | 'logger' | 'pickerBridgeConfig' | 'runtime' | 'scripting' | 'tabs'
+    | 'authService'
+    | 'logger'
+    | 'pickerBridgeConfig'
+    | 'runtime'
+    | 'scripting'
+    | 'tabs'
   >,
 ) {
   return async (
@@ -676,7 +681,9 @@ function createDefaultExplorerResolveFileHandler(
       return {
         ...structure,
         structure: enrichOfficeWorksheetLinks(
-          structure.structure as Parameters<typeof enrichOfficeWorksheetLinks>[0],
+          structure.structure as Parameters<
+            typeof enrichOfficeWorksheetLinks
+          >[0],
           captureResult.worksheets,
         ),
       };

@@ -132,18 +132,7 @@ describe('GoogleAuthSettings', () => {
   });
 
   it('renders the not configured state', async () => {
-    render(
-      <GoogleAuthSettings
-        runtime={createRuntime({
-          status: createSnapshot({
-            configured: false,
-            status: 'not-configured',
-            canConnect: false,
-            canRetry: false,
-          }),
-        })}
-      />,
-    );
+    render(<GoogleAuthSettings />);
 
     expect(
       await screen.findByText('Google OAuth is not configured for this build.'),

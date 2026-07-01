@@ -30,9 +30,9 @@ type SheetsEditorLinkCaptureTab = {
 };
 
 type SheetsEditorLinkCaptureTabsApi = {
-  query: (
-    queryInfo: { url?: string },
-  ) => Promise<SheetsEditorLinkCaptureTab[]> | SheetsEditorLinkCaptureTab[];
+  query: (queryInfo: {
+    url?: string;
+  }) => Promise<SheetsEditorLinkCaptureTab[]> | SheetsEditorLinkCaptureTab[];
 };
 
 type SheetsEditorLinkCaptureScriptingApi = {
@@ -51,7 +51,9 @@ function normalizeTitle(text: string) {
 function readSpreadsheetIdFromLocation(href: string) {
   try {
     const url = new URL(href);
-    const parts = url.pathname.split('/').filter((segment) => segment.length > 0);
+    const parts = url.pathname
+      .split('/')
+      .filter((segment) => segment.length > 0);
     const dIndex = parts.indexOf('d');
     return dIndex >= 0 && parts[dIndex + 1] ? parts[dIndex + 1] : null;
   } catch {
@@ -189,13 +191,10 @@ export async function captureSheetsWorksheetLinksFromEditor(): Promise<SheetsEdi
 
     const previousGid = currentActiveSheetId();
     tab.click();
-    const changed = await waitForCondition(
-      () => {
-        const activeGid = currentActiveSheetId();
-        return activeGid != null && activeGid !== previousGid;
-      },
-      2000,
-    );
+    const changed = await waitForCondition(() => {
+      const activeGid = currentActiveSheetId();
+      return activeGid != null && activeGid !== previousGid;
+    }, 2000);
 
     if (!changed) {
       continue;

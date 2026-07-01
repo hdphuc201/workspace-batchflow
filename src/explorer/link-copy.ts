@@ -3,48 +3,88 @@ export type ExplorerResolvedStructure =
       ok: true;
       kind: 'google-docs';
       structure: {
-        tabs?: readonly any[];
+        tabs?: readonly ExplorerDocsTab[];
       };
     }
   | {
       ok: true;
       kind: 'google-sheets';
       structure: {
-        namedRanges?: readonly any[];
-        sheets?: readonly any[];
+        namedRanges?: readonly ExplorerNamedRange[];
+        sheets?: readonly ExplorerSheetsSheet[];
       };
     }
   | {
       ok: true;
       kind: 'google-slides';
       structure: {
-        slides?: readonly any[];
+        slides?: readonly ExplorerSlidesSlide[];
       };
     }
   | {
       ok: true;
       kind: 'office-docx';
       structure: {
-        outline?: readonly any[];
+        outline?: readonly OfficeOutlineNode[];
       };
     }
   | {
       ok: true;
       kind: 'office-pptx';
       structure: {
-        slides?: readonly any[];
+        slides?: readonly OfficeSlideNode[];
       };
     }
   | {
       ok: true;
       kind: 'office-xlsx';
       structure: {
-        worksheets?: readonly any[];
+        worksheets?: readonly OfficeWorksheetNode[];
       };
     }
   | {
       ok: false;
     };
+
+export interface ExplorerDocsTab {
+  children?: readonly ExplorerDocsTab[];
+  id: string;
+  webViewLink?: string | null;
+}
+
+export interface ExplorerSheetsSheet {
+  id: string;
+  webViewLink?: string | null;
+}
+
+export interface ExplorerNamedRange {
+  id: string;
+  webViewLink?: string | null;
+}
+
+export interface ExplorerSlidesSlide {
+  id: string;
+  webViewLink?: string | null;
+}
+
+export interface OfficeOutlineNode {
+  children?: readonly OfficeOutlineNode[];
+  id: string;
+  linkCapability?: 'deep-link' | 'file-link-only' | 'no-link';
+  webViewLink?: string | null;
+}
+
+export interface OfficeSlideNode {
+  id: string;
+  linkCapability?: 'deep-link' | 'file-link-only' | 'no-link';
+  webViewLink?: string | null;
+}
+
+export interface OfficeWorksheetNode {
+  id: string;
+  linkCapability?: 'deep-link' | 'file-link-only' | 'no-link';
+  webViewLink?: string | null;
+}
 
 export function collectExplorerSelectedLinks(input: {
   browserFiles: readonly { recordId: string }[];
@@ -68,7 +108,7 @@ export function collectExplorerSelectedLinks(input: {
     const structure = resolved.structure;
 
     if (structure.kind === 'google-docs') {
-      const walk = (tabs: readonly any[]) => {
+      const walk = (tabs: readonly ExplorerDocsTab[]) => {
         for (const tab of tabs) {
           if (
             selected.has(tab.id) &&
@@ -122,7 +162,7 @@ export function collectExplorerSelectedLinks(input: {
     }
 
     if (structure.kind === 'office-docx') {
-      const walk = (outline: readonly any[]) => {
+      const walk = (outline: readonly OfficeOutlineNode[]) => {
         for (const outlineNode of outline) {
           if (
             selected.has(outlineNode.id) &&

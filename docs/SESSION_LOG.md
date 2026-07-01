@@ -939,6 +939,18 @@
   - `git diff --check`
 - Phase 4 is complete. `P05-T01 - Export domain model` is the only `READY` task.
 
+## 2026-07-01 - Phase 4 final manual verification checkpoint
+
+- Verified manual closeout for runtime-captured Office XLSX worksheet deep links: each selected worksheet now copies only its unique URL, multiple selections copy unique URLs one per line, the correct worksheet opens for every copied URL, the previously active worksheet is restored after mapping, hidden worksheets do not fall back to duplicate parent links, and native Workspace plus public/Picker-authorized Office resolution remain intact.
+- Re-ran the Phase 4 closing gate successfully:
+  - `pnpm format:check`
+  - `pnpm lint`
+  - `pnpm typecheck`
+  - `pnpm test`
+  - `pnpm run build`
+  - `git diff --check`
+- Phase 4 remains complete and `P05-T01 - Export domain model` remains the only `READY` task.
+
 ## 2026-06-30 - P04-T02 public Office link-shared resolution checkpoint
 
 - Preserved `resourceKey` from browser-scanned Workspace URLs through `parseWorkspaceUrl`, collector normalization, Explorer resolution requests, persistence snapshots, and the hosted bridge client.

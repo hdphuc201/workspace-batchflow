@@ -907,7 +907,7 @@ describe('ExplorerWorkspaceView', () => {
         name: 'Copy file link',
       }),
     );
-    expect(screen.getByText('Copied link.')).toBeInTheDocument();
+    expect(await screen.findByText('Copied link.')).toBeInTheDocument();
 
     const summarySection = screen.getByRole('region', {
       name: 'Explorer summary',
@@ -960,7 +960,9 @@ describe('ExplorerWorkspaceView', () => {
         screen.getByRole('button', { name: 'Copy selected links' }),
       ).toBeEnabled();
     });
-    await user.click(screen.getByRole('button', { name: 'Copy selected links' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Copy selected links' }),
+    );
     await waitFor(() => {
       expect(screen.getByText('Copied 1 links.')).toBeInTheDocument();
     });
@@ -975,7 +977,9 @@ describe('ExplorerWorkspaceView', () => {
         screen.getByRole('button', { name: 'Copy selected links' }),
       ).toBeEnabled();
     });
-    await user.click(screen.getByRole('button', { name: 'Copy selected links' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Copy selected links' }),
+    );
     await waitFor(() => {
       expect(screen.getByText('Copied 2 links.')).toBeInTheDocument();
     });

@@ -5,7 +5,7 @@
 - Phase: Phase 4 - File resolver and internal structure explorer
 - Task: `P05-T01 - Export domain model`
 - Status: `READY`
-- Latest completed: `P04-T02 - Google Picker integration`
+- Latest completed: `Phase 4 - File resolver and internal structure explorer`
 - Blocker: None
 - Exact next action: Start `P05-T01 - Export domain model` without beginning implementation for later Phase 5 tasks.
 
@@ -13,7 +13,7 @@
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 is now complete on branch `phase/04-file-resolver-explorer`. Browser-tab Workspace resolution, public Office link-shared resolution, Picker-backed private Office authorization, Explorer deduplication, copy-link actions, and persistence all passed manual verification. Phase 5 has not started; only `P05-T01` is `READY`.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 is now complete on branch `phase/04-file-resolver-explorer`. Browser-tab Workspace resolution, public Office link-shared resolution, Picker-backed private Office authorization, runtime-captured Office worksheet deep links, Explorer deduplication, copy-link actions, and persistence all passed manual verification. Phase 5 has not started; only `P05-T01` is `READY`.
 
 ## Current task
 
