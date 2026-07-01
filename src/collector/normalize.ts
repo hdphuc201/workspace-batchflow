@@ -40,6 +40,7 @@ export type CollectorTabRecord = ScannedBrowserTab & {
   fileType: WorkspaceFileType;
   urlKind: CollectorUrlKind;
   fileId?: string;
+  resourceKey?: string;
   publishedFormId?: string;
   internalItemId?: string;
   internalItemKind?: WorkspaceInternalItemKind;
@@ -159,6 +160,7 @@ export function normalizeScannedTabs(
       fileType: parsedUrl.fileType,
       urlKind: parsedUrl.urlKind,
       fileId: parsedUrl.fileId,
+      resourceKey: parsedUrl.resourceKey,
       publishedFormId: parsedUrl.publishedFormId,
       internalItemId: parsedUrl.internalItemId,
       internalItemKind: parsedUrl.internalItemKind,
@@ -183,6 +185,7 @@ export function deduplicateCollectorTabs(
 
   const seenKeys = new Set<string>();
   const uniqueTabs: CollectorTabRecord[] = [];
+  const uniqueTabIndexes = new Map<string, number>();
   let duplicatesRemoved = 0;
 
   for (const tab of tabs) {
@@ -194,11 +197,25 @@ export function deduplicateCollectorTabs(
     }
 
     if (seenKeys.has(key)) {
+      const existingIndex = uniqueTabIndexes.get(key);
+      if (existingIndex != null) {
+        const existing = uniqueTabs[existingIndex];
+        if (!existing.resourceKey && tab.resourceKey) {
+          uniqueTabs[existingIndex] = {
+            ...existing,
+            normalizedUrl: tab.normalizedUrl,
+            resourceKey: tab.resourceKey,
+            parsedUrl: tab.parsedUrl ?? existing.parsedUrl,
+            sourceUrl: tab.sourceUrl ?? existing.sourceUrl,
+          };
+        }
+      }
       duplicatesRemoved += 1;
       continue;
     }
 
     seenKeys.add(key);
+    uniqueTabIndexes.set(key, uniqueTabs.length);
     uniqueTabs.push(tab);
   }
 

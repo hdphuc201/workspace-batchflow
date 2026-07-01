@@ -45,6 +45,7 @@ import {
 } from '../../src/messaging/client';
 import type { TabScanResult, TabScanScope } from '../../src/collector/tab-scan';
 import { GoogleAuthSettings } from './GoogleAuthSettings';
+import { ExplorerWorkspaceView } from './ExplorerWorkspace';
 
 export type PanelViewId =
   | 'collect'
@@ -97,9 +98,8 @@ const PANEL_VIEWS: PanelView[] = [
     id: 'process',
     label: 'Process',
     title: 'Choose files and actions',
-    description: 'This will be where files and batch actions are selected.',
-    emptyTitle: 'No files selected',
-    emptyBody: 'File selection and actions are not connected yet.',
+    description:
+      'Browse Workspace files, resolve internal structure, and manage selections.',
   },
   {
     id: 'jobs',
@@ -1545,6 +1545,10 @@ function ViewContent({ view }: { view: PanelView }) {
     return <CollectorWorkspaceTabsView />;
   }
 
+  if (view.id === 'process') {
+    return <ExplorerWorkspaceView />;
+  }
+
   if (view.id === 'settings') {
     return <GoogleAuthSettings runtime={getRuntimeMessageClient()} />;
   }
@@ -1616,7 +1620,7 @@ function SidePanelShell() {
       </main>
 
       <footer className="app-status" aria-label="Application status">
-        Phase 2 collector workflow in progress. {backgroundStatus}
+        Phase 4 file resolver explorer in progress. {backgroundStatus}
       </footer>
     </div>
   );

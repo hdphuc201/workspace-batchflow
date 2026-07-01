@@ -32,6 +32,7 @@ export type RuntimeEvent<Listener extends (...args: never[]) => unknown> = {
 
 export type RuntimeApi = {
   getManifest: () => { version: string };
+  id?: string;
   lastError?: { message?: string } | null;
   onInstalled: RuntimeEvent<(details: OnInstalledDetails) => void>;
   onStartup?: RuntimeEvent<() => void>;
@@ -80,8 +81,16 @@ export type BrowserWindow = {
 export type TabsApi = {
   query: (queryInfo: Record<string, unknown>) => Promise<BrowserTab[]>;
   get?: (tabId: number) => Promise<BrowserTab>;
+  create?: (createProperties: {
+    active?: boolean;
+    url: string;
+  }) => Promise<{ id?: number } | undefined>;
 };
 
 export type WindowsApi = {
   getAll: (options: { populate?: boolean }) => Promise<BrowserWindow[]>;
+};
+
+export type PickerBridgeConfig = {
+  publicUrl: string | null;
 };

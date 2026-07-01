@@ -2,9 +2,15 @@
 
 Status values: `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `DEFERRED`.
 
+## Current Task Summary
+
+| ID | Title | Status | Note |
+|---|---|---|---|
+| P04-T02 | Google Picker integration | DONE | Deployment and manual verification passed for native Workspace browser-tab resolution, public Office link-shared files, Picker-backed private Office authorization, deduplication, copy-link actions, and persistence |
+
 Only one main task may be `IN_PROGRESS` at any time. Phase 0 is complete after this checkpoint, so no task is left `IN_PROGRESS`.
 
-Phase 3 is complete and the next phase can begin. `P04-T01` is now `READY` and must be the next main task if work resumes.
+Phase 3 is complete and Phase 4 is now complete. `P04-T01` through `P04-T07` are `DONE`. Phase 5 has not started yet; only `P05-T01` is `READY`.
 
 | ID | Phase | Task | Status | Depends on | Evidence |
 |---|---:|---|---|---|---|
@@ -33,14 +39,14 @@ Phase 3 is complete and the next phase can begin. `P04-T01` is now `READY` and m
 | P03-T04 | 3 | Google API base client | DONE | P03-T03 | Resilient Google API client, allowlisted host policy, and tests are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T05 | 3 | Mock server/fixtures | DONE | P03-T04 | Local Google fixture and mock harness is complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
 | P03-T06 | 3 | Auth UI | DONE | P03-T05 | Google connection UI, accessibility coverage, and typed runtime integration are complete; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
-| P04-T01 | 4 | Drive metadata adapter | READY | P03-T06 | Phase 3 Google OAuth and API client foundation is complete; manual OAuth verification passed; Phase 4 may start with the Drive metadata adapter |
-| P04-T02 | 4 | Google Picker integration | TODO | P04-T01 | |
-| P04-T03 | 4 | Sheets structure resolver | TODO | P04-T02 | |
-| P04-T04 | 4 | Docs tabs resolver | TODO | P04-T03 | |
-| P04-T05 | 4 | Slides resolver | TODO | P04-T04 | |
-| P04-T06 | 4 | Explorer UI | TODO | P04-T05 | |
-| P04-T07 | 4 | Selection persistence | TODO | P04-T06 | |
-| P05-T01 | 5 | Export domain model | TODO | P04-T07 | |
+| P04-T01 | 4 | Drive metadata adapter | DONE | P03-T06 | `src/drive/metadata.ts` adds a typed background-only Drive metadata resolver with minimal `files.get` fields, runtime validation, shortcut/shared-drive handling, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P04-T02 | 4 | Google Picker integration | DONE | P04-T01 | `apps/picker-bridge/server.ts`, `apps/picker-bridge/src/app.ts`, `apps/picker-bridge/src/public.ts`, `apps/picker-bridge/src/flow.ts`, `apps/picker-bridge/src/store.ts`, `src/picker-bridge/client.ts`, and the Explorer/background wiring now provide a deployed and manually verified hosted bridge plus reopened authorization model: native Workspace browser-tab resolution works without Picker, public link-shared `.xlsx`, `.docx`, and `.pptx` files resolve correctly, private Office files can be authorized through Picker, Office XLSX worksheet deep links are captured from the Google Sheets editor runtime, unsupported tabs are ignored, browser/Picker records dedupe cleanly, and copy-link actions plus persistence work without leaking secrets |
+| P04-T03 | 4 | Sheets structure resolver | DONE | P04-T02 | `src/sheets/structure.ts` adds a metadata-only Sheets resolver with field masks, active `gid` parsing, named ranges, stable sheet identities, deep links, and focused tests; `pnpm check`, `pnpm run build`, and `git diff --check` passed |
+| P04-T04 | 4 | Docs tabs resolver | DONE | P04-T03 | `src/docs/tabs.ts` adds a metadata-first Docs tabs resolver with recursive tabs-tree validation, active-tab parsing, legacy fallback handling, and focused tests; `pnpm test -- src/docs/tabs.test.ts`, `pnpm run compile`, and `git diff --check` passed |
+| P04-T05 | 4 | Slides resolver | DONE | P04-T04 | `src/slides/structure.ts` adds a metadata-first Slides resolver with minimal `presentations.get` fields, active-slide parsing, lazy thumbnail strategy, deep-link formatting, and focused tests; `pnpm test -- src/slides/structure.test.ts`, `pnpm run compile`, `pnpm run build`, and `git diff --check` passed |
+| P04-T06 | 4 | Explorer UI | DONE | P04-T05 | Explorer side-panel UI now supports browser-tab file lists, independent file resolution, internal item selection, copy-link actions, and compliant Picker-unavailable fallback; `pnpm test -- entrypoints/sidepanel/ExplorerWorkspace.test.tsx entrypoints/sidepanel/App.test.tsx`, `pnpm run compile`, and `git diff --check` passed |
+| P04-T07 | 4 | Selection persistence | DONE | P04-T06 | Explorer draft state now persists browser-tab file records, resolved metadata, internal selections, and reload rehydration; `pnpm test -- src/explorer/persistence.test.ts entrypoints/sidepanel/ExplorerWorkspace.test.tsx entrypoints/sidepanel/App.test.tsx`, `pnpm run compile`, and `git diff --check` passed |
+| P05-T01 | 5 | Export domain model | READY | P04-T02 | |
 | P05-T02 | 5 | Full file Drive export | TODO | P05-T01 | |
 | P05-T03 | 5 | Single sheet export | TODO | P05-T02 | |
 | P05-T04 | 5 | Selected sheets export | TODO | P05-T03 | |

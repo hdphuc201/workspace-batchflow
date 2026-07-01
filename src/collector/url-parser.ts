@@ -64,6 +64,7 @@ export type ParsedWorkspaceUrl = {
   fileType: WorkspaceFileType;
   urlKind: WorkspaceUrlKind;
   fileId?: string;
+  resourceKey?: string;
   publishedFormId?: string;
   internalItemId?: string;
   internalItemKind?: WorkspaceInternalItemKind;
@@ -142,6 +143,7 @@ function normalizeWorkspaceUrl(
     fileType: result.fileType,
     urlKind: result.urlKind,
     fileId: result.fileId,
+    resourceKey: result.resourceKey,
     publishedFormId: result.publishedFormId,
     internalItemId: result.internalItemId,
     internalItemKind: result.internalItemKind,
@@ -220,6 +222,7 @@ function parseDocsUrl(originalUrl: string, url: URL, pathSegments: string[]) {
     fileType: 'google-docs',
     urlKind: 'google-docs',
     fileId,
+    resourceKey,
     internalItemId: tabId,
     internalItemKind: tabId ? 'document-tab' : undefined,
     isWorkspaceUrl: true,
@@ -259,6 +262,7 @@ function parseSheetsUrl(originalUrl: string, url: URL, pathSegments: string[]) {
     fileType: 'google-sheets',
     urlKind: 'google-sheets',
     fileId,
+    resourceKey,
     internalItemId: gid,
     internalItemKind: gid ? 'sheet' : undefined,
     isWorkspaceUrl: true,
@@ -302,6 +306,7 @@ function parseSlidesUrl(originalUrl: string, url: URL, pathSegments: string[]) {
     fileType: 'google-slides',
     urlKind: 'google-slides',
     fileId,
+    resourceKey,
     internalItemId: slideId,
     internalItemKind: slideId ? 'slide' : undefined,
     isWorkspaceUrl: true,
@@ -365,6 +370,7 @@ function parseFormsUrl(originalUrl: string, url: URL, pathSegments: string[]) {
       fileType: 'google-forms',
       urlKind: 'google-forms',
       fileId,
+      resourceKey,
       isWorkspaceUrl: true,
       isSupported: true,
       normalizedPath: `/forms/d/${encodeURIComponent(fileId)}/${action}`,
@@ -409,6 +415,7 @@ function parseDriveUrl(originalUrl: string, url: URL, pathSegments: string[]) {
       fileType: 'google-drive',
       urlKind: 'google-drive-file',
       fileId,
+      resourceKey,
       isWorkspaceUrl: true,
       isSupported: true,
       normalizedPath: `/file/d/${encodeURIComponent(fileId)}/${action}`,
@@ -465,6 +472,7 @@ function parseDriveUrl(originalUrl: string, url: URL, pathSegments: string[]) {
       fileType: 'google-drive',
       urlKind: 'google-drive-open',
       fileId,
+      resourceKey,
       isWorkspaceUrl: true,
       isSupported: true,
       normalizedPath: '/open',

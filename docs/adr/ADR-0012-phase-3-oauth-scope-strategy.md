@@ -1,61 +1,67 @@
-# ADR-0012 - Use `drive.file` as the only Phase 3 Google OAuth scope
+# ADR-0012 - Phase 3 `drive.file` baseline, superseded for Phase 4 browser-tab resolution
 
 ## Status
 
-Accepted.
+Accepted for Phase 3. Superseded in Phase 4 for browser-tab file resolution.
 
 ## Date
 
-2026-06-23
+2026-06-25
 
 ## Context
 
-Phase 3 adds Google OAuth and a base Google API client foundation, but it does not yet implement Google Picker, Drive metadata adapters, or Docs/Sheets/Slides structure reads.
+Phase 3 intentionally started with only:
 
-The product's security rules require least-privilege permissions. The current user request explicitly prohibits adding broad Drive scopes unless they are truly necessary and forbids implementing Phase 4 capabilities during Phase 3.
+- `https://www.googleapis.com/auth/drive.file`
 
-Official documentation reviewed on 2026-06-23:
+That was correct for Phase 3 because the product had not yet shipped:
 
-- Chrome `chrome.identity`: <https://developer.chrome.com/docs/extensions/reference/api/identity>
-- Chrome manifest `oauth2`: <https://developer.chrome.com/docs/extensions/reference/manifest/oauth2>
+- browser-tab Workspace structure resolution;
+- Picker deployment;
+- Drive metadata adapters;
+- Docs, Sheets, or Slides structure readers.
+
+Phase 4 manual testing later confirmed an important limit:
+
+- `drive.file` is sufficient for Picker-selected files and app-scoped file flows;
+- `drive.file` is not sufficient to guarantee access to arbitrary Workspace files discovered only from open browser tabs.
+
+Official documentation reviewed on 2026-06-25:
+
 - Drive API scope guidance: <https://developers.google.com/workspace/drive/api/guides/api-specific-auth>
 - Docs API scopes: <https://developers.google.com/workspace/docs/api/auth>
 - Sheets API scopes: <https://developers.google.com/workspace/sheets/api/scopes>
 - Slides API scopes: <https://developers.google.com/workspace/slides/api/scopes>
-- Google OAuth verification requirements: <https://support.google.com/cloud/answer/13464321>
-
-Those sources currently document:
-
-- `drive.file` is a recommended non-sensitive scope.
-- Docs, Sheets, and Slides each document `drive.file` as a recommended option.
-- Broader Drive scopes such as `drive`, `drive.readonly`, and `drive.metadata.readonly` are restricted.
-- `chrome.identity.getAuthToken()` can request scopes, and provided scopes can override the manifest list for a given request.
+- Chrome manifest `oauth2`: <https://developer.chrome.com/docs/extensions/reference/manifest/oauth2>
 
 ## Decision
 
-Request only `https://www.googleapis.com/auth/drive.file` in Phase 3.
+Keep ADR-0012 as the historical Phase 3 baseline, but do not treat it as the Phase 4 end state.
 
-Do not request any of the following in Phase 3:
+Phase 4 browser-tab resolution now requires these additional extension OAuth scopes:
 
-- `drive`
+- `https://www.googleapis.com/auth/documents.readonly`
+- `https://www.googleapis.com/auth/spreadsheets.readonly`
+- `https://www.googleapis.com/auth/presentations.readonly`
+
+Keep `https://www.googleapis.com/auth/drive.file` for:
+
+- Picker-selected files;
+- app-scoped Drive access;
+- least-privilege Drive-backed flows that do not require broader Drive scopes.
+
+Do not add:
+
 - `drive.readonly`
 - `drive.metadata.readonly`
-- `documents`
-- `documents.readonly`
-- `spreadsheets`
-- `spreadsheets.readonly`
-- `presentations`
-- `presentations.readonly`
-- `userinfo.email`
-- `userinfo.profile`
-- `openid`
+- `drive`
 
-Also do not add the Chrome `identity.email` permission in Phase 3.
+unless a separate ADR proves they are unavoidable and the user explicitly approves the expansion.
 
 ## Consequences
 
-- OAuth verification impact stays narrower than it would with sensitive or restricted scopes.
-- The Phase 3 UI must not depend on the user's email address or profile.
-- The Phase 3 auth layer must support future incremental authorization or scope overrides without assuming the initial scope set is final.
-- Phase 4 must validate whether `drive.file` alone is sufficient for tab-discovered file access before shipping metadata adapters that assume arbitrary file visibility.
-- If a later phase proves that `drive.file` is insufficient, the repository must update `docs/API_SCOPES.md`, document the exact justification, and re-review verification and privacy impact before expanding scope.
+- Phase 3 documentation remains historically correct but is no longer the current Phase 4 resolver architecture.
+- OAuth consent and privacy materials must now explain that browser-tab resolution uses sensitive read-only Workspace scopes.
+- Public release will require Google OAuth app verification appropriate for those sensitive scopes.
+- Picker remains part of the product, but it is no longer the intended authorization step for every scanned Workspace tab.
+- The current scope source of truth for implementation is now `docs/API_SCOPES.md`, with ADR-0013 covering Picker's narrower role inside the broader Phase 4 authorization model.

@@ -544,4 +544,31 @@ describe('google api client', () => {
       'slides.googleapis.com',
     ]);
   });
+
+  it('supports API-key requests without an auth token', async () => {
+    const client = createGoogleApiClient({
+      apiKey: 'public-api-key-123',
+      fetchImpl: vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        expect(url.searchParams.get('key')).toBe('public-api-key-123');
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { 'content-type': 'application/json' },
+          status: 200,
+        });
+      }) as typeof fetch,
+      logger: createLoggerSpy(),
+    });
+
+    await expect(
+      client.request<{ ok: boolean }>({
+        endpoint: {
+          host: 'docs.googleapis.com',
+          path: '/v1/documents/doc-1',
+        },
+        responseType: 'json',
+      }),
+    ).resolves.toMatchObject({
+      data: { ok: true },
+    });
+  });
 });

@@ -158,6 +158,7 @@ export function createGoogleAuthService(
   async function requestAccessToken(options: {
     interactive: boolean;
     invalidateFirst?: boolean;
+    scopes?: readonly string[];
   }): Promise<AccessTokenResult> {
     if (!config.clientId) {
       throw new AuthServiceError(
@@ -166,6 +167,8 @@ export function createGoogleAuthService(
       );
     }
 
+    const requestedScopes = options.scopes ?? config.scopes;
+
     if (options.invalidateFirst) {
       await clearIdentityState(identity);
     }
@@ -173,7 +176,7 @@ export function createGoogleAuthService(
     try {
       const tokenResult = await identity.getToken({
         interactive: options.interactive,
-        scopes: config.scopes,
+        scopes: requestedScopes,
         enableGranularPermissions: true,
       });
       const token = tokenResult.token?.trim();
@@ -187,10 +190,10 @@ export function createGoogleAuthService(
 
       const grantedScopes = normalizeGrantedScopes(
         tokenResult.grantedScopes,
-        config.scopes,
+        requestedScopes,
       );
 
-      if (!hasAllScopes(grantedScopes, config.scopes)) {
+      if (!hasAllScopes(grantedScopes, requestedScopes)) {
         throw new AuthServiceError(
           'INSUFFICIENT_SCOPE',
           createErrorMessage('INSUFFICIENT_SCOPE'),
@@ -308,10 +311,12 @@ export function createGoogleAuthService(
     async getAccessToken(options?: {
       interactive?: boolean;
       invalidateCachedToken?: boolean;
+      scopes?: readonly string[];
     }): Promise<AccessTokenResult> {
       const tokenResult = await requestAccessToken({
         interactive: options?.interactive ?? false,
         invalidateFirst: options?.invalidateCachedToken,
+        scopes: options?.scopes,
       });
 
       return tokenResult;

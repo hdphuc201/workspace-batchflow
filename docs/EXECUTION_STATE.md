@@ -1,18 +1,101 @@
 # Execution State
 
+## Current State
+
+- Phase: Phase 4 - File resolver and internal structure explorer
+- Task: `P05-T01 - Export domain model`
+- Status: `READY`
+- Latest completed: `Phase 4 - File resolver and internal structure explorer`
+- Blocker: None
+- Exact next action: Start `P05-T01 - Export domain model` without beginning implementation for later Phase 5 tasks.
+
 ## Current phase
 
 Phase 4 - File resolver and internal structure explorer.
 
-Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete.
+Status: Phase 3 is complete on branch `phase/03-google-integration`. `P03-T01 - Google Cloud setup guide`, `P03-T02 - Scope matrix`, `P03-T03 - Auth service`, `P03-T04 - Google API base client`, `P03-T05 - Mock server and fixtures`, and `P03-T06 - Auth UI` are complete. Phase 4 is now complete on branch `phase/04-file-resolver-explorer`. Browser-tab Workspace resolution, public Office link-shared resolution, Picker-backed private Office authorization, runtime-captured Office worksheet deep links, Explorer deduplication, copy-link actions, and persistence all passed manual verification. Phase 5 has not started; only `P05-T01` is `READY`.
 
 ## Current task
 
-None.
+`P05-T01 - Export domain model`
 
-Main task status: `None`.
+Main task status: `READY`.
 
 ## Completed this session
+
+- Reopened the Phase 4 authorization architecture after manual testing proved `drive.file` alone does not make browser-tab scanning viable for Docs, Sheets, and Slides files the user can already open.
+- Expanded extension OAuth scope usage to include:
+  - `documents.readonly`
+  - `spreadsheets.readonly`
+  - `presentations.readonly`
+  while keeping `drive.file` for Picker-selected or app-scoped Drive files.
+- Updated the background resolver flow so browser-tab Workspace files now resolve in deterministic order:
+  - authenticated product resolver first;
+  - hosted public bridge fallback second;
+  - typed per-file error state if neither succeeds.
+- Added a narrow hosted public Workspace resolver route on the bridge plus a server-only `GOOGLE_PUBLIC_API_KEY` configuration path. The bridge still returns only normalized structure payloads and never exposes the key, OAuth code, or tokens to the extension.
+- Updated Explorer scan behavior so unsupported tabs are ignored by default, browser-tab resolution no longer implies “use Picker” as the only fix, and scan summaries distinguish supported Workspace files from ignored tabs.
+- Added focused coverage for the new public bridge client path, bridge route handling, browser-tab public fallback in the background router, and updated Explorer status assertions.
+- Preserved `resourceKey` from browser-scanned URLs through normalization, messaging, Explorer requests, persistence, and bridge public resolution so link-shared Office files can resolve anonymously when Google Drive requires the resource key.
+- Reordered browser Office resolution so the hosted public bridge runs before Picker authorization fallback, and added typed public Office failures for `resource_key_required`, `api_key_misconfigured`, `download_disabled`, `office_authorization_required`, and corrupted Office blobs.
+- Completed manual verification for:
+  - native Google Sheets, Docs, and Slides browser-tab resolution without Picker;
+  - public link-shared `.xlsx`, `.docx`, and `.pptx` resolution;
+  - private Office authorization through Picker;
+  - unsupported-tab ignore behavior;
+  - browser/Picker deduplication;
+  - copy-link actions and persistence;
+  - secret-free UI, storage, and logs.
+- Passed the Phase 4 closing quality gate:
+  - `pnpm format:check`
+  - `pnpm lint`
+  - `pnpm typecheck`
+  - `pnpm test`
+  - `pnpm run build`
+  - `git diff --check`
+
+- Converted `apps/picker-bridge` into a deployable Node.js bridge app for Vercel with `server.ts`, real HTTP routes, signed session binding, signed OAuth state, server-side code exchange, MIME-filtered Drive metadata validation, and token/code-free extension responses.
+- Replaced production in-memory session assumptions with a `PickerSessionStore` abstraction plus:
+  - Upstash Redis REST storage for deployed environments with TTL-backed persistence and scripted atomic consume/rate-limit operations.
+  - memory storage only for unit tests and explicit local development.
+- Updated the extension bridge client so session creation uses the exact extension origin, status polling does not return selection payloads, and one-time consume returns selected file IDs plus minimal metadata only after the bridge reaches `selected`.
+- Updated picker bridge config and manifest generation so `WXT_PICKER_BRIDGE_PUBLIC_URL` adds only the exact configured bridge host permission, with tests for valid, invalid, localhost, credentialed, and placeholder URLs.
+- Added focused automated coverage for bridge routes, store adapters, one-time consume replay rejection, concurrent consume behavior, rate limiting, signed state validation, and manifest host-permission generation.
+
+- Implemented the repository-side hosted Picker bridge scaffold for `P04-T02`.
+- Added `apps/picker-bridge/src/flow.ts` plus focused tests for short-lived picker sessions, state validation, one-time consume, timeout/expiry, malformed callbacks, duplicate file-ID normalization, and exchange-failure handling.
+- Added `src/picker-bridge/config.ts` and `src/picker-bridge/client.ts` plus focused tests for extension-safe public bridge configuration, bridge session creation, polling, timeout handling, and token-free bridge results.
+- Extended runtime messaging with `picker/select-files`, added background bridge wiring, and kept all Picker I/O behind the background layer instead of React.
+- Updated `entrypoints/sidepanel/ExplorerWorkspace.tsx` to surface bridge-configured Picker state, preserve browser-tab-first ordering, dedupe Picker files by Drive file ID, and keep the button disabled whenever the bridge is unavailable or not configured.
+- Added `docs/PICKER_BRIDGE_DEPLOY.md` and updated `docs/GOOGLE_CLOUD_SETUP.md` plus `ADR-0013` with the hosted deployment requirements, server-only secrets, and the remaining proof obligation around picked-file resolution under `drive.file`.
+- Re-ran the full quality gate after the Picker scaffold: `pnpm check`, `pnpm run compile`, `pnpm run build`, and `git diff --check` all passed.
+
+- Completed `P04-T05 - Slides resolver`.
+- Added `src/slides/structure.ts` as a metadata-first Slides resolver built on the Phase 3 Google API client, with minimal `presentations.get` fields, active-slide parsing from the browser URL, stable slide IDs, ordering, notes-presence detection from metadata only, lazy thumbnail strategy, deep-link formatting, and per-file batch isolation.
+- Added `src/slides/structure.test.ts` with focused coverage for multiple slides, ordering, stable object IDs, empty presentations, active and missing active slides, notes presence, permission failure, malformed responses, lazy thumbnail behavior, deep-link formatting, and metadata-only loading.
+- Marked `P04-T07 - Selection persistence` as `DONE` after adding Explorer draft persistence and reload rehydration.
+
+- Completed `P04-T04 - Docs tabs resolver`.
+- Added `src/docs/tabs.ts` as a metadata-first Docs tabs resolver built on the Phase 3 Google API client, with recursive tabs-tree validation, `includeTabsContent=true` plus a minimal fields mask, active-tab parsing from the browser URL, legacy/no-tabs fallback handling, stable tab IDs, nested parent-child tabs, deep-link formatting, and per-file batch isolation.
+- Added `src/docs/tabs.test.ts` with focused coverage for single-tab documents, multiple root tabs, nested child tabs, stable IDs, order preservation, missing titles, active and missing active tabs, permission failure, malformed responses, legacy fallback, deep-link formatting, and no heavy content fetches by default.
+- Updated `docs/adr/ADR-0013-phase-4-picker-architecture.md` with the 2026-06-23 official Google Picker desktop/mobile flow research showing a compliant browser-based companion path and confirming the current repository still lacks the hosted origin, OAuth callback, code-exchange, and extension handoff pieces needed to unblock Picker.
+- Marked `P04-T04` as `DONE` and promoted `P04-T05 - Slides resolver` to the next `READY` task.
+
+- Completed `P04-T03 - Sheets structure resolver`.
+- Added `src/sheets/structure.ts` as a metadata-only Sheets resolver on top of the Phase 3 Google API client, using a minimal `spreadsheets.get` field mask, active `gid` parsing from the Phase 2 URL parser, stable sheet selection IDs, named range extraction, per-sheet deep links, read-only carry-through, and per-file batch isolation.
+- Added `src/sheets/structure.test.ts` with focused coverage for multiple sheets, hidden sheets, order/index preservation, empty spreadsheets, active and invalid `gid` handling, named ranges, read-only state, permission failure, malformed responses, partial batch failure, deep-link formatting, and the guarantee that no grid data or ranges are requested.
+- Marked `P04-T03` as `DONE` and promoted `P04-T04 - Docs tabs resolver` to the next `READY` task.
+
+- Researched `P04-T02 - Google Picker integration` against the current official Google Picker and Chrome MV3 remotely hosted code documentation on 2026-06-23.
+- Added `docs/adr/ADR-0013-phase-4-picker-architecture.md` and concluded that a direct in-extension Google Picker implementation is currently blocked under Chrome MV3 policy and current repo constraints.
+- Added `src/explorer/file-selection.ts` plus `src/explorer/file-selection.test.ts` to define the `FileSelectionProvider` abstraction, unavailable/not-configured provider behavior, and canonical browser-first then picker-second merge policy without exposing tokens.
+- Marked `P04-T02` as `BLOCKED` and promoted `P04-T03 - Sheets structure resolver` to the next `READY` task so Phase 4 can continue safely from browser tabs and fixtures.
+
+- Completed `P04-T01 - Drive metadata adapter`.
+- Added `src/drive/metadata.ts` as a typed background-only Drive metadata resolver built on the Phase 3 Google API client, with minimal `files.get` fields, runtime schema validation, MIME mapping, shared-drive support, shortcut target resolution, cycle/depth guards, read-only detection, per-file error mapping, batch isolation, and redacted adapter logging.
+- Added `src/drive/metadata.test.ts` with focused coverage for Sheets/Docs/Slides MIME mapping, unsupported MIME, minimal field requests, shared drives, read-only flags, shortcut success, shortcut target missing, shortcut cycle/depth failures, permission denied, not found, `drive.file` authorization-required mapping for tab-discovered files, malformed responses, network/rate/quota errors, partial batch failure, and redacted logging.
+- Recorded the current official Phase 4 API and policy research baseline in `docs/DECISIONS.md`, including Drive `files.get`, shortcuts, shared drives, `drive.file`, Sheets `spreadsheets.get`, Docs tabs, Slides `presentations.get`, Google Picker guidance, and Chrome MV3 remotely hosted code policy sources reviewed on 2026-06-23.
+- Marked `P04-T01` as `DONE` and `P04-T02 - Google Picker integration` as the next `READY` task.
 
 - Completed Phase 3 and marked manual OAuth verification `PASSED`.
 - Confirmed the generated manifest now includes `oauth2` with `identity`, the Phase 3 `drive.file` scope, no `client_secret`, and no `<all_urls>`.
@@ -102,6 +185,15 @@ Main task status: `None`.
 - jsdom: `29.1.1`.
 
 ## Verification
+
+- `pnpm test -- src/drive/metadata.test.ts`: passed with 11 focused tests for Drive metadata resolution, shortcut handling, error mapping, batch isolation, and redacted logging.
+- `pnpm test -- src/explorer/file-selection.test.ts`: passed with 4 focused tests for the unavailable/not-configured provider flow, static provider contract, browser-first dedupe ordering, and picker-supported-kind checks.
+- `pnpm test -- src/sheets/structure.test.ts`: passed with 5 focused tests for metadata-only sheet structure resolution, active `gid` handling, named ranges, deep links, error mapping, and no-grid-data requests.
+- `pnpm run compile`: passed after adding the Drive metadata resolver.
+- `pnpm check`: passed after the `P04-T01`, `P04-T02`, and `P04-T03` checkpoints; 23 test files and 195 tests passed.
+- `pnpm run build`: passed after the `P04-T01`, `P04-T02`, and `P04-T03` checkpoints.
+- `git diff --check`: passed after the `P04-T01`, `P04-T02`, and `P04-T03` checkpoints.
+- Diff review: passed for `P04-T01`, the `P04-T02` blocker checkpoint, and `P04-T03`; the Sheets resolver stays metadata-only, does not request grid data or cell values, reuses the existing URL parser for `gid` detection, and returns stable per-sheet links for later explorer UI work.
 
 - `pnpm test -- src/auth/config.test.ts wxt.config.test.ts`: passed after the env-loading fix; config resolution and manifest generation now cover missing, valid, placeholder, invalid, and deterministic scope cases.
 
@@ -204,6 +296,7 @@ Main task status: `None`.
 - `ADR-0007`: validated runtime message envelopes.
 - `ADR-0008`: versioned storage adapters with managed extension stores.
 - `ADR-0012`: Phase 3 uses only `drive.file` and defers broader Google OAuth scopes.
+- `ADR-0013`: hosted Picker bridge architecture is chosen, but deployed proof is still pending for the picked-file access path.
 - No additional Phase 1 review ADR was required.
 
 ## Known failures
@@ -216,10 +309,12 @@ Main task status: `None`.
 - `P01-T07` adds only quality automation; it does not publish, call external product APIs, or approve pnpm build scripts.
 - Prettier and Git ignore local `.codex/` and `.serena/` directories so local agent metadata does not pollute quality checks or repository status.
 - No Phase 1 review findings required a follow-up code fix commit.
+- The hosted Picker bridge is not deployed yet, so the extension still cannot complete a real file-selection flow outside tests and scaffold wiring.
+- The repository still lacks proof that a file selected through the hosted bridge can always be resolved later through the extension's own `drive.file` token path; if that proof fails after deployment, the architecture must shift to bridge-side metadata proxying for picked files.
 
 ## Exact next action
 
-Start `P04-T01 - Drive metadata adapter`.
+Deploy the hosted Picker bridge, configure its Web OAuth credentials and extension-ID allowlist, then run the `P04-T02` manual verification matrix with a real selected file.
 
 ## Resume instructions
 
@@ -228,5 +323,7 @@ Start `P04-T01 - Drive metadata adapter`.
 3. Read this file.
 4. Read `docs/TASKS.md`.
 5. Read `docs/GOOGLE_CLOUD_SETUP.md`.
-6. Start `P04-T01 - Drive metadata adapter` from branch `phase/03-google-integration`.
-7. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.
+6. Read `docs/PICKER_BRIDGE_DEPLOY.md`.
+7. Deploy the bridge and configure `WXT_PICKER_BRIDGE_PUBLIC_URL` plus the bridge server secrets outside Git.
+8. Run the `P04-T02` manual verification matrix with a real Google account and real picked files.
+9. Keep exactly one main task `IN_PROGRESS` at a time and checkpoint each task with verification plus a local commit before moving on.

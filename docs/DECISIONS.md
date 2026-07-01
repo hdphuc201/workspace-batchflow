@@ -107,3 +107,33 @@ Append-only decision log. Use ADR files for decisions that need full context.
 - Context: Phase 3 needs deterministic auth and Google API fixtures for background/service tests, but the current architecture already injects `fetch` and identity adapters directly.
 - Decision: Use in-repo fixture and mock helpers instead of adding MSW in Phase 3.
 - Consequences: Tests stay dependency-light, background requests remain easy to simulate in Vitest, and later phases can reuse the same fixtures without introducing browser-service-worker mocking complexity unless new requirements justify it.
+
+## Phase 4 research baseline - Drive metadata and Picker constraints
+
+- Date: 2026-06-23
+- Status: Accepted for `P04-T01`; informs `P04-T02` ADR work
+- Context: Phase 4 needs a Drive metadata adapter plus a file-selection flow that stays within the existing `drive.file` scope and Chrome MV3 policy. The user explicitly prohibited broad Drive scopes, remotely hosted code, and unsafe token exposure.
+- Official sources reviewed:
+  - Drive `files.get`: <https://developers.google.com/workspace/drive/api/reference/rest/v3/files/get>
+  - Drive file resource fields: <https://developers.google.com/workspace/drive/api/reference/rest/v3/files>
+  - Drive shortcuts: <https://developers.google.com/workspace/drive/api/guides/shortcuts>
+  - Shared drive support: <https://developers.google.com/workspace/drive/api/guides/enable-shareddrives>
+  - Drive scope guidance: <https://developers.google.com/workspace/drive/api/guides/api-specific-auth>
+  - Google Picker overview: <https://developers.google.com/workspace/drive/picker/guides/overview>
+  - Google Picker web sample: <https://developers.google.com/workspace/drive/picker/guides/web-picker-sample>
+  - Chrome MV3 remotely hosted code policy: <https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code>
+  - Sheets `spreadsheets.get`: <https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get>
+  - Docs tabs guide: <https://developers.google.com/workspace/docs/api/how-tos/tabs>
+  - Docs `documents.get`: <https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get>
+  - Slides `presentations.get`: <https://developers.google.com/workspace/slides/api/reference/rest/v1/presentations/get>
+- Decision:
+  - Use Drive `files.get` with a minimal `fields` mask and `supportsAllDrives=true` for the Phase 4 metadata adapter.
+  - Treat browser-tab-discovered file IDs as untrusted for `drive.file` authorization purposes; a visible browser tab is not proof that the Drive API may read that file for this app.
+  - Reopen the authorization model for browser-tab files instead of treating Picker as the only remediation. Browser tabs must resolve through product-specific read-only Workspace scopes first, then a typed public fallback when appropriate.
+  - Keep Sheets `spreadsheets.get` metadata-only with field masks and without grid data by default.
+  - Keep Docs tab resolution metadata-first; `includeTabsContent` should stay off unless a later task proves content is necessary.
+  - Keep Slides resolution metadata-first and do not fetch thumbnails during the initial resolve.
+  - Do not embed the Google Picker web JavaScript flow directly inside MV3 extension pages because the official web guidance still depends on a client-side JavaScript Picker integration with an OAuth token passed into the picker, while Chrome MV3 still forbids remotely hosted executable code.
+- Consequences:
+  - `P04-T01` can ship on the current least-privilege scope set.
+  - `P04-T02` must produce an ADR-backed compliant architecture or an explicit blocker; it cannot silently fall back to remotely hosted scripts or broader Drive scopes.

@@ -57,6 +57,39 @@ Current scaffold commands:
 - Record architecture decisions in `docs/DECISIONS.md` or an ADR.
 - Before context compaction or handoff, checkpoint exact next action, known failures, and verification status.
 
+## Token-efficient execution
+
+- Repository state files are the source of truth.
+- Read only:
+  - the current section of `docs/EXECUTION_STATE.md`;
+  - the relevant task in `docs/TASKS.md`;
+  - the latest entry in `docs/SESSION_LOG.md`;
+  - files directly related to the current task.
+- Do not reread the full master plan unless the current task is ambiguous or explicitly requires it.
+- Do not read all ADRs, risks, decisions, or test documentation by default.
+- Use `rg` and targeted file reads instead of opening large files completely.
+- Work on one clearly scoped task per session.
+- Run targeted tests during implementation.
+- Run the full quality gate only:
+  - when closing a phase;
+  - before a pull request;
+  - after changes to shared auth, messaging, storage, build, or deployment infrastructure.
+- Do not update every Markdown state file after small fixes.
+- For ordinary tasks, update only:
+  - `docs/EXECUTION_STATE.md`;
+  - the relevant entry in `docs/TASKS.md`.
+- Update `docs/SESSION_LOG.md` only when:
+  - a task is completed;
+  - a meaningful blocker or architecture decision appears;
+  - the session ends at a checkpoint.
+- Update `docs/TEST_MATRIX.md` only when test coverage or manual verification requirements change.
+- Update ADRs only when an architecture decision changes.
+- Update `docs/RISKS.md` only when a risk is added, resolved, or materially changed.
+- Never rewrite unchanged documentation merely for consistency.
+- Keep final reports under 15 lines unless a blocker needs explanation.
+- Do not paste long logs, diffs, code, or repeat the task prompt.
+- After completing the current task, record the exact next action and stop.
+
 ## Definition of Done
 
 - Relevant acceptance criteria are met.

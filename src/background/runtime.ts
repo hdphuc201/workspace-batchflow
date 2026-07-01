@@ -16,8 +16,10 @@ import type {
 type BackgroundBindings = {
   runtime: RuntimeApi;
   sidePanel?: SidePanelApi;
+  scripting?: typeof browser.scripting;
   tabs?: TabsApi;
   windows?: WindowsApi;
+  pickerBridgeConfig?: import('./types').PickerBridgeConfig;
   logger?: Logger;
 } & BackgroundAuthDependencies;
 
@@ -54,8 +56,10 @@ export function createBackgroundListeners(
     logger,
     runtime: bindings.runtime,
     sidePanel: bindings.sidePanel,
+    scripting: bindings.scripting,
     tabs: bindings.tabs,
     windows: bindings.windows,
+    pickerBridgeConfig: bindings.pickerBridgeConfig,
     authService: bindings.identity
       ? createGoogleAuthService({
           config: bindings.authConfig,

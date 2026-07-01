@@ -42,6 +42,7 @@ type GoogleApiRequest<TResponseType extends GoogleApiResponseType = 'json'> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
   headers?: Record<string, string>;
   body?: BodyInit | null;
+  scopes?: readonly string[];
   responseType?: TResponseType;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -70,13 +71,15 @@ export type GoogleApiResponse<
 };
 
 type GoogleApiClientDependencies = {
-  auth: {
+  auth?: {
     getAccessToken: (options?: {
       interactive?: boolean;
       invalidateCachedToken?: boolean;
+      scopes?: readonly string[];
     }) => Promise<{ token: string }>;
     invalidateToken: (token: string) => Promise<void>;
   };
+  apiKey?: string;
   fetchImpl?: typeof fetch;
   logger: Logger;
   random?: () => number;
@@ -121,6 +124,11 @@ function buildGoogleApiUrl(endpoint: GoogleApiEndpoint): URL {
   }
 
   return url;
+}
+
+function normalizeApiKey(apiKey: string | undefined): string | null {
+  const trimmed = apiKey?.trim();
+  return trimmed ? trimmed : null;
 }
 
 function redactUrl(url: URL): string {
@@ -301,6 +309,8 @@ export function createGoogleApiClient(
   const fetchImpl = dependencies.fetchImpl ?? fetch;
   const wait = dependencies.wait ?? getDefaultWait;
   const random = dependencies.random ?? Math.random;
+  const apiKey = normalizeApiKey(dependencies.apiKey);
+  const auth = dependencies.auth;
 
   return {
     async request<TData, TResponseType extends GoogleApiResponseType = 'json'>(
@@ -315,12 +325,15 @@ export function createGoogleApiClient(
 
       for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         try {
-          const token = (
-            await dependencies.auth.getAccessToken({
-              interactive: false,
-              invalidateCachedToken: attempt > 0,
-            })
-          ).token;
+          const token = auth
+            ? (
+                await auth.getAccessToken({
+                  interactive: false,
+                  invalidateCachedToken: attempt > 0,
+                  scopes: request.scopes,
+                })
+              ).token
+            : null;
 
           const timeout = createTimeoutSignal(
             request.timeoutMs ?? 15000,
@@ -328,11 +341,23 @@ export function createGoogleApiClient(
           );
 
           try {
+            if (!token && !apiKey) {
+              throw new GoogleApiClientError(
+                'AUTH_REQUIRED',
+                'Google API client is not configured.',
+                correlationId,
+              );
+            }
+
+            if (apiKey) {
+              url.searchParams.set('key', apiKey);
+            }
+
             const response = await fetchImpl(url.toString(), {
               method,
               headers: {
                 ...request.headers,
-                Authorization: `Bearer ${token}`,
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
               },
               body: request.body ?? undefined,
               signal: timeout.signal,
@@ -342,8 +367,8 @@ export function createGoogleApiClient(
               response.headers.get('retry-after'),
             );
 
-            if (response.status === 401) {
-              await dependencies.auth.invalidateToken(token);
+            if (response.status === 401 && token) {
+              await auth?.invalidateToken(token);
 
               if (attempt + 1 < maxAttempts) {
                 await wait(

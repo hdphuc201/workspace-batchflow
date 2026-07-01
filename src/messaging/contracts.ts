@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 import { authSnapshotSchema } from '../auth/model';
 import { tabScanResultSchema, tabScanScopeSchema } from '../collector/tab-scan';
+import {
+  fileSelectionFailureSchema,
+  fileSelectionSuccessSchema,
+} from '../explorer/file-selection';
 
 const SECRET_PATTERN =
   /\b(token|access[_-]?token|api[_-]?key|authorization|bearer)\b/i;
@@ -55,6 +59,48 @@ export const collectorScanTabsRequestSchema = z
   })
   .strict();
 
+const driveFileSourceSchema = z.enum([
+  'browser-tab',
+  'picker',
+  'manual',
+  'unknown',
+]);
+
+const explorerResolutionModeSchema = z.enum([
+  'authenticated',
+  'picker',
+  'public',
+]);
+
+const explorerResolutionStatusSchema = z.enum([
+  'authenticated-accessible',
+  'additional-oauth-consent-required',
+  'bridge-unavailable',
+  'configuration-error',
+  'file-not-found',
+  'file-not-public',
+  'office-authorization-required',
+  'office-authorized',
+  'office-file-too-large',
+  'office-public',
+  'permission-denied',
+  'download-disabled',
+  'public-file',
+  'resource-key-required',
+  'sign-in-required',
+  'unsupported-file-type',
+  'unsupported-or-corrupted-office-file',
+  'unsupported-url',
+]);
+
+const explorerResolutionSchema = z
+  .object({
+    message: z.string().min(1).nullable(),
+    mode: explorerResolutionModeSchema,
+    status: explorerResolutionStatusSchema,
+  })
+  .strict();
+
 const authEmptyPayloadSchema = z.object({}).strict();
 
 export const authStatusRequestSchema = z
@@ -86,6 +132,29 @@ export const authRetryRequestSchema = z
     requestId: z.string().min(1),
     type: z.literal('auth/retry'),
     payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
+export const pickerSelectFilesRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('picker/select-files'),
+    payload: authEmptyPayloadSchema,
+  })
+  .strict();
+
+export const explorerResolveFileRequestSchema = z
+  .object({
+    requestId: z.string().min(1),
+    type: z.literal('explorer/resolve-file'),
+    payload: z
+      .object({
+        fileId: z.string().min(1),
+        resourceKey: z.string().min(1).optional(),
+        source: driveFileSourceSchema,
+        sourceUrl: z.string().url().optional(),
+      })
+      .strict(),
   })
   .strict();
 
@@ -160,6 +229,81 @@ export const authRetrySuccessResponseSchema = z
   })
   .strict();
 
+export const pickerSelectFilesSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('picker/select-files'),
+    payload: fileSelectionSuccessSchema,
+  })
+  .strict();
+
+export const pickerSelectFilesFailureResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(false),
+    type: z.literal('picker/select-files'),
+    error: fileSelectionFailureSchema.shape.error,
+  })
+  .strict();
+
+export const explorerResolveFileSuccessResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    ok: z.literal(true),
+    type: z.literal('explorer/resolve-file'),
+    payload: z
+      .object({
+        drive: z
+          .object({
+            error: z
+              .object({
+                code: z.string().min(1),
+                message: z.string().min(1),
+              })
+              .passthrough()
+              .nullable(),
+            metadata: z.unknown().nullable(),
+            ok: z.boolean(),
+            reference: z
+              .object({
+                fileId: z.string().min(1),
+                resourceKey: z.string().min(1).optional(),
+                source: driveFileSourceSchema,
+              })
+              .strict(),
+          })
+          .strict(),
+        structure: z
+          .object({
+            error: z
+              .object({
+                code: z.string().min(1),
+                message: z.string().min(1),
+              })
+              .passthrough()
+              .nullable(),
+            kind: z
+              .enum([
+                'google-docs',
+                'google-sheets',
+                'google-slides',
+                'office-docx',
+                'office-pptx',
+                'office-xlsx',
+              ])
+              .nullable(),
+            ok: z.boolean(),
+            structure: z.unknown().nullable(),
+          })
+          .strict()
+          .nullable(),
+        resolution: explorerResolutionSchema.optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
 export const runtimeMessageFailureResponseSchema = z
   .object({
     requestId: z.string().min(1),
@@ -175,6 +319,8 @@ export const runtimeMessageResponseSchema = z.union([
   authConnectSuccessResponseSchema,
   authDisconnectSuccessResponseSchema,
   authRetrySuccessResponseSchema,
+  pickerSelectFilesSuccessResponseSchema,
+  explorerResolveFileSuccessResponseSchema,
   runtimeMessageFailureResponseSchema,
 ]);
 
@@ -186,6 +332,12 @@ export type AuthStatusRequest = z.infer<typeof authStatusRequestSchema>;
 export type AuthConnectRequest = z.infer<typeof authConnectRequestSchema>;
 export type AuthDisconnectRequest = z.infer<typeof authDisconnectRequestSchema>;
 export type AuthRetryRequest = z.infer<typeof authRetryRequestSchema>;
+export type PickerSelectFilesRequest = z.infer<
+  typeof pickerSelectFilesRequestSchema
+>;
+export type ExplorerResolveFileRequest = z.infer<
+  typeof explorerResolveFileRequestSchema
+>;
 
 export type RuntimeMessageRequest =
   | CorePingRequest
@@ -193,7 +345,9 @@ export type RuntimeMessageRequest =
   | AuthStatusRequest
   | AuthConnectRequest
   | AuthDisconnectRequest
-  | AuthRetryRequest;
+  | AuthRetryRequest
+  | PickerSelectFilesRequest
+  | ExplorerResolveFileRequest;
 
 export type CorePingResponsePayload = z.infer<
   typeof corePingResponsePayloadSchema
@@ -204,6 +358,13 @@ export type CollectorScanTabsResponsePayload = z.infer<
 export type AuthSnapshotResponsePayload = z.infer<
   typeof authSnapshotResponsePayloadSchema
 >;
+export type ExplorerResolveFileResponsePayload = z.infer<
+  typeof explorerResolveFileSuccessResponseSchema
+>['payload'];
+export type ExplorerResolution = z.infer<typeof explorerResolutionSchema>;
+export type ExplorerResolveFileSuccessResponse = z.infer<
+  typeof explorerResolveFileSuccessResponseSchema
+>;
 
 export type RuntimeSuccessPayloadByType = {
   'core/ping': CorePingResponsePayload;
@@ -212,6 +373,8 @@ export type RuntimeSuccessPayloadByType = {
   'auth/connect': AuthSnapshotResponsePayload;
   'auth/disconnect': AuthSnapshotResponsePayload;
   'auth/retry': AuthSnapshotResponsePayload;
+  'picker/select-files': z.infer<typeof fileSelectionSuccessSchema>;
+  'explorer/resolve-file': ExplorerResolveFileResponsePayload;
 };
 
 export type RuntimeMessageSuccessResponse =
@@ -220,7 +383,9 @@ export type RuntimeMessageSuccessResponse =
   | z.infer<typeof authStatusSuccessResponseSchema>
   | z.infer<typeof authConnectSuccessResponseSchema>
   | z.infer<typeof authDisconnectSuccessResponseSchema>
-  | z.infer<typeof authRetrySuccessResponseSchema>;
+  | z.infer<typeof authRetrySuccessResponseSchema>
+  | z.infer<typeof pickerSelectFilesSuccessResponseSchema>
+  | z.infer<typeof explorerResolveFileSuccessResponseSchema>;
 
 export type CorePingSuccessResponse = z.infer<
   typeof corePingSuccessResponseSchema
@@ -239,6 +404,9 @@ export type AuthDisconnectSuccessResponse = z.infer<
 >;
 export type AuthRetrySuccessResponse = z.infer<
   typeof authRetrySuccessResponseSchema
+>;
+export type PickerSelectFilesSuccessResponse = z.infer<
+  typeof pickerSelectFilesSuccessResponseSchema
 >;
 
 export type MessageErrorCode = z.infer<typeof messageErrorCodeSchema>;
@@ -328,6 +496,8 @@ export function parseRuntimeMessageRequest(
     'auth/connect': authConnectRequestSchema,
     'auth/disconnect': authDisconnectRequestSchema,
     'auth/retry': authRetryRequestSchema,
+    'picker/select-files': pickerSelectFilesRequestSchema,
+    'explorer/resolve-file': explorerResolveFileRequestSchema,
   } as const;
 
   const requestSchema =
@@ -459,6 +629,27 @@ export function createAuthRetryRequest(
     requestId,
     type: 'auth/retry',
     payload: {},
+  };
+}
+
+export function createPickerSelectFilesRequest(
+  requestId = createRequestId(),
+): PickerSelectFilesRequest {
+  return {
+    requestId,
+    type: 'picker/select-files',
+    payload: {},
+  };
+}
+
+export function createExplorerResolveFileRequest(
+  payload: ExplorerResolveFileRequest['payload'],
+  requestId = createRequestId(),
+): ExplorerResolveFileRequest {
+  return {
+    requestId,
+    type: 'explorer/resolve-file',
+    payload,
   };
 }
 

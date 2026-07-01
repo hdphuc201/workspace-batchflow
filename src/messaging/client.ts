@@ -5,6 +5,8 @@ import {
   createAuthStatusRequest,
   createCollectorScanTabsRequest,
   createCorePingRequest,
+  createExplorerResolveFileRequest,
+  createPickerSelectFilesRequest,
   MessageRequestError,
   parseRuntimeMessageResponse,
   type AuthConnectSuccessResponse,
@@ -14,9 +16,17 @@ import {
   type CollectorScanTabsRequest,
   type CollectorScanTabsSuccessResponse,
   type CorePingSuccessResponse,
+  type ExplorerResolveFileRequest,
+  type ExplorerResolveFileSuccessResponse,
+  type ExplorerResolveFileResponsePayload,
+  type PickerSelectFilesSuccessResponse,
   type RuntimeMessageRequest,
   type RuntimeMessageSuccessResponse,
 } from './contracts';
+import {
+  fileSelectionFailureSchema,
+  type FileSelectionResult,
+} from '../explorer/file-selection';
 
 export type RuntimeMessageClient = {
   sendMessage: (message: unknown) => Promise<unknown> | unknown;
@@ -162,4 +172,59 @@ export async function sendAuthRetry(
     'auth/retry',
     options.timeoutMs ?? 10000,
   );
+}
+
+export async function sendPickerSelectFiles(
+  runtime: RuntimeMessageClient,
+  options: SendRuntimeRequestOptions = {},
+): Promise<FileSelectionResult> {
+  try {
+    const response = await sendRuntimeRequest<PickerSelectFilesSuccessResponse>(
+      runtime,
+      createPickerSelectFilesRequest(options.requestId),
+      'picker/select-files',
+      options.timeoutMs ?? 120000,
+    );
+
+    return response.payload;
+  } catch (error) {
+    const message =
+      error instanceof MessageRequestError
+        ? error.message
+        : 'Picker selection failed.';
+    const code =
+      error instanceof MessageRequestError
+        ? error.code === 'REQUEST_TIMEOUT'
+          ? 'expired'
+          : error.code === 'CANCELLED'
+            ? 'cancelled'
+            : error.code === 'OAUTH_NOT_CONFIGURED'
+              ? 'not-configured'
+              : 'failed'
+        : 'failed';
+
+    return fileSelectionFailureSchema.parse({
+      error: {
+        code,
+        message,
+      },
+      files: [],
+      ok: false,
+    });
+  }
+}
+
+export async function sendExplorerResolveFile(
+  runtime: RuntimeMessageClient,
+  payload: ExplorerResolveFileRequest['payload'],
+  options: SendRuntimeRequestOptions = {},
+): Promise<ExplorerResolveFileResponsePayload> {
+  const response = await sendRuntimeRequest<ExplorerResolveFileSuccessResponse>(
+    runtime,
+    createExplorerResolveFileRequest(payload, options.requestId),
+    'explorer/resolve-file',
+    options.timeoutMs ?? 10000,
+  );
+
+  return response.payload;
 }

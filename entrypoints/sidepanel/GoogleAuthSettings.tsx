@@ -35,8 +35,13 @@ type GoogleAuthSettingsProps = {
 };
 
 const SCOPE_LABELS: Record<string, string> = {
-  'https://www.googleapis.com/auth/drive.file':
-    'Files you use with this extension',
+  'https://www.googleapis.com/auth/drive.file': 'Files selected with Picker',
+  'https://www.googleapis.com/auth/documents.readonly':
+    'Docs you can already open',
+  'https://www.googleapis.com/auth/presentations.readonly':
+    'Slides you can already open',
+  'https://www.googleapis.com/auth/spreadsheets.readonly':
+    'Sheets you can already open',
 };
 
 function getUiState(
@@ -280,8 +285,9 @@ export function GoogleAuthSettings({ runtime }: GoogleAuthSettingsProps) {
         <p className="eyebrow">Workspace BatchFlow</p>
         <h2 id="settings-heading">Google access</h2>
         <p>
-          Connect Google only when you need Workspace API access. Tab collection
-          still works without it.
+          Connect Google to resolve browser-tab Workspace files with the
+          narrowest read-only scopes needed for Docs, Sheets, Slides, and
+          Picker-selected files.
         </p>
       </div>
 
@@ -347,16 +353,16 @@ export function GoogleAuthSettings({ runtime }: GoogleAuthSettingsProps) {
         </div>
 
         <div className="auth-panel__copy">
-          <p>Phase 3 requests only one scope:</p>
+          <p>Current Google access uses these scopes:</p>
           <ul>
             {scopeSummary.map((label) => (
               <li key={label}>{label}</li>
             ))}
           </ul>
           <p>
-            The current phase sets up auth and API foundations. It does not
-            start file reads from this screen, and original Workspace files are
-            not modified by default.
+            Sensitive read-only Workspace scopes require OAuth app verification
+            before public release. Picker still uses `drive.file` for app-scoped
+            file selection.
           </p>
         </div>
       </section>
@@ -378,7 +384,10 @@ export function GoogleAuthSettings({ runtime }: GoogleAuthSettingsProps) {
             Access tokens are not stored in extension local state for long-term
             reuse.
           </li>
-          <li>Phase 3 does not add Google Picker or Phase 4 file readers.</li>
+          <li>
+            Public and authenticated Workspace resolution stay behind the
+            background layer.
+          </li>
         </ul>
       </section>
 
@@ -406,6 +415,8 @@ export function GoogleAuthSettings({ runtime }: GoogleAuthSettingsProps) {
                 Configure `WXT_GOOGLE_OAUTH_CLIENT_ID`, then rebuild the
                 extension before testing a real consent flow. Legacy `WBF_*`
                 OAuth variables are still accepted locally during migration.
+                Browser-tab resolution now requests the sensitive read-only
+                Workspace scopes documented in `docs/API_SCOPES.md`.
               </p>
             </div>
           ) : null}
